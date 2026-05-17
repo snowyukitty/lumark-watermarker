@@ -35,6 +35,9 @@ const en: Dict = {
 
   // Preview
   "preview.selectImage": "Select an image to preview",
+  "preview.unavailableTitle": "Preview unavailable",
+  "preview.unavailableBody":
+    "The local image could not be displayed. Export will still use the original file.",
 
   // Inspector
   "inspector.kicker": "Watermark",
@@ -217,6 +220,9 @@ const ja: Dict = {
 
   // Preview
   "preview.selectImage": "プレビューする画像を選択してください",
+  "preview.unavailableTitle": "プレビューを表示できません",
+  "preview.unavailableBody":
+    "この画像をプレビュー表示できませんでした。書き出しでは元のファイルを使用します。",
 
   // Inspector
   "inspector.kicker": "透かし",
@@ -405,6 +411,9 @@ const zhTW: Dict = {
 
   // Preview
   "preview.selectImage": "選擇一張圖片以預覽",
+  "preview.unavailableTitle": "無法顯示預覽",
+  "preview.unavailableBody":
+    "這張本機圖片無法在預覽中顯示。匯出時仍會使用原始檔案。",
 
   // Inspector
   "inspector.kicker": "浮水印",
@@ -586,6 +595,9 @@ const zhCN: Dict = {
 
   // Preview
   "preview.selectImage": "选择一张图片以预览",
+  "preview.unavailableTitle": "无法显示预览",
+  "preview.unavailableBody":
+    "这张本地图片无法在预览中显示。导出时仍会使用原始文件。",
 
   // Inspector
   "inspector.kicker": "水印",

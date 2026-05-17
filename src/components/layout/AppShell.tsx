@@ -32,7 +32,7 @@ export const AppShell: React.FC = () => {
             <>
               {hasImages ? (
                 <>
-                  <div className="region-sunken flex min-h-0 w-[176px] min-w-[176px] divide-r overflow-hidden min-[1440px]:w-[200px] min-[1440px]:min-w-[200px]">
+                  <div className="region-sunken flex min-h-0 w-[208px] min-w-[208px] divide-r overflow-hidden min-[1440px]:w-[232px] min-[1440px]:min-w-[232px]">
                     <Workspace />
                   </div>
                   <PreviewCanvas />

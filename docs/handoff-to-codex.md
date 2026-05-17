@@ -496,6 +496,127 @@ After Milestone B is signed off:
 
 Nothing in v0.1 should fake either feature.
 
+## Milestone B.2 — image preview + editor layout fix
+
+Date: 2026-05-18
+
+### The bug
+
+In the real Tauri window, after picking a PNG / JPG the central canvas
+showed a broken-image icon with the filename as alt text, and the left
+strip thumbnail was a blank tile. `pnpm check:ui-overflow` could not
+catch this because the headless overflow checker never loads real
+files through Tauri's asset protocol.
+
+### Root cause
+
+`tauri.conf.json` had `security.csp: null` but **no `assetProtocol`
+block at all**. In Tauri 2 the asset protocol is opt-in:
+
+- The `tauri` crate must be built with the `protocol-asset` feature.
+- `security.assetProtocol.enable` must be `true`.
+- `security.assetProtocol.scope` must list which paths the webview is
+  allowed to fetch via `convertFileSrc()`.
+
+Without those, `convertFileSrc(localPath)` returns a
+`http://asset.localhost/...` URL on Windows but the actual fetch is
+denied — hence the broken image.
+
+### The fix
+
+Two changes that work together:
+
+1. **Generate cached preview files in Rust** (`src-tauri/src/commands/images.rs`).
+   On every `load_images` call, for each picked source file we:
+   - Read metadata (size, mtime, dimensions).
+   - Compute a stable cache key from `path + size + mtime`.
+   - If a thumbnail / preview JPG for that key doesn't already exist in
+     the app cache, decode the source once and write both sizes:
+     - **thumbnail**: ≤ 320 px on the longest edge.
+     - **preview**:  ≤ 2000 px on the longest edge.
+   - Return the absolute cache paths back to the frontend as
+     `thumbnailPath` / `previewPath`.
+
+   Source paths are still returned as `path` — only the Rust export
+   pipeline opens them. The frontend never feeds the original path into
+   `convertFileSrc`.
+
+2. **Enable the asset protocol with a narrow scope**:
+
+   ```jsonc
+   "security": {
+     "csp": null,
+     "assetProtocol": {
+       "enable": true,
+       "scope": [
+         "$APPCACHE/**",
+         "$APPDATA/**",
+         "$APPLOCALDATA/**"
+       ]
+     }
+   }
+   ```
+
+   And on the `tauri` crate:
+
+   ```toml
+   tauri = { version = "2", features = ["protocol-asset"] }
+   ```
+
+   The scope is intentionally limited to the app's own directories.
+   Arbitrary user paths are **not** in scope; only files Lumark itself
+   writes are reachable from the webview. That keeps the original
+   security posture intact — the webview can't read random user files.
+
+### Frontend wiring
+
+- `ImageItem` (`src/lib/types.ts`) gained optional `thumbnailPath` and
+  `previewPath`. The original `path` field is documented as
+  Rust-only / unsafe for `convertFileSrc`.
+- `Workspace` uses `thumbnailPath` for sidebar tiles; a new `<Thumb>`
+  component shows an `ImageOff` placeholder if the source is missing
+  or fails to load.
+- `PreviewCanvas` uses `previewPath`. On load error it switches to a
+  polished "Preview unavailable" card with body copy explaining that
+  export will still use the original file. No raw broken-image icon
+  ever reaches the user.
+- New i18n keys `preview.unavailableTitle` / `preview.unavailableBody`
+  across all four locales.
+- Image strip width bumped from 176 px → 208 px (and 200 px → 232 px
+  at 1440+ widths) so filenames and dimensions have room to breathe.
+
+### Tests added (7, all in `engine::cache_key` / `render_resized` paths)
+
+- `cache_key_is_deterministic_for_same_inputs`
+- `cache_key_changes_when_size_changes`
+- `cache_key_changes_when_mtime_changes`
+- `cache_key_changes_when_path_changes`
+- `render_resized_downscales_large_image`
+- `render_resized_keeps_small_image_intact`
+- `render_resized_is_idempotent_on_existing_file` (cache-hit path)
+
+Total Rust tests: **35 / 35 passing** (28 from Milestone B + 7 new).
+
+### Manual QA
+
+A new checklist lives at `docs/manual-qa-image-preview.md`. It covers
+PNG / JPG / WebP, CJK filenames, asset-protocol behaviour in DevTools,
+the graceful fallback when the cache file is missing, and the
+loaded-editor layout at both 1280×800 and 1440×900.
+
+This must be run after any change to image loading, preview rendering,
+or the asset protocol configuration — `pnpm check:ui-overflow` does
+not exercise the Tauri asset protocol.
+
+### What didn't change
+
+- Hidden mark stays separate, configuration-only.
+- EXIF preservation stays disabled.
+- Milestone C invisible watermark stays out of scope.
+- No cloud upload, no base64 in Zustand.
+- The original `image.path` field is still what the visible-export
+  pipeline opens.
+
 ### Claude Handoff
 
 Claude Code / Claude Sonnet should own the next UI redesign pass.

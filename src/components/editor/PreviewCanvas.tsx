@@ -1,10 +1,10 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState, useEffect } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { useLumarkStore } from "../../lib/store";
 import type { WatermarkPosition } from "../../lib/types";
 import { formatFileSize } from "../../lib/utils";
 import { useT } from "../../lib/i18n";
-import { ImageIcon } from "lucide-react";
+import { ImageOff, ImageIcon } from "lucide-react";
 
 function positionToStyle(
   position: WatermarkPosition,
@@ -29,11 +29,17 @@ export const PreviewCanvas: React.FC = () => {
   const images = useLumarkStore((s) => s.images);
   const config = useLumarkStore((s) => s.visibleConfig);
   const t = useT();
+  const [loadError, setLoadError] = useState(false);
 
   const selectedImage = useMemo(
     () => images.find((img) => img.path === selectedPath),
     [images, selectedPath]
   );
+
+  // Reset the error flag whenever the user switches images.
+  useEffect(() => {
+    setLoadError(false);
+  }, [selectedImage?.previewPath, selectedImage?.path]);
 
   const watermarkStyle = useMemo((): React.CSSProperties => {
     const pos = positionToStyle(config.position, config.margin);
@@ -66,26 +72,49 @@ export const PreviewCanvas: React.FC = () => {
     );
   }
 
+  // The webview can only load files inside the asset-protocol scope
+  // ($APPCACHE/**). The Rust load_images command writes a JPG preview
+  // into that cache and reports its absolute path back as previewPath.
+  // If that path is missing for any reason, fall back to a graceful
+  // error state (never a broken-image icon).
+  const previewSrc = selectedImage.previewPath
+    ? convertFileSrc(selectedImage.previewPath)
+    : null;
+  const showError = !previewSrc || loadError;
+
   return (
     <div className="region-canvas relative flex min-w-0 flex-1 flex-col overflow-hidden">
-      {/* Canvas */}
       <div className="flex min-h-0 flex-1 items-center justify-center px-8 pt-8 pb-4">
-        <div className="relative inline-block max-h-full max-w-full overflow-hidden rounded-[var(--r-4)] bg-[hsl(var(--color-surface))] shadow-[var(--depth-3)]">
-          <div className="relative checkerboard">
-            <img
-              src={convertFileSrc(selectedImage.path)}
-              alt={selectedImage.name}
-              className="block max-h-[calc(100vh-180px)] max-w-full object-contain"
-              draggable={false}
-            />
-            {config.visibleMarkText && (
-              <div style={watermarkStyle}>{config.visibleMarkText}</div>
-            )}
+        {showError ? (
+          <div className="flex max-w-[420px] flex-col items-center gap-3 rounded-[var(--r-5)] border border-[hsl(var(--color-hairline))] bg-[hsl(var(--color-surface))] px-6 py-7 text-center shadow-[var(--depth-2)]">
+            <div className="flex h-10 w-10 items-center justify-center rounded-[var(--r-4)] bg-[hsl(var(--color-surface-2))] text-[hsl(var(--color-text-3))]">
+              <ImageOff size={18} strokeWidth={1.6} />
+            </div>
+            <div className="flex flex-col gap-1">
+              <p className="t-h3">{t("preview.unavailableTitle")}</p>
+              <p className="t-meta text-[12px] leading-[1.55]">
+                {t("preview.unavailableBody")}
+              </p>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="relative inline-block max-h-full max-w-full overflow-hidden rounded-[var(--r-4)] bg-[hsl(var(--color-surface))] shadow-[var(--depth-3)]">
+            <div className="relative checkerboard">
+              <img
+                src={previewSrc}
+                alt={selectedImage.name}
+                className="block max-h-[calc(100vh-180px)] max-w-full object-contain"
+                draggable={false}
+                onError={() => setLoadError(true)}
+              />
+              {config.visibleMarkText && (
+                <div style={watermarkStyle}>{config.visibleMarkText}</div>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* File meta */}
       <div className="flex shrink-0 items-center justify-between gap-3 px-6 pb-4 pt-1">
         <p className="t-meta min-w-0 truncate text-[11.5px] font-medium text-[hsl(var(--color-text-2))]">
           {selectedImage.name}

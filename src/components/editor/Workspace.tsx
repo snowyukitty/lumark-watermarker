@@ -1,11 +1,40 @@
-import React from "react";
+import React, { useState } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { cn } from "../../lib/utils";
 import { useLumarkStore } from "../../lib/store";
 import { formatFileSize } from "../../lib/utils";
 import { useImageImport } from "./useImageImport";
 import { useT } from "../../lib/i18n";
-import { Plus, Trash2, Upload, X } from "lucide-react";
+import { ImageOff, Plus, Trash2, Upload, X } from "lucide-react";
+
+/**
+ * Thumbnail tile.
+ * Renders the cached thumbnail JPG that Rust writes into the app cache
+ * (safe to load via the scoped asset protocol). If the cache file is
+ * unavailable for any reason, the tile shows a graceful placeholder
+ * instead of a broken-image icon.
+ */
+const Thumb: React.FC<{ src?: string; alt: string }> = ({ src, alt }) => {
+  const [failed, setFailed] = useState(false);
+
+  if (!src || failed) {
+    return (
+      <div className="flex h-full w-full items-center justify-center bg-[hsl(var(--color-surface-3))] text-[hsl(var(--color-text-4))]">
+        <ImageOff size={16} strokeWidth={1.6} />
+      </div>
+    );
+  }
+  return (
+    <img
+      src={convertFileSrc(src)}
+      alt={alt}
+      className="block h-full w-full object-cover"
+      loading="lazy"
+      draggable={false}
+      onError={() => setFailed(true)}
+    />
+  );
+};
 
 export const Workspace: React.FC = () => {
   const images = useLumarkStore((s) => s.images);
@@ -29,13 +58,13 @@ export const Workspace: React.FC = () => {
       )}
 
       <div className="flex shrink-0 items-center justify-between px-4 pb-3 pt-5">
-        <div className="flex items-baseline gap-1.5">
+        <div className="flex min-w-0 items-baseline gap-1.5">
           <h3 className="t-h3">{t("workspace.images")}</h3>
           <span className="t-num text-[11px] text-[hsl(var(--color-text-4))]">
             {images.length}
           </span>
         </div>
-        <div className="flex items-center gap-0">
+        <div className="flex shrink-0 items-center gap-0">
           <button
             type="button"
             onClick={openFiles}
@@ -60,19 +89,14 @@ export const Workspace: React.FC = () => {
           {images.map((img) => {
             const active = selectedPath === img.path;
             return (
-              <li key={img.path}>
+              <li key={img.path} className="min-w-0">
                 <button
                   type="button"
                   onClick={() => selectImage(img.path)}
                   className={cn("thumb group", active && "thumb-active")}
                 >
                   <div className="thumb-tile checkerboard">
-                    <img
-                      src={convertFileSrc(img.path)}
-                      alt={img.name}
-                      loading="lazy"
-                      draggable={false}
-                    />
+                    <Thumb src={img.thumbnailPath} alt={img.name} />
                     <button
                       type="button"
                       onClick={(e) => {
@@ -86,10 +110,10 @@ export const Workspace: React.FC = () => {
                     </button>
                   </div>
                   <div className="flex min-w-0 flex-col gap-0.5 px-0.5">
-                    <p className="truncate text-left text-[11.5px] font-medium text-[hsl(var(--color-text))]">
+                    <p className="min-w-0 truncate text-left text-[11.5px] font-medium text-[hsl(var(--color-text))]">
                       {img.name}
                     </p>
-                    <p className="t-num truncate text-left text-[10.5px] text-[hsl(var(--color-text-3))]">
+                    <p className="t-num min-w-0 truncate text-left text-[10.5px] text-[hsl(var(--color-text-3))]">
                       {img.width}×{img.height} · {formatFileSize(img.size)}
                     </p>
                   </div>

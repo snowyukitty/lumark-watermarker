@@ -79,6 +79,31 @@ cargo check
   text upright. The frontend reflects this honestly; no fake rotation.
 - Release installer/package flow.
 
+## Image preview & asset protocol (B.2)
+
+When the user picks an image, the Rust `load_images` command writes a
+cached **thumbnail** (≤320 px) and **preview** (≤2000 px) JPG into
+`$APPCACHE/com.lumark.app/{thumbnails,previews}/`. The webview only
+loads those cache files via the Tauri asset protocol — its scope is
+explicitly limited to `$APPCACHE/**` (plus `$APPDATA` /
+`$APPLOCALDATA`). The original full-resolution path is **never**
+exposed to the webview; only Rust opens it, and only for export.
+
+That means:
+
+- Arbitrary user paths (with spaces, CJK, etc.) work, because the path
+  the webview actually requests is the predictable cache path.
+- A 24 MP source file does not get shipped through IPC for display.
+- Full-resolution image bytes are never stored as base64 in Zustand.
+- Cache files are keyed by source `path + size + mtime`, so editing the
+  source on disk invalidates the cached preview automatically.
+
+If the preview cache file is missing for any reason, the canvas shows
+a polished “Preview unavailable” card. The thumbnail strip falls back
+to a placeholder icon. Neither path shows a raw broken-image icon.
+
+See `docs/manual-qa-image-preview.md` for the QA checklist.
+
 ## Handoff Notes
 
 Before UI work, read:

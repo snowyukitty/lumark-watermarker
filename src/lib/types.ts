@@ -17,7 +17,9 @@ export type WatermarkPosition =
 
 // --- Image Item ---
 export interface ImageItem {
-  /** Absolute filesystem path */
+  /** Absolute filesystem path — only opened by Rust (export). Not safe
+   *  to feed into convertFileSrc; use previewPath / thumbnailPath for
+   *  display in the webview. */
   path: string;
   /** Display filename */
   name: string;
@@ -31,6 +33,12 @@ export interface ImageItem {
   status: "pending" | "processing" | "done" | "error";
   /** Error message if status is 'error' */
   error?: string;
+  /** Absolute path to a small thumbnail JPG in the app cache.
+   *  Safe to render via convertFileSrc. Undefined if generation failed. */
+  thumbnailPath?: string;
+  /** Absolute path to a medium preview JPG in the app cache.
+   *  Safe to render via convertFileSrc. Undefined if generation failed. */
+  previewPath?: string;
 }
 
 // --- Visible Watermark Configuration ---
