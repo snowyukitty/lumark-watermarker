@@ -21,14 +21,22 @@ export const Inspector: React.FC = () => {
   return (
     <aside
       className={cn(
-        "flex flex-col h-full",
+        "flex h-full flex-col",
         "w-[var(--inspector-width)] min-w-[var(--inspector-width)]",
-        "bg-[hsl(var(--color-surface))]",
-        "border-l border-[hsl(var(--color-border))]"
+        "rounded-[var(--radius-xl)] border border-[hsl(var(--color-border-subtle))]",
+        "bg-[hsl(var(--color-inspector)/0.82)] shadow-[var(--shadow-md)] backdrop-blur-xl"
       )}
     >
       {/* Header */}
-      <div className="flex items-center px-4 h-[var(--header-height)] border-b border-[hsl(var(--color-border))]">
+      <div className="flex flex-col gap-3 border-b border-[hsl(var(--color-border-subtle))] px-4 py-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="section-label">Inspector</p>
+            <h2 className="mt-1 text-[15px] font-semibold text-[hsl(var(--color-text))]">
+              Watermark controls
+            </h2>
+          </div>
+        </div>
         <Tabs
           items={TAB_ITEMS}
           activeId={activeTab}

@@ -7,13 +7,13 @@ import { Input } from "../ui/Input";
 import { Switch } from "../ui/Switch";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
-import { FolderOpen } from "lucide-react";
+import { FileImage, FolderOpen, LockKeyhole } from "lucide-react";
 import type { OutputFormat, FilenameRule } from "../../lib/types";
 
 const FORMAT_OPTIONS = [
-  { value: "png", label: "PNG (Lossless)" },
-  { value: "jpg", label: "JPG (Lossy)" },
-  { value: "webp", label: "WebP (Lossless only in v0.1)" },
+  { value: "png", label: "PNG", description: "Lossless" },
+  { value: "jpg", label: "JPG", description: "Quality based" },
+  { value: "webp", label: "WebP", description: "Lossless only" },
 ];
 
 const FILENAME_OPTIONS = [
@@ -43,27 +43,40 @@ export const ExportPanel: React.FC = () => {
   }, [setConfig]);
 
   return (
-    <div className="flex flex-col gap-5 p-4">
+    <div className="flex flex-col gap-4 p-4">
       {/* Header */}
       <div className="flex items-center gap-2">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--color-text-secondary))]">
+        <h3 className="section-label">
           Export Settings
         </h3>
-        <Badge>Preview Only</Badge>
+        <Badge>Milestone B</Badge>
+      </div>
+
+      <div className="panel-card flex items-start gap-3 p-3">
+        <div className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-md)] bg-[hsl(var(--color-brand-subtle))] text-[hsl(var(--color-brand))]">
+          <LockKeyhole size={16} />
+        </div>
+        <div>
+          <p className="text-sm font-semibold text-[hsl(var(--color-text))]">
+            Real export is intentionally disabled
+          </p>
+          <p className="caption mt-1">
+            Milestone A.5 only polishes the desktop shell. Visible watermark
+            rendering starts in Milestone B.
+          </p>
+        </div>
       </div>
 
       {/* Output folder */}
-      <div className="flex flex-col gap-1.5">
-        <label className="text-xs font-medium text-[hsl(var(--color-text-secondary))]">
+      <div className="panel-card flex flex-col gap-2 p-3">
+        <label className="text-xs font-semibold text-[hsl(var(--color-text-secondary))]">
           Output Folder
         </label>
         <div className="flex items-center gap-2">
-          <div className="flex-1 h-8 flex items-center px-2 rounded-[var(--radius-md)] border border-[hsl(var(--color-border))] bg-[hsl(var(--color-surface))] text-xs text-[hsl(var(--color-text))] truncate">
-            {config.outputDir || (
-              <span className="text-[hsl(var(--color-text-tertiary))]">
-                Not selected
-              </span>
-            )}
+          <div className="field-base flex h-9 flex-1 items-center rounded-[var(--radius-md)] px-3 text-xs text-[hsl(var(--color-text))]">
+            <span className="truncate">
+              {config.outputDir || "Not selected"}
+            </span>
           </div>
           <Button variant="secondary" size="sm" onClick={handlePickFolder}>
             <FolderOpen size={14} />
@@ -72,13 +85,43 @@ export const ExportPanel: React.FC = () => {
       </div>
 
       {/* Format */}
-      <div>
-        <Select
-          label="Format"
-          value={config.format}
-          options={FORMAT_OPTIONS}
-          onChange={(v) => setConfig({ format: v as OutputFormat })}
-        />
+      <div className="panel-card flex flex-col gap-2 p-3">
+        <label className="text-xs font-semibold text-[hsl(var(--color-text-secondary))]">
+          Format
+        </label>
+        <div className="grid grid-cols-3 gap-2">
+          {FORMAT_OPTIONS.map((option) => {
+            const active = config.format === option.value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => setConfig({ format: option.value as OutputFormat })}
+                className={[
+                  "rounded-[var(--radius-md)] border p-2 text-left transition-all duration-[var(--transition-fast)]",
+                  active
+                    ? "border-[hsl(var(--color-brand)/0.24)] bg-[hsl(var(--color-brand-subtle)/0.72)] shadow-[var(--shadow-sm)]"
+                    : "border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-surface-muted)/0.55)] hover:border-[hsl(var(--color-border-hover))]",
+                ].join(" ")}
+              >
+                <FileImage
+                  size={14}
+                  className={
+                    active
+                      ? "text-[hsl(var(--color-brand))]"
+                      : "text-[hsl(var(--color-text-tertiary))]"
+                  }
+                />
+                <p className="mt-1.5 text-xs font-semibold text-[hsl(var(--color-text))]">
+                  {option.label}
+                </p>
+                <p className="mt-0.5 text-[10px] text-[hsl(var(--color-text-tertiary))]">
+                  {option.description}
+                </p>
+              </button>
+            );
+          })}
+        </div>
         {invisibleEnabled && config.format !== "png" && (
           <p className="mt-1 text-[10px] text-[hsl(var(--color-warning))]">
             Hidden watermark enabled - output will be forced to PNG.
@@ -87,7 +130,7 @@ export const ExportPanel: React.FC = () => {
       </div>
 
       {/* Quality */}
-      <div>
+      <div className="panel-card p-3">
         <Slider
           label="Quality"
           value={config.quality}
@@ -110,28 +153,30 @@ export const ExportPanel: React.FC = () => {
       </div>
 
       {/* Filename rule */}
-      <Select
-        label="Filename Rule"
-        value={config.filenameRule}
-        options={FILENAME_OPTIONS}
-        onChange={(v) => setConfig({ filenameRule: v as FilenameRule })}
-      />
-
-      {/* Custom prefix/suffix */}
-      {(config.filenameRule === "prefix_original" ||
-        config.filenameRule === "original_suffix") && (
-        <Input
-          label={
-            config.filenameRule === "prefix_original" ? "Prefix" : "Suffix"
-          }
-          value={config.filenameCustom}
-          onChange={(e) => setConfig({ filenameCustom: e.target.value })}
-          placeholder="lumark"
+      <div className="panel-card flex flex-col gap-3 p-3">
+        <Select
+          label="Filename Rule"
+          value={config.filenameRule}
+          options={FILENAME_OPTIONS}
+          onChange={(v) => setConfig({ filenameRule: v as FilenameRule })}
         />
-      )}
+
+        {/* Custom prefix/suffix */}
+        {(config.filenameRule === "prefix_original" ||
+          config.filenameRule === "original_suffix") && (
+          <Input
+            label={
+              config.filenameRule === "prefix_original" ? "Prefix" : "Suffix"
+            }
+            value={config.filenameCustom}
+            onChange={(e) => setConfig({ filenameCustom: e.target.value })}
+            placeholder="lumark"
+          />
+        )}
+      </div>
 
       {/* EXIF — Coming Soon */}
-      <div>
+      <div className="panel-card p-3">
         <Switch
           label="Preserve EXIF Data"
           description="Retain original metadata in exported images"

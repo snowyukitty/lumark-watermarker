@@ -3,6 +3,7 @@ import { useLumarkStore } from "../../lib/store";
 import { replaceTokens, TOKEN_DEFINITIONS } from "../../lib/tokens";
 import { Input } from "../ui/Input";
 import { Button } from "../ui/Button";
+import { Badge } from "../ui/Badge";
 import type { WatermarkPreset, TokenField } from "../../lib/types";
 import { Check, Layers, ChevronDown, ChevronUp } from "lucide-react";
 
@@ -54,99 +55,114 @@ export const PresetList: React.FC = () => {
   );
 
   return (
-    <div className="flex flex-col gap-4 p-4">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 p-6">
+      <div>
+        <p className="section-label">Presets</p>
+        <h2 className="mt-1 text-2xl font-semibold tracking-tight text-[hsl(var(--color-text))]">
+          Purpose-built watermark language
+        </h2>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-[hsl(var(--color-text-secondary))]">
+          Presets fill the visible mark and hidden mark independently, using
+          the same local token values.
+        </p>
+      </div>
+
       {/* Token inputs */}
-      <div className="flex flex-col gap-3 p-3 rounded-[var(--radius-lg)] bg-[hsl(var(--color-bg-secondary))] border border-[hsl(var(--color-border))]">
-        <h4 className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--color-text-secondary))]">
-          Token Values
-        </h4>
-        {(Object.keys(TOKEN_DEFINITIONS) as TokenField[]).map((field) => (
-          <Input
-            key={field}
-            label={`${TOKEN_DEFINITIONS[field].label} — ${TOKEN_DEFINITIONS[field].labelZh}`}
-            placeholder={TOKEN_DEFINITIONS[field].placeholder}
-            value={tokenValues[field]}
-            onChange={(e) =>
-              setTokenValues({ [field]: e.target.value })
-            }
-          />
-        ))}
+      <div className="panel-card p-4">
+        <div className="mb-4 flex items-center justify-between gap-4">
+          <div>
+            <h4 className="text-sm font-semibold text-[hsl(var(--color-text))]">
+              Token Values
+            </h4>
+            <p className="caption mt-1">
+              Used by templates such as {"{purpose}"}, {"{platform}"}, and {"{date}"}.
+            </p>
+          </div>
+          <Badge variant="brand">Local</Badge>
+        </div>
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
+          {(Object.keys(TOKEN_DEFINITIONS) as TokenField[]).map((field) => (
+            <Input
+              key={field}
+              label={TOKEN_DEFINITIONS[field].label}
+              placeholder={TOKEN_DEFINITIONS[field].placeholder}
+              value={tokenValues[field]}
+              onChange={(e) =>
+                setTokenValues({ [field]: e.target.value })
+              }
+            />
+          ))}
+        </div>
       </div>
 
       {/* Preset cards grouped by category */}
       {Object.entries(grouped).map(([category, categoryPresets]) => (
-        <div key={category} className="flex flex-col gap-1.5">
-          <h4 className="text-[10px] uppercase tracking-wider font-semibold text-[hsl(var(--color-text-tertiary))] px-1">
+        <div key={category} className="flex flex-col gap-3">
+          <h4 className="section-label px-1">
             {CATEGORY_LABELS[category] ?? category}
           </h4>
-          {categoryPresets.map((preset) => {
-            const isExpanded = expandedPreset === preset.id;
-            const justApplied = appliedPreset === preset.id;
-            const previewVisible = replaceTokens(
-              preset.visibleTemplate,
-              tokenValues
-            );
-            const previewHidden = replaceTokens(
-              preset.hiddenTemplate,
-              tokenValues
-            );
+          <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+            {categoryPresets.map((preset) => {
+              const isExpanded = expandedPreset === preset.id;
+              const justApplied = appliedPreset === preset.id;
+              const previewVisible = replaceTokens(
+                preset.visibleTemplate,
+                tokenValues
+              );
+              const previewHidden = replaceTokens(
+                preset.hiddenTemplate,
+                tokenValues
+              );
 
-            return (
-              <div
-                key={preset.id}
-                className="rounded-[var(--radius-md)] border border-[hsl(var(--color-border))] overflow-hidden transition-all duration-[var(--transition-normal)]"
-              >
-                {/* Card header */}
-                <button
-                  onClick={() =>
-                    setExpandedPreset(isExpanded ? null : preset.id)
-                  }
-                  className="flex items-center justify-between w-full px-3 py-2.5 text-left hover:bg-[hsl(var(--color-surface-hover))] transition-colors cursor-pointer"
+              return (
+                <div
+                  key={preset.id}
+                  className="panel-card overflow-hidden p-3 transition-all duration-[var(--transition-normal)] hover:-translate-y-0.5 hover:shadow-[var(--shadow-md)]"
                 >
-                  <div className="flex items-center gap-2">
-                    <Layers size={14} className="text-[hsl(var(--color-brand))]" />
-                    <span className="text-sm font-medium text-[hsl(var(--color-text))]">
-                      {preset.name}
-                    </span>
-                  </div>
-                  {isExpanded ? (
-                    <ChevronUp size={14} className="text-[hsl(var(--color-text-tertiary))]" />
-                  ) : (
-                    <ChevronDown size={14} className="text-[hsl(var(--color-text-tertiary))]" />
-                  )}
-                </button>
-
-                {/* Expanded content */}
-                {isExpanded && (
-                  <div className="px-3 pb-3 border-t border-[hsl(var(--color-border))] animate-slide-down">
-                    {/* Preview */}
-                    <div className="mt-2.5 flex flex-col gap-2">
-                      <div className="p-2.5 rounded-[var(--radius-sm)] bg-[hsl(var(--color-bg-secondary))] text-xs whitespace-pre-line text-[hsl(var(--color-text-secondary))] leading-relaxed">
-                        <p className="mb-1 text-[10px] uppercase tracking-wider font-semibold text-[hsl(var(--color-text-tertiary))]">
-                          Visible
-                        </p>
-                        {previewVisible || (
-                          <span className="text-[hsl(var(--color-text-tertiary))] italic">
-                            Fill in token values above to preview
-                          </span>
-                        )}
+                {/* Card header */}
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <div className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-md)] bg-[hsl(var(--color-brand-subtle))] text-[hsl(var(--color-brand))]">
+                        <Layers size={15} />
                       </div>
-                      <div className="p-2.5 rounded-[var(--radius-sm)] bg-[hsl(var(--color-bg-secondary))] text-xs whitespace-pre-line text-[hsl(var(--color-text-secondary))] leading-relaxed">
-                        <p className="mb-1 text-[10px] uppercase tracking-wider font-semibold text-[hsl(var(--color-text-tertiary))]">
-                          Hidden
+                      <div>
+                        <p className="text-sm font-semibold text-[hsl(var(--color-text))]">
+                          {preset.name}
                         </p>
-                        {previewHidden || (
-                          <span className="text-[hsl(var(--color-text-tertiary))] italic">
-                            Fill in token values above to preview
-                          </span>
-                        )}
+                        <Badge>{CATEGORY_LABELS[preset.category] ?? preset.category}</Badge>
                       </div>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedPreset(isExpanded ? null : preset.id)
+                      }
+                      className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-md)] text-[hsl(var(--color-text-tertiary))] transition-colors hover:bg-[hsl(var(--color-surface-hover))] hover:text-[hsl(var(--color-text-secondary))]"
+                    >
+                      {isExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                    </button>
+                  </div>
 
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    <div className="rounded-[var(--radius-md)] border border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-surface-muted)/0.55)] p-2.5">
+                      <p className="section-label mb-2">Visible</p>
+                      <p className="line-clamp-3 whitespace-pre-line text-xs leading-relaxed text-[hsl(var(--color-text-secondary))]">
+                        {previewVisible || "Fill in token values to preview."}
+                      </p>
+                    </div>
+                    <div className="rounded-[var(--radius-md)] border border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-surface-muted)/0.55)] p-2.5">
+                      <p className="section-label mb-2">Hidden</p>
+                      <p className="line-clamp-3 whitespace-pre-line text-xs leading-relaxed text-[hsl(var(--color-text-secondary))]">
+                        {previewHidden || "Fill in token values to preview."}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 flex items-center gap-2">
                     <Button
                       variant="primary"
                       size="sm"
-                      className="w-full mt-2.5"
+                      className="flex-1"
                       onClick={() => handleApply(preset)}
                     >
                       {justApplied ? (
@@ -158,10 +174,18 @@ export const PresetList: React.FC = () => {
                       )}
                     </Button>
                   </div>
-                )}
+
+                  {isExpanded && (
+                    <div className="mt-3 border-t border-[hsl(var(--color-border-subtle))] pt-3 animate-slide-down">
+                      <p className="caption">
+                        Required tokens: {preset.requiredTokens.map((field) => `{${field}}`).join(", ")}
+                      </p>
+                    </div>
+                  )}
               </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       ))}
     </div>

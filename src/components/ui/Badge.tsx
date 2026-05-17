@@ -15,20 +15,20 @@ export const Badge: React.FC<BadgeProps> = ({
   return (
     <span
       className={cn(
-        "inline-flex items-center px-1.5 py-0.5 text-[10px] font-semibold",
-        "rounded-[var(--radius-sm)] uppercase tracking-wider leading-none",
+        "inline-flex items-center px-2 py-1 text-[10px] font-semibold",
+        "rounded-full uppercase tracking-[0.08em] leading-none border",
         variant === "default" &&
-          "bg-[hsl(var(--color-bg-tertiary))] text-[hsl(var(--color-text-secondary))]",
+          "border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-surface-muted)/0.74)] text-[hsl(var(--color-text-secondary))]",
         variant === "brand" &&
-          "bg-[hsl(var(--color-brand-subtle))] text-[hsl(var(--color-brand))]",
+          "border-[hsl(var(--color-brand)/0.18)] bg-[hsl(var(--color-brand-subtle)/0.9)] text-[hsl(var(--color-brand))]",
         variant === "success" &&
-          "bg-[hsl(var(--color-success-subtle))] text-[hsl(var(--color-success))]",
+          "border-[hsl(var(--color-success)/0.18)] bg-[hsl(var(--color-success-subtle)/0.86)] text-[hsl(var(--color-success))]",
         variant === "warning" &&
-          "bg-[hsl(var(--color-warning-subtle))] text-[hsl(var(--color-warning))]",
+          "border-[hsl(var(--color-warning)/0.2)] bg-[hsl(var(--color-warning-subtle)/0.86)] text-[hsl(var(--color-warning))]",
         variant === "danger" &&
-          "bg-[hsl(var(--color-danger-subtle))] text-[hsl(var(--color-danger))]",
+          "border-[hsl(var(--color-danger)/0.2)] bg-[hsl(var(--color-danger-subtle)/0.86)] text-[hsl(var(--color-danger))]",
         variant === "experimental" &&
-          "bg-gradient-to-r from-amber-500/10 to-orange-500/10 text-amber-600 border border-amber-500/20",
+          "border-amber-500/20 bg-gradient-to-b from-amber-500/10 to-orange-500/10 text-amber-700 dark:text-amber-300",
         className
       )}
     >

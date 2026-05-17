@@ -6,7 +6,15 @@ import { useLumarkStore } from "../../lib/store";
 import { loadImages, openImageDialog } from "../../lib/tauri";
 import { isSupportedImage, formatFileSize, formatDimensions } from "../../lib/utils";
 import { Button } from "../ui/Button";
-import { ImagePlus, Upload, Trash2, X } from "lucide-react";
+import {
+  Eye,
+  ImagePlus,
+  Layers,
+  ShieldCheck,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
 
 export const Workspace: React.FC = () => {
   const images = useLumarkStore((s) => s.images);
@@ -64,7 +72,7 @@ export const Workspace: React.FC = () => {
   // --- Empty state ---
   if (images.length === 0) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center gap-4 p-8">
+      <div className="relative flex flex-1 flex-col items-center justify-center overflow-hidden p-8">
         {isDragging && (
           <div className="drag-overlay">
             <div className="flex flex-col items-center gap-3 animate-scale-in">
@@ -76,27 +84,68 @@ export const Workspace: React.FC = () => {
           </div>
         )}
 
-        <div className="flex flex-col items-center gap-5 animate-fade-in">
-          <div className="flex items-center justify-center w-20 h-20 rounded-2xl bg-gradient-to-br from-indigo-500/10 to-violet-500/10">
-            <ImagePlus
-              size={36}
-              className="text-[hsl(var(--color-brand))]"
-              strokeWidth={1.5}
-            />
+        <div className="flex w-full max-w-[620px] flex-col items-center gap-4 animate-fade-in">
+          <div className="panel-card w-full p-8 text-center">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-[var(--radius-lg)] bg-gradient-to-br from-[hsl(var(--color-brand-subtle))] to-[hsl(var(--color-surface-elevated))] shadow-[var(--shadow-sm)]">
+              <ImagePlus
+                size={25}
+                className="text-[hsl(var(--color-brand))]"
+                strokeWidth={1.7}
+              />
+            </div>
+            <div className="mt-5 flex flex-col items-center gap-2">
+              <p className="section-label">Workspace</p>
+              <h2 className="text-xl font-semibold tracking-tight text-[hsl(var(--color-text))]">
+                Drop images into a private workbench
+              </h2>
+              <p className="max-w-[420px] text-sm leading-6 text-[hsl(var(--color-text-secondary))]">
+                Add PNG, JPG, or WebP files. Lumark stores local paths and
+                metadata only, then previews the visible watermark on-device.
+              </p>
+            </div>
+            <div className="mt-6 flex items-center justify-center gap-3">
+              <Button variant="primary" size="lg" onClick={handleOpenFiles}>
+                <Upload size={16} />
+                Browse Files
+              </Button>
+              <span className="trust-chip">
+                <span className="trust-dot" />
+                No upload
+              </span>
+            </div>
           </div>
-          <div className="flex flex-col items-center gap-1.5">
-            <h2 className="text-base font-semibold text-[hsl(var(--color-text))]">
-              Add images to get started
-            </h2>
-            <p className="text-sm text-[hsl(var(--color-text-tertiary))] text-center max-w-[280px]">
-              Drag and drop images here, or click below to browse.
-              Supports PNG, JPG, and WebP.
-            </p>
+
+          <div className="grid w-full grid-cols-3 gap-3">
+            {[
+              {
+                icon: <Eye size={15} />,
+                title: "Surface mark",
+                text: "CSS preview for visible text.",
+              },
+              {
+                icon: <ShieldCheck size={15} />,
+                title: "Hidden mark beta",
+                text: "Separate experimental field.",
+              },
+              {
+                icon: <Layers size={15} />,
+                title: "Purpose presets",
+                text: "Tokens fill both mark types.",
+              },
+            ].map((item) => (
+              <div key={item.title} className="soft-panel p-3">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[hsl(var(--color-text-secondary))]">
+                  <span className="text-[hsl(var(--color-brand))]">
+                    {item.icon}
+                  </span>
+                  {item.title}
+                </div>
+                <p className="mt-1.5 text-[11px] leading-relaxed text-[hsl(var(--color-text-tertiary))]">
+                  {item.text}
+                </p>
+              </div>
+            ))}
           </div>
-          <Button variant="primary" size="lg" onClick={handleOpenFiles}>
-            <Upload size={16} />
-            Browse Files
-          </Button>
         </div>
       </div>
     );
@@ -104,7 +153,7 @@ export const Workspace: React.FC = () => {
 
   // --- Image list ---
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex h-full flex-col">
       {isDragging && (
         <div className="drag-overlay">
           <div className="flex flex-col items-center gap-3 animate-scale-in">
@@ -117,10 +166,13 @@ export const Workspace: React.FC = () => {
       )}
 
       {/* Toolbar */}
-      <div className="flex items-center justify-between px-3 py-2 border-b border-[hsl(var(--color-border))]">
-        <span className="text-xs font-medium text-[hsl(var(--color-text-secondary))]">
-          {images.length} image{images.length > 1 ? "s" : ""}
-        </span>
+      <div className="flex items-center justify-between border-b border-[hsl(var(--color-border-subtle))] px-3 py-3">
+        <div>
+          <p className="section-label">Images</p>
+          <p className="mt-1 text-xs font-semibold text-[hsl(var(--color-text-secondary))]">
+            {images.length} image{images.length > 1 ? "s" : ""}
+          </p>
+        </div>
         <div className="flex items-center gap-1">
           <Button variant="ghost" size="sm" onClick={handleOpenFiles}>
             <ImagePlus size={14} />
@@ -133,23 +185,23 @@ export const Workspace: React.FC = () => {
       </div>
 
       {/* Image thumbnails */}
-      <div className="flex-1 overflow-y-auto p-2">
-        <div className="flex flex-col gap-1">
+      <div className="flex-1 overflow-y-auto p-2.5">
+        <div className="flex flex-col gap-1.5">
           {images.map((img) => (
             <button
               key={img.path}
               onClick={() => selectImage(img.path)}
               className={cn(
-                "flex items-center gap-2.5 w-full px-2 py-1.5 rounded-[var(--radius-md)]",
-                "text-left transition-colors duration-[var(--transition-fast)]",
+                "group flex w-full items-center gap-2.5 rounded-[var(--radius-md)] px-2 py-2",
+                "text-left transition-all duration-[var(--transition-fast)]",
                 "cursor-pointer group",
                 selectedPath === img.path
-                  ? "bg-[hsl(var(--color-brand-subtle))]"
-                  : "hover:bg-[hsl(var(--color-surface-hover))]"
+                  ? "bg-[hsl(var(--color-surface-elevated))] shadow-[var(--shadow-sm)]"
+                  : "hover:bg-[hsl(var(--color-surface-hover)/0.68)]"
               )}
             >
               {/* Thumbnail */}
-              <div className="w-10 h-10 rounded-[var(--radius-sm)] overflow-hidden bg-[hsl(var(--color-bg-tertiary))] shrink-0 checkerboard">
+              <div className="h-11 w-11 shrink-0 overflow-hidden rounded-[var(--radius-sm)] border border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-bg-tertiary))] checkerboard">
                 <img
                   src={convertFileSrc(img.path)}
                   alt={img.name}
@@ -160,10 +212,10 @@ export const Workspace: React.FC = () => {
 
               {/* Info */}
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-medium text-[hsl(var(--color-text))] truncate">
+                <p className="truncate text-xs font-semibold text-[hsl(var(--color-text))]">
                   {img.name}
                 </p>
-                <p className="text-[10px] text-[hsl(var(--color-text-tertiary))]">
+                <p className="mt-0.5 text-[11px] text-[hsl(var(--color-text-tertiary))]">
                   {formatDimensions(img.width, img.height)} · {formatFileSize(img.size)}
                 </p>
               </div>
@@ -174,7 +226,7 @@ export const Workspace: React.FC = () => {
                   e.stopPropagation();
                   removeImage(img.path);
                 }}
-                className="opacity-0 group-hover:opacity-100 p-1 rounded-[var(--radius-sm)] hover:bg-[hsl(var(--color-danger-subtle))] text-[hsl(var(--color-text-tertiary))] hover:text-[hsl(var(--color-danger))] transition-all"
+                className="rounded-[var(--radius-sm)] p-1 text-[hsl(var(--color-text-tertiary))] opacity-0 transition-all hover:bg-[hsl(var(--color-danger-subtle))] hover:text-[hsl(var(--color-danger))] group-hover:opacity-100"
               >
                 <X size={12} />
               </button>

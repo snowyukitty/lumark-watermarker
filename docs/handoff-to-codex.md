@@ -70,6 +70,63 @@ Completed:
 - WebP is treated as lossless-only in the UI.
 - The task bar export button is intentionally disabled until Milestone B.
 
+## Milestone A.5 UI Polish
+
+Date: 2026-05-17
+
+### What Changed
+
+- Initialized Git and committed the completed Milestone A baseline as `Milestone A complete baseline`.
+- Reworked the design system around warm neutral light-mode surfaces and graphite dark-mode surfaces.
+- Added refined surface, field, border, shadow, focus, trust, and typography utilities in `src/styles/index.css`.
+- Redesigned the app shell with a softer desktop background, elevated sidebar, framed workspace surface, elevated inspector, and floating status/action bar.
+- Restyled shared UI controls so buttons, inputs, textareas, selects, sliders, switches, tabs, and badges no longer look like default HTML controls.
+- Added a reusable textarea control for multiline visible/hidden mark text.
+- Rebuilt the empty workspace as a more intentional private dropzone with local-only trust messaging and small helper cards.
+- Improved preview framing with a Lumark Preview chip, CSS-overlay status, soft checkerboard frame, and image metadata footer.
+- Redesigned the visible, invisible, and export inspector panels as compact premium control sections.
+- Redesigned the position grid as a tactile 3x3 control.
+- Redesigned settings into polished cards and rows with privacy, defaults, appearance, experimental, and about sections.
+- Redesigned presets into a wider product surface with token cards and visible/hidden preview snippets per preset.
+- Kept export disabled and honest for Milestone B.
+
+### Files Changed
+
+- `src/styles/index.css`
+- `src/components/ui/Button.tsx`
+- `src/components/ui/Input.tsx`
+- `src/components/ui/Textarea.tsx`
+- `src/components/ui/Select.tsx`
+- `src/components/ui/Slider.tsx`
+- `src/components/ui/Switch.tsx`
+- `src/components/ui/Tabs.tsx`
+- `src/components/ui/Badge.tsx`
+- `src/components/layout/AppShell.tsx`
+- `src/components/layout/Sidebar.tsx`
+- `src/components/layout/Inspector.tsx`
+- `src/components/layout/TaskBar.tsx`
+- `src/components/editor/Workspace.tsx`
+- `src/components/editor/PreviewCanvas.tsx`
+- `src/components/watermark/VisibleWatermarkPanel.tsx`
+- `src/components/watermark/InvisibleWatermarkPanel.tsx`
+- `src/components/watermark/PositionGrid.tsx`
+- `src/components/presets/PresetList.tsx`
+- `src/components/export/ExportPanel.tsx`
+- `src/components/settings/SettingsPanel.tsx`
+
+### Known UI Limitations
+
+- The zoom chips in the preview area are visual-only status controls for Milestone A.5.
+- The export surface is polished but still disabled because real export belongs to Milestone B.
+- Invisible watermark controls remain configuration-only; real embed/extract belongs to Milestone C.
+- No new custom app icon or branded bitmap artwork was added.
+
+### What Remains Before Milestone B
+
+- Commit or review the A.5 UI polish changes after visual approval.
+- Keep the backend unchanged until starting the real visible export implementation.
+- Start Milestone B with Rust visible watermark rendering, bundled CJK font support, format handling, batch processing, and 9-grid tests.
+
 ## Exact Next Steps For Milestone B
 
 1. Add real Rust visible watermark export commands using `imageproc` and `ab_glyph`.

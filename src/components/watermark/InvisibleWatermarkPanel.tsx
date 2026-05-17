@@ -1,9 +1,9 @@
 import React from "react";
 import { useLumarkStore } from "../../lib/store";
-import { Input } from "../ui/Input";
 import { Select } from "../ui/Select";
 import { Switch } from "../ui/Switch";
 import { Badge } from "../ui/Badge";
+import { Textarea } from "../ui/Textarea";
 import type { InvisibleWatermarkMode } from "../../lib/types";
 import { AlertTriangle, Shield } from "lucide-react";
 
@@ -20,46 +20,45 @@ export const InvisibleWatermarkPanel: React.FC = () => {
   const isPngFormat = exportFormat === "png";
 
   return (
-    <div className="flex flex-col gap-5 p-4">
+    <div className="flex flex-col gap-4 p-4">
       {/* Header with experimental badge */}
       <div className="flex items-center gap-2">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--color-text-secondary))]">
+        <h3 className="section-label">
           Hidden Watermark
         </h3>
         <Badge variant="experimental">Beta</Badge>
         <Badge variant="experimental">Experimental</Badge>
       </div>
 
-      {/* Enable toggle */}
-      <Switch
-        label="Enable Hidden Watermark"
-        description="Embed invisible data into image pixels (PNG only)"
-        checked={config.enabled}
-        onChange={(checked) => setConfig({ enabled: checked })}
-      />
+      <div className="panel-card flex flex-col gap-4 p-3">
+        <Switch
+          label="Enable Hidden Watermark"
+          description="Configuration only in Milestone A. Real processing is not enabled."
+          checked={config.enabled}
+          onChange={(checked) => setConfig({ enabled: checked })}
+        />
 
-      {/* Mode */}
-      <Select
-        label="Mode"
-        value={config.mode}
-        options={MODE_OPTIONS}
-        disabled={!config.enabled}
-        onChange={(value) =>
-          setConfig({ mode: value as InvisibleWatermarkMode })
-        }
-      />
+        <Select
+          label="Mode"
+          value={config.mode}
+          options={MODE_OPTIONS}
+          disabled={!config.enabled}
+          onChange={(value) =>
+            setConfig({ mode: value as InvisibleWatermarkMode })
+          }
+        />
 
-      {/* Hidden text input */}
-      <Input
-        label="Hidden Text"
-        placeholder="Text to embed invisibly..."
-        value={config.hiddenMarkText}
-        disabled={!config.enabled || config.mode === "extract"}
-        onChange={(e) => setConfig({ hiddenMarkText: e.target.value })}
-        description="Independent from the visible watermark text."
-      />
+        <Textarea
+          label="Hidden Text"
+          placeholder="Text to embed invisibly..."
+          value={config.hiddenMarkText}
+          disabled={!config.enabled || config.mode === "extract"}
+          onChange={(e) => setConfig({ hiddenMarkText: e.target.value })}
+          description="Independent from the visible watermark text."
+        />
+      </div>
 
-      <div className="flex items-start gap-2.5 p-3 rounded-[var(--radius-md)] bg-[hsl(var(--color-bg-secondary))] border border-[hsl(var(--color-border))]">
+      <div className="panel-card flex items-start gap-2.5 p-3">
         <Shield
           size={16}
           className="text-[hsl(var(--color-text-tertiary))] shrink-0 mt-0.5"
@@ -74,7 +73,7 @@ export const InvisibleWatermarkPanel: React.FC = () => {
         <>
           {/* PNG-only enforcement */}
           {config.mode === "embed" && !isPngFormat && (
-            <div className="flex items-start gap-2.5 p-3 rounded-[var(--radius-md)] bg-[hsl(var(--color-warning-subtle))] border border-[hsl(var(--color-warning)/0.2)]">
+            <div className="flex items-start gap-2.5 rounded-[var(--radius-md)] border border-[hsl(var(--color-warning)/0.2)] bg-[hsl(var(--color-warning-subtle)/0.82)] p-3">
               <AlertTriangle
                 size={16}
                 className="text-[hsl(var(--color-warning))] shrink-0 mt-0.5"
@@ -93,7 +92,7 @@ export const InvisibleWatermarkPanel: React.FC = () => {
           )}
 
           {config.mode === "extract" && (
-            <div className="flex items-start gap-2.5 p-3 rounded-[var(--radius-md)] bg-[hsl(var(--color-warning-subtle))] border border-[hsl(var(--color-warning)/0.2)]">
+            <div className="flex items-start gap-2.5 rounded-[var(--radius-md)] border border-[hsl(var(--color-warning)/0.2)] bg-[hsl(var(--color-warning-subtle)/0.82)] p-3">
               <AlertTriangle
                 size={16}
                 className="text-[hsl(var(--color-warning))] shrink-0 mt-0.5"
@@ -111,7 +110,7 @@ export const InvisibleWatermarkPanel: React.FC = () => {
           )}
 
           {/* Limitations warning */}
-          <div className="flex items-start gap-2.5 p-3 rounded-[var(--radius-md)] bg-[hsl(var(--color-bg-secondary))] border border-[hsl(var(--color-border))]">
+          <div className="panel-card flex items-start gap-2.5 p-3">
             <Shield
               size={16}
               className="text-[hsl(var(--color-text-tertiary))] shrink-0 mt-0.5"

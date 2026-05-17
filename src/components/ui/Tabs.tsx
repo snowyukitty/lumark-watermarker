@@ -23,8 +23,9 @@ export const Tabs: React.FC<TabsProps> = ({
   return (
     <div
       className={cn(
-        "flex items-center gap-0.5 p-0.5",
-        "bg-[hsl(var(--color-bg-secondary))] rounded-[var(--radius-md)]",
+        "flex items-center gap-1 p-1",
+        "rounded-[var(--radius-md)] border border-[hsl(var(--color-border-subtle))]",
+        "bg-[hsl(var(--color-surface-muted)/0.72)] shadow-[var(--shadow-inset)]",
         className
       )}
     >
@@ -34,12 +35,12 @@ export const Tabs: React.FC<TabsProps> = ({
           onClick={() => onChange(item.id)}
           className={cn(
             "flex-1 flex items-center justify-center gap-1.5",
-            "h-7 px-3 text-xs font-medium rounded-[calc(var(--radius-md)-2px)]",
+            "h-8 px-3 text-xs font-semibold rounded-[var(--radius-sm)]",
             "transition-all duration-[var(--transition-fast)]",
             "cursor-pointer",
             activeId === item.id
-              ? "bg-[hsl(var(--color-surface))] text-[hsl(var(--color-text))] shadow-[var(--shadow-xs)]"
-              : "text-[hsl(var(--color-text-tertiary))] hover:text-[hsl(var(--color-text-secondary))]"
+              ? "bg-[hsl(var(--color-surface-elevated))] text-[hsl(var(--color-text))] shadow-[var(--shadow-sm)]"
+              : "text-[hsl(var(--color-text-tertiary))] hover:bg-[hsl(var(--color-surface-hover)/0.6)] hover:text-[hsl(var(--color-text-secondary))]"
           )}
         >
           {item.icon}

@@ -2,8 +2,9 @@ import React from "react";
 import { useLumarkStore } from "../../lib/store";
 import { Select } from "../ui/Select";
 import { Switch } from "../ui/Switch";
+import { Badge } from "../ui/Badge";
 import type { OutputFormat, ThemeMode } from "../../lib/types";
-import { Shield } from "lucide-react";
+import { FileImage, FlaskConical, Info, Monitor, Shield } from "lucide-react";
 
 const THEME_OPTIONS = [
   { value: "system", label: "System" },
@@ -24,56 +25,85 @@ export const SettingsPanel: React.FC = () => {
   const setExportConfig = useLumarkStore((s) => s.setExportConfig);
 
   return (
-    <div className="flex flex-col gap-6 p-5">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 p-6">
       {/* Header */}
-      <h2 className="text-base font-semibold text-[hsl(var(--color-text))]">
-        Settings
-      </h2>
+      <div>
+        <p className="section-label">Lumark</p>
+        <h2 className="mt-1 text-2xl font-semibold tracking-tight text-[hsl(var(--color-text))]">
+          Settings
+        </h2>
+        <p className="mt-2 max-w-xl text-sm leading-6 text-[hsl(var(--color-text-secondary))]">
+          Keep Lumark quiet, local, and predictable for repeated desktop work.
+        </p>
+      </div>
 
       {/* Appearance */}
-      <div className="flex flex-col gap-3">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--color-text-secondary))]">
-          Appearance
-        </h3>
-        <Select
-          label="Theme"
-          value={settings.theme}
-          options={THEME_OPTIONS}
-          onChange={(v) => setTheme(v as ThemeMode)}
-        />
+      <div className="panel-card p-4">
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-md)] bg-[hsl(var(--color-brand-subtle))] text-[hsl(var(--color-brand))]">
+              <Monitor size={16} />
+            </div>
+            <div>
+              <h3 className="text-sm font-semibold text-[hsl(var(--color-text))]">
+                Appearance
+              </h3>
+              <p className="caption mt-1">
+                Match the desktop or choose a fixed Lumark theme.
+              </p>
+            </div>
+          </div>
+          <Select
+            value={settings.theme}
+            options={THEME_OPTIONS}
+            onChange={(v) => setTheme(v as ThemeMode)}
+            className="w-[180px]"
+          />
+        </div>
       </div>
 
       {/* Defaults */}
-      <div className="flex flex-col gap-3">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--color-text-secondary))]">
-          Defaults
-        </h3>
-        <Select
-          label="Default Output Format"
-          value={settings.defaultFormat}
-          options={FORMAT_OPTIONS}
-          onChange={(value) => {
-            const format = value as OutputFormat;
-            setSettings({ defaultFormat: format });
-            setExportConfig({ format });
-          }}
-        />
+      <div className="panel-card p-4">
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-md)] bg-[hsl(var(--color-surface-muted))] text-[hsl(var(--color-text-secondary))]">
+              <FileImage size={16} />
+            </div>
+            <div>
+              <h3 className="text-sm font-semibold text-[hsl(var(--color-text))]">
+                Default Output Format
+              </h3>
+              <p className="caption mt-1">
+                Used by the export panel. WebP remains lossless-only.
+              </p>
+            </div>
+          </div>
+          <Select
+            value={settings.defaultFormat}
+            options={FORMAT_OPTIONS}
+            onChange={(value) => {
+              const format = value as OutputFormat;
+              setSettings({ defaultFormat: format });
+              setExportConfig({ format });
+            }}
+            className="w-[210px]"
+          />
+        </div>
       </div>
 
       {/* Privacy */}
-      <div className="flex flex-col gap-3">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--color-text-secondary))]">
-          Privacy
-        </h3>
-        <div className="flex items-start gap-3 p-4 rounded-[var(--radius-lg)] bg-gradient-to-br from-emerald-500/5 to-green-500/5 border border-emerald-500/10">
-          <Shield
-            size={20}
-            className="text-emerald-500 shrink-0 mt-0.5"
-          />
+      <div className="panel-card overflow-hidden">
+        <div className="flex items-start gap-4 border-b border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-success-subtle)/0.42)] p-4">
+          <div className="flex h-10 w-10 items-center justify-center rounded-[var(--radius-md)] bg-[hsl(var(--color-success-subtle))] text-[hsl(var(--color-success))]">
+            <Shield size={18} />
+          </div>
           <div className="flex flex-col gap-1.5">
-            <p className="text-sm font-medium text-[hsl(var(--color-text))]">
+            <div className="flex items-center gap-2">
+              <p className="text-sm font-semibold text-[hsl(var(--color-text))]">
               Local-first. Privacy-first.
-            </p>
+              </p>
+              <Badge variant="success">Local-only</Badge>
+            </div>
             <p className="text-xs text-[hsl(var(--color-text-secondary))] leading-relaxed">
               Lumark processes all images entirely on your device.
               No images are ever uploaded, no data leaves your machine,
@@ -87,13 +117,30 @@ export const SettingsPanel: React.FC = () => {
             </div>
           </div>
         </div>
+        <div className="grid grid-cols-3 gap-0 divide-x divide-[hsl(var(--color-border-subtle))]">
+          {["No login", "No cloud upload", "Paths + metadata only"].map((item) => (
+            <div key={item} className="p-3 text-center text-xs font-semibold text-[hsl(var(--color-text-secondary))]">
+              {item}
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* Experimental */}
-      <div className="flex flex-col gap-3">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--color-text-secondary))]">
-          Experimental Features
-        </h3>
+      <div className="panel-card p-4">
+        <div className="mb-4 flex items-start gap-3">
+          <div className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-md)] bg-[hsl(var(--color-warning-subtle))] text-[hsl(var(--color-warning))]">
+            <FlaskConical size={16} />
+          </div>
+          <div>
+            <h3 className="text-sm font-semibold text-[hsl(var(--color-text))]">
+              Experimental Features
+            </h3>
+            <p className="caption mt-1">
+              Shown early, but not enabled until implementation is real.
+            </p>
+          </div>
+        </div>
         <Switch
           label="Invisible Watermark Processing"
           description="Real embed/extract commands are planned for Milestone C"
@@ -104,20 +151,17 @@ export const SettingsPanel: React.FC = () => {
       </div>
 
       {/* About */}
-      <div className="flex flex-col gap-2 pt-2 border-t border-[hsl(var(--color-border))]">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--color-text-secondary))]">
-          About
-        </h3>
-        <div className="text-xs text-[hsl(var(--color-text-tertiary))] space-y-1">
-          <p>
-            <span className="font-medium text-[hsl(var(--color-text-secondary))]">
-              Lumark
-            </span>{" "}
-            v0.1.0
-          </p>
-          <p>Light & Mark — 光影中的標記</p>
-          <p>Built with Tauri v2, React, and Rust</p>
+      <div className="soft-panel flex items-center justify-between p-4">
+        <div className="flex items-center gap-3">
+          <Info size={16} className="text-[hsl(var(--color-text-tertiary))]" />
+          <div className="text-xs text-[hsl(var(--color-text-tertiary))]">
+            <p className="font-semibold text-[hsl(var(--color-text-secondary))]">
+              Lumark v0.1.0
+            </p>
+            <p>Light & Mark - built with Tauri v2, React, and Rust</p>
+          </div>
         </div>
+        <Badge>Milestone A.5</Badge>
       </div>
     </div>
   );

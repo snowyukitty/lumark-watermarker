@@ -17,53 +17,64 @@
 /* --- Theme Tokens --- */
 :root {
   /* Surface */
-  --color-bg: 0 0% 99%;
-  --color-bg-secondary: 220 14% 96%;
-  --color-bg-tertiary: 220 13% 91%;
-  --color-surface: 0 0% 100%;
-  --color-surface-hover: 220 14% 96%;
-  --color-surface-active: 220 13% 91%;
+  --color-bg: 42 32% 96%;
+  --color-bg-secondary: 42 26% 93%;
+  --color-bg-tertiary: 38 18% 86%;
+  --color-surface: 42 36% 98%;
+  --color-surface-elevated: 40 40% 99%;
+  --color-surface-muted: 40 22% 94%;
+  --color-surface-hover: 40 26% 95%;
+  --color-surface-active: 38 22% 91%;
+  --color-field: 42 36% 98%;
+  --color-sidebar: 40 34% 97%;
+  --color-inspector: 40 36% 98%;
 
   /* Borders */
-  --color-border: 220 13% 91%;
-  --color-border-hover: 220 9% 78%;
-  --color-border-focus: 234 89% 64%;
+  --color-border: 36 18% 84%;
+  --color-border-subtle: 36 20% 89%;
+  --color-border-hover: 34 18% 74%;
+  --color-border-focus: 252 78% 64%;
 
   /* Text */
-  --color-text: 224 71% 4%;
-  --color-text-secondary: 220 9% 46%;
-  --color-text-tertiary: 220 9% 64%;
+  --color-text: 225 20% 12%;
+  --color-text-secondary: 220 10% 40%;
+  --color-text-tertiary: 220 8% 56%;
+  --color-text-quaternary: 220 7% 68%;
   --color-text-inverse: 0 0% 100%;
 
-  /* Brand — Lumark Indigo */
-  --color-brand: 234 89% 64%;
-  --color-brand-hover: 234 89% 56%;
-  --color-brand-active: 234 89% 48%;
-  --color-brand-subtle: 234 89% 96%;
+  /* Brand: refined violet-indigo */
+  --color-brand: 252 78% 62%;
+  --color-brand-hover: 252 70% 56%;
+  --color-brand-active: 252 63% 49%;
+  --color-brand-subtle: 252 70% 95%;
+  --color-brand-muted: 252 40% 88%;
   --color-brand-text: 0 0% 100%;
 
   /* Semantic */
-  --color-success: 142 76% 36%;
-  --color-success-subtle: 142 76% 95%;
-  --color-warning: 38 92% 50%;
-  --color-warning-subtle: 38 92% 95%;
-  --color-danger: 0 84% 60%;
-  --color-danger-subtle: 0 84% 96%;
-  --color-info: 199 89% 48%;
-  --color-info-subtle: 199 89% 95%;
+  --color-success: 154 58% 37%;
+  --color-success-subtle: 154 48% 94%;
+  --color-warning: 34 82% 48%;
+  --color-warning-subtle: 36 78% 94%;
+  --color-danger: 0 70% 54%;
+  --color-danger-subtle: 0 66% 96%;
+  --color-info: 205 70% 44%;
+  --color-info-subtle: 205 64% 94%;
 
   /* Shadows */
-  --shadow-xs: 0 1px 2px hsl(0 0% 0% / 0.05);
-  --shadow-sm: 0 1px 3px hsl(0 0% 0% / 0.08), 0 1px 2px hsl(0 0% 0% / 0.04);
-  --shadow-md: 0 4px 6px hsl(0 0% 0% / 0.07), 0 2px 4px hsl(0 0% 0% / 0.04);
-  --shadow-lg: 0 10px 15px hsl(0 0% 0% / 0.08), 0 4px 6px hsl(0 0% 0% / 0.04);
-  --shadow-xl: 0 20px 25px hsl(0 0% 0% / 0.1), 0 8px 10px hsl(0 0% 0% / 0.05);
+  --shadow-xs: 0 1px 1px hsl(34 20% 18% / 0.04);
+  --shadow-sm: 0 1px 2px hsl(34 20% 18% / 0.06), 0 8px 20px hsl(34 18% 18% / 0.04);
+  --shadow-md: 0 1px 2px hsl(34 20% 18% / 0.06), 0 14px 34px hsl(34 18% 18% / 0.08);
+  --shadow-lg: 0 3px 8px hsl(34 20% 18% / 0.07), 0 24px 54px hsl(34 18% 18% / 0.1);
+  --shadow-xl: 0 8px 22px hsl(34 20% 18% / 0.08), 0 40px 90px hsl(34 18% 18% / 0.12);
+  --shadow-inset: inset 0 1px 0 hsl(0 0% 100% / 0.78), inset 0 -1px 0 hsl(34 20% 18% / 0.04);
+  --shadow-brand: 0 10px 28px hsl(252 78% 62% / 0.22);
 
   /* Radii */
+  --radius-xs: 4px;
   --radius-sm: 6px;
   --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
   --radius-full: 9999px;
 
   /* Spacing scale */
@@ -83,55 +94,65 @@
   --font-mono: "JetBrains Mono", "Fira Code", "Consolas", monospace;
 
   /* Layout */
-  --sidebar-width: 260px;
-  --inspector-width: 320px;
-  --taskbar-height: 48px;
-  --header-height: 48px;
+  --sidebar-width: 236px;
+  --inspector-width: 360px;
+  --taskbar-height: 56px;
+  --header-height: 56px;
 
   /* Transitions */
-  --transition-fast: 120ms ease;
-  --transition-normal: 200ms ease;
-  --transition-slow: 300ms ease;
+  --transition-fast: 140ms ease;
+  --transition-normal: 180ms ease;
+  --transition-slow: 260ms ease;
 }
 
 /* --- Dark Theme --- */
 [data-theme="dark"] {
-  --color-bg: 224 71% 4%;
-  --color-bg-secondary: 222 47% 8%;
-  --color-bg-tertiary: 220 37% 12%;
-  --color-surface: 222 47% 8%;
-  --color-surface-hover: 220 37% 12%;
-  --color-surface-active: 220 26% 16%;
+  --color-bg: 225 18% 8%;
+  --color-bg-secondary: 224 16% 11%;
+  --color-bg-tertiary: 222 12% 20%;
+  --color-surface: 224 14% 12%;
+  --color-surface-elevated: 222 13% 15%;
+  --color-surface-muted: 223 13% 17%;
+  --color-surface-hover: 222 12% 18%;
+  --color-surface-active: 222 11% 22%;
+  --color-field: 224 14% 13%;
+  --color-sidebar: 224 15% 11%;
+  --color-inspector: 224 14% 12%;
 
-  --color-border: 220 26% 16%;
-  --color-border-hover: 220 18% 28%;
-  --color-border-focus: 234 89% 64%;
+  --color-border: 222 10% 22%;
+  --color-border-subtle: 222 11% 18%;
+  --color-border-hover: 222 9% 33%;
+  --color-border-focus: 256 78% 70%;
 
-  --color-text: 210 40% 98%;
-  --color-text-secondary: 218 11% 65%;
-  --color-text-tertiary: 218 11% 45%;
-  --color-text-inverse: 224 71% 4%;
+  --color-text: 42 24% 93%;
+  --color-text-secondary: 38 10% 70%;
+  --color-text-tertiary: 38 7% 53%;
+  --color-text-quaternary: 38 6% 38%;
+  --color-text-inverse: 225 18% 8%;
 
-  --color-brand: 234 89% 67%;
-  --color-brand-hover: 234 89% 74%;
-  --color-brand-active: 234 89% 80%;
-  --color-brand-subtle: 234 40% 16%;
+  --color-brand: 256 82% 72%;
+  --color-brand-hover: 256 82% 78%;
+  --color-brand-active: 256 80% 84%;
+  --color-brand-subtle: 256 32% 18%;
+  --color-brand-muted: 256 25% 26%;
   --color-brand-text: 0 0% 100%;
 
-  --color-success: 142 70% 45%;
-  --color-success-subtle: 142 40% 12%;
-  --color-warning: 38 92% 50%;
-  --color-warning-subtle: 38 40% 12%;
-  --color-danger: 0 84% 60%;
-  --color-danger-subtle: 0 40% 12%;
-  --color-info: 199 89% 48%;
-  --color-info-subtle: 199 40% 12%;
+  --color-success: 154 50% 48%;
+  --color-success-subtle: 154 30% 14%;
+  --color-warning: 38 82% 58%;
+  --color-warning-subtle: 36 38% 14%;
+  --color-danger: 0 66% 62%;
+  --color-danger-subtle: 0 32% 15%;
+  --color-info: 205 64% 58%;
+  --color-info-subtle: 205 34% 15%;
 
-  --shadow-xs: 0 1px 2px hsl(0 0% 0% / 0.2);
-  --shadow-sm: 0 1px 3px hsl(0 0% 0% / 0.3), 0 1px 2px hsl(0 0% 0% / 0.2);
-  --shadow-md: 0 4px 6px hsl(0 0% 0% / 0.3), 0 2px 4px hsl(0 0% 0% / 0.2);
-  --shadow-lg: 0 10px 15px hsl(0 0% 0% / 0.3), 0 4px 6px hsl(0 0% 0% / 0.2);
-  --shadow-xl: 0 20px 25px hsl(0 0% 0% / 0.4), 0 8px 10px hsl(0 0% 0% / 0.2);
+  --shadow-xs: 0 1px 1px hsl(0 0% 0% / 0.22);
+  --shadow-sm: 0 1px 2px hsl(0 0% 0% / 0.24), 0 10px 24px hsl(0 0% 0% / 0.18);
+  --shadow-md: 0 1px 2px hsl(0 0% 0% / 0.24), 0 18px 42px hsl(0 0% 0% / 0.24);
+  --shadow-lg: 0 4px 10px hsl(0 0% 0% / 0.26), 0 30px 70px hsl(0 0% 0% / 0.32);
+  --shadow-xl: 0 10px 28px hsl(0 0% 0% / 0.34), 0 48px 100px hsl(0 0% 0% / 0.42);
+  --shadow-inset: inset 0 1px 0 hsl(0 0% 100% / 0.06), inset 0 -1px 0 hsl(0 0% 0% / 0.18);
+  --shadow-brand: 0 12px 34px hsl(256 82% 72% / 0.22);
 }
 
 /* --- Base Resets --- */
@@ -159,6 +180,8 @@ body {
   overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
+  background:
+    linear-gradient(135deg, hsl(var(--color-bg)) 0%, hsl(var(--color-bg-secondary)) 58%, hsl(var(--color-surface-muted)) 100%);
 }
 
 #root {
@@ -178,17 +201,17 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: hsl(var(--color-text-tertiary) / 0.3);
+  background: hsl(var(--color-text-tertiary) / 0.22);
   border-radius: var(--radius-full);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: hsl(var(--color-text-tertiary) / 0.5);
+  background: hsl(var(--color-text-tertiary) / 0.38);
 }
 
 /* --- Focus ring --- */
 :focus-visible {
-  outline: 2px solid hsl(var(--color-brand));
+  outline: 2px solid hsl(var(--color-brand) / 0.82);
   outline-offset: 2px;
 }
 
@@ -201,10 +224,10 @@ body {
 /* --- Checkerboard pattern for canvas background --- */
 .checkerboard {
   background-image:
-    linear-gradient(45deg, hsl(var(--color-bg-tertiary)) 25%, transparent 25%),
-    linear-gradient(-45deg, hsl(var(--color-bg-tertiary)) 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, hsl(var(--color-bg-tertiary)) 75%),
-    linear-gradient(-45deg, transparent 75%, hsl(var(--color-bg-tertiary)) 75%);
+    linear-gradient(45deg, hsl(var(--color-bg-tertiary) / 0.44) 25%, transparent 25%),
+    linear-gradient(-45deg, hsl(var(--color-bg-tertiary) / 0.44) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, hsl(var(--color-bg-tertiary) / 0.44) 75%),
+    linear-gradient(-45deg, transparent 75%, hsl(var(--color-bg-tertiary) / 0.44) 75%);
   background-size: 16px 16px;
   background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
 }
@@ -217,11 +240,11 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: hsl(var(--color-brand) / 0.08);
-  border: 2px dashed hsl(var(--color-brand));
-  backdrop-filter: blur(4px);
+  background: hsl(var(--color-brand) / 0.1);
+  border: 1px dashed hsl(var(--color-brand) / 0.6);
+  backdrop-filter: blur(10px) saturate(130%);
   pointer-events: none;
-  animation: drag-pulse 1.5s ease-in-out infinite;
+  animation: drag-pulse 1.8s ease-in-out infinite;
 }
 
 @keyframes drag-pulse {
@@ -231,9 +254,106 @@ body {
 
 /* --- Utility: glass effect --- */
 .glass {
-  background: hsl(var(--color-surface) / 0.8);
-  backdrop-filter: blur(12px) saturate(150%);
-  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  background: hsl(var(--color-surface-elevated) / 0.78);
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+}
+
+/* --- Premium product utilities --- */
+.app-chrome {
+  background:
+    linear-gradient(140deg, hsl(var(--color-bg)) 0%, hsl(var(--color-bg-secondary)) 55%, hsl(var(--color-surface-muted)) 100%);
+}
+
+.app-chrome::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(1200px 600px at 50% -20%, hsl(var(--color-brand) / 0.1), transparent 58%),
+    linear-gradient(90deg, hsl(0 0% 100% / 0.18), transparent 24%, transparent 76%, hsl(0 0% 100% / 0.12));
+}
+
+[data-theme="dark"] .app-chrome::before {
+  background:
+    radial-gradient(1200px 640px at 52% -18%, hsl(var(--color-brand) / 0.12), transparent 60%),
+    linear-gradient(90deg, hsl(0 0% 100% / 0.03), transparent 24%, transparent 76%, hsl(0 0% 100% / 0.02));
+}
+
+.section-label {
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: hsl(var(--color-text-tertiary));
+}
+
+.caption {
+  font-size: 12px;
+  line-height: 1.45;
+  color: hsl(var(--color-text-tertiary));
+}
+
+.panel-card {
+  border: 1px solid hsl(var(--color-border-subtle));
+  border-radius: var(--radius-lg);
+  background:
+    linear-gradient(180deg, hsl(var(--color-surface-elevated) / 0.92), hsl(var(--color-surface) / 0.88));
+  box-shadow: var(--shadow-xs), var(--shadow-inset);
+}
+
+.soft-panel {
+  border: 1px solid hsl(var(--color-border-subtle));
+  border-radius: var(--radius-lg);
+  background: hsl(var(--color-surface-muted) / 0.72);
+  box-shadow: var(--shadow-inset);
+}
+
+.field-base {
+  background:
+    linear-gradient(180deg, hsl(var(--color-field)), hsl(var(--color-surface) / 0.86));
+  border: 1px solid hsl(var(--color-border-subtle));
+  box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.64), 0 1px 1px hsl(34 20% 18% / 0.03);
+}
+
+[data-theme="dark"] .field-base {
+  box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.05), 0 1px 1px hsl(0 0% 0% / 0.18);
+}
+
+.subtle-separator {
+  border-color: hsl(var(--color-border-subtle));
+}
+
+.trust-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: var(--radius-full);
+  border: 1px solid hsl(var(--color-success) / 0.18);
+  background: hsl(var(--color-success-subtle) / 0.78);
+  color: hsl(var(--color-success));
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.trust-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: hsl(var(--color-success));
+  box-shadow: 0 0 0 3px hsl(var(--color-success) / 0.12);
+}
+
+.drag-handle {
+  -webkit-app-region: drag;
+}
+
+.no-drag {
+  -webkit-app-region: no-drag;
 }
 
 /* --- Animation keyframes --- */

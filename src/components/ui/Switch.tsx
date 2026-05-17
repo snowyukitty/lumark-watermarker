@@ -21,8 +21,8 @@ export const Switch: React.FC<SwitchProps> = ({
   return (
     <label
       className={cn(
-        "flex items-center justify-between gap-3 cursor-pointer",
-        disabled && "opacity-50 cursor-not-allowed",
+        "flex items-center justify-between gap-3 cursor-pointer rounded-[var(--radius-md)]",
+        disabled && "opacity-60 cursor-not-allowed",
         className
       )}
     >
@@ -45,20 +45,20 @@ export const Switch: React.FC<SwitchProps> = ({
         disabled={disabled}
         onClick={() => !disabled && onChange(!checked)}
         className={cn(
-          "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full",
-          "transition-colors duration-[var(--transition-normal)]",
+          "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border",
+          "transition-all duration-[var(--transition-normal)] shadow-[var(--shadow-inset)]",
           "focus-visible:outline-2 focus-visible:outline-offset-2",
           "focus-visible:outline-[hsl(var(--color-brand))]",
           checked
-            ? "bg-[hsl(var(--color-brand))]"
-            : "bg-[hsl(var(--color-bg-tertiary))]"
+            ? "border-[hsl(var(--color-brand)/0.34)] bg-gradient-to-b from-[hsl(var(--color-brand))] to-[hsl(var(--color-brand-active))]"
+            : "border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-bg-tertiary)/0.6)]"
         )}
       >
         <span
           className={cn(
-            "inline-block h-3.5 w-3.5 rounded-full bg-white shadow-sm",
+            "inline-block h-4 w-4 rounded-full bg-[hsl(var(--color-surface-elevated))] shadow-[var(--shadow-sm)]",
             "transition-transform duration-[var(--transition-normal)]",
-            checked ? "translate-x-[18px]" : "translate-x-[3px]"
+            checked ? "translate-x-[23px]" : "translate-x-[3px]"
           )}
         />
       </button>

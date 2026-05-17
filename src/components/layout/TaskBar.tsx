@@ -3,7 +3,7 @@ import { cn } from "../../lib/utils";
 import { useLumarkStore } from "../../lib/store";
 import { Button } from "../ui/Button";
 import { Badge } from "../ui/Badge";
-import { Play, ImageIcon } from "lucide-react";
+import { ImageIcon, LockKeyhole, Play } from "lucide-react";
 
 export const TaskBar: React.FC = () => {
   const images = useLumarkStore((s) => s.images);
@@ -18,16 +18,14 @@ export const TaskBar: React.FC = () => {
   return (
     <div
       className={cn(
-        "flex items-center justify-between",
-        "h-[var(--taskbar-height)] px-4",
-        "bg-[hsl(var(--color-surface))]",
-        "border-t border-[hsl(var(--color-border))]"
+        "panel-card flex h-[var(--taskbar-height)] items-center justify-between px-4",
+        "bg-[hsl(var(--color-surface-elevated)/0.78)] backdrop-blur-xl"
       )}
     >
       {/* Left: File info */}
-      <div className="flex items-center gap-3">
-        <div className="flex items-center gap-1.5 text-xs text-[hsl(var(--color-text-secondary))]">
-          <ImageIcon size={14} />
+      <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2 rounded-full bg-[hsl(var(--color-surface-muted)/0.72)] px-3 py-1.5 text-xs font-semibold text-[hsl(var(--color-text-secondary))]">
+          <ImageIcon size={14} className="text-[hsl(var(--color-text-tertiary))]" />
           <span>
             {imageCount === 0
               ? "No images"
@@ -45,21 +43,32 @@ export const TaskBar: React.FC = () => {
 
         {formatWarning && (
           <Badge variant="warning">
-            Hidden mark → forced PNG
+            Hidden mark forces PNG
           </Badge>
         )}
+
+        <span className="trust-chip">
+          <span className="trust-dot" />
+          Local-only
+        </span>
       </div>
 
       {/* Right: Process button */}
-      <Button
-        variant="primary"
-        size="md"
-        disabled={true}
-        title="Real export processing starts in Milestone B."
-      >
-        <Play size={14} />
-        Export in Milestone B
-      </Button>
+      <div className="flex items-center gap-3">
+        <div className="hidden items-center gap-1.5 text-xs font-medium text-[hsl(var(--color-text-tertiary))] lg:flex">
+          <LockKeyhole size={13} />
+          Export engine pending
+        </div>
+        <Button
+          variant="primary"
+          size="md"
+          disabled={true}
+          title="Real export processing starts in Milestone B."
+        >
+          <Play size={14} />
+          Available in Milestone B
+        </Button>
+      </div>
     </div>
   );
 };

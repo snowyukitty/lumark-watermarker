@@ -40,7 +40,7 @@ export const Slider: React.FC<SliderProps> = ({
           <label className="text-xs font-medium text-[hsl(var(--color-text-secondary))]">
             {label}
           </label>
-          <span className="text-xs tabular-nums text-[hsl(var(--color-text-tertiary))]">
+          <span className="rounded-full bg-[hsl(var(--color-surface-muted))] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[hsl(var(--color-text-secondary))]">
             {value}
             {unit}
           </span>
@@ -55,15 +55,16 @@ export const Slider: React.FC<SliderProps> = ({
         disabled={disabled}
         onChange={handleChange}
         className={cn(
-          "w-full h-1.5 rounded-full appearance-none cursor-pointer",
-          "bg-[hsl(var(--color-bg-tertiary))]",
-          "disabled:opacity-50 disabled:cursor-not-allowed",
+          "w-full h-2 rounded-full appearance-none cursor-pointer",
+          "bg-[hsl(var(--color-bg-tertiary)/0.62)]",
+          "transition-opacity duration-[var(--transition-fast)]",
+          "disabled:opacity-55 disabled:cursor-not-allowed",
           "[&::-webkit-slider-thumb]:appearance-none",
-          "[&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:h-3.5",
-          "[&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2",
-          "[&::-webkit-slider-thumb]:border-[hsl(var(--color-brand))]",
-          "[&::-webkit-slider-thumb]:bg-white",
-          "[&::-webkit-slider-thumb]:shadow-[var(--shadow-sm)]",
+          "[&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4",
+          "[&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border",
+          "[&::-webkit-slider-thumb]:border-[hsl(var(--color-brand)/0.4)]",
+          "[&::-webkit-slider-thumb]:bg-[hsl(var(--color-surface-elevated))]",
+          "[&::-webkit-slider-thumb]:shadow-[var(--shadow-md)]",
           "[&::-webkit-slider-thumb]:transition-transform",
           "[&::-webkit-slider-thumb]:hover:scale-110",
         )}

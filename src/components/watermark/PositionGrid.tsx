@@ -20,11 +20,11 @@ export const PositionGrid: React.FC<PositionGridProps> = ({
   className,
 }) => {
   return (
-    <div className={cn("flex flex-col gap-1", className)}>
-      <label className="text-xs font-medium text-[hsl(var(--color-text-secondary))]">
+    <div className={cn("flex flex-col gap-2", className)}>
+      <label className="text-xs font-semibold text-[hsl(var(--color-text-secondary))]">
         Position
       </label>
-      <div className="grid grid-cols-3 gap-1 w-fit">
+      <div className="grid w-fit grid-cols-3 gap-1 rounded-[var(--radius-lg)] border border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-surface-muted)/0.7)] p-1.5 shadow-[var(--shadow-inset)]">
         {POSITIONS.map((row) =>
           row.map((pos) => (
             <button
@@ -32,19 +32,19 @@ export const PositionGrid: React.FC<PositionGridProps> = ({
               onClick={() => onChange(pos)}
               title={pos}
               className={cn(
-                "w-7 h-7 rounded-[var(--radius-sm)]",
+                "flex h-9 w-9 items-center justify-center rounded-[var(--radius-sm)]",
                 "border transition-all duration-[var(--transition-fast)]",
                 "cursor-pointer",
                 value === pos
-                  ? "bg-[hsl(var(--color-brand))] border-[hsl(var(--color-brand))] shadow-[var(--shadow-xs)]"
-                  : "bg-[hsl(var(--color-surface))] border-[hsl(var(--color-border))] hover:border-[hsl(var(--color-border-hover))]"
+                  ? "border-[hsl(var(--color-brand)/0.28)] bg-[hsl(var(--color-surface-elevated))] shadow-[var(--shadow-sm)]"
+                  : "border-transparent bg-transparent hover:border-[hsl(var(--color-border-subtle))] hover:bg-[hsl(var(--color-surface-hover)/0.76)]"
               )}
             >
               <div
                 className={cn(
-                  "w-1.5 h-1.5 rounded-full mx-auto",
+                  "h-2 w-2 rounded-full transition-all",
                   value === pos
-                    ? "bg-white"
+                    ? "scale-125 bg-[hsl(var(--color-brand))] shadow-[0_0_0_4px_hsl(var(--color-brand)/0.14)]"
                     : "bg-[hsl(var(--color-text-tertiary))]"
                 )}
               />

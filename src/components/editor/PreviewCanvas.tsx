@@ -2,7 +2,8 @@ import React, { useMemo } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { useLumarkStore } from "../../lib/store";
 import type { WatermarkPosition } from "../../lib/types";
-import { ImageIcon } from "lucide-react";
+import { Badge } from "../ui/Badge";
+import { ImageIcon, Maximize2 } from "lucide-react";
 
 /**
  * Map 9-grid position to CSS placement on the preview canvas.
@@ -75,7 +76,7 @@ export const PreviewCanvas: React.FC = () => {
   // Empty state
   if (!selectedImage) {
     return (
-      <div className="flex-1 flex items-center justify-center bg-[hsl(var(--color-bg-secondary))]">
+      <div className="flex flex-1 items-center justify-center bg-[hsl(var(--color-bg-secondary)/0.52)]">
         <div className="flex flex-col items-center gap-3 text-[hsl(var(--color-text-tertiary))]">
           <ImageIcon size={40} strokeWidth={1} />
           <span className="text-sm">Select an image to preview</span>
@@ -85,20 +86,51 @@ export const PreviewCanvas: React.FC = () => {
   }
 
   return (
-    <div className="flex-1 flex items-center justify-center bg-[hsl(var(--color-bg-secondary))] overflow-hidden p-6">
-      <div className="relative inline-block max-w-full max-h-full checkerboard rounded-[var(--radius-lg)] overflow-hidden shadow-[var(--shadow-lg)]">
-        {/* Image */}
-        <img
-          src={convertFileSrc(selectedImage.path)}
-          alt={selectedImage.name}
-          className="block max-w-full max-h-[calc(100vh-180px)] object-contain"
-          draggable={false}
-        />
+    <div className="relative flex flex-1 items-center justify-center overflow-hidden bg-[hsl(var(--color-bg-secondary)/0.48)] p-6">
+      <div className="absolute left-5 top-5 flex items-center gap-2">
+        <Badge variant="brand">Lumark Preview</Badge>
+        <span className="rounded-full border border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-surface-elevated)/0.72)] px-3 py-1 text-[11px] font-semibold text-[hsl(var(--color-text-tertiary))] shadow-[var(--shadow-xs)]">
+          CSS overlay
+        </span>
+      </div>
 
-        {/* CSS Watermark Overlay (preview-only, not export truth) */}
-        {config.visibleMarkText && (
-          <div style={watermarkStyle}>{config.visibleMarkText}</div>
-        )}
+      <div className="absolute right-5 top-5 flex items-center gap-1 rounded-full border border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-surface-elevated)/0.72)] p-1 shadow-[var(--shadow-xs)]">
+        {["Fit", "100%"].map((label) => (
+          <span
+            key={label}
+            className="rounded-full px-2.5 py-1 text-[11px] font-semibold text-[hsl(var(--color-text-tertiary))]"
+          >
+            {label}
+          </span>
+        ))}
+        <span className="flex h-6 w-6 items-center justify-center rounded-full text-[hsl(var(--color-text-tertiary))]">
+          <Maximize2 size={12} />
+        </span>
+      </div>
+
+      <div className="panel-card max-h-full max-w-full p-3 shadow-[var(--shadow-xl)]">
+        <div className="relative inline-block max-h-full max-w-full overflow-hidden rounded-[var(--radius-md)] border border-[hsl(var(--color-border-subtle))] checkerboard">
+          {/* Image */}
+          <img
+            src={convertFileSrc(selectedImage.path)}
+            alt={selectedImage.name}
+            className="block max-h-[calc(100vh-220px)] max-w-full object-contain"
+            draggable={false}
+          />
+
+          {/* CSS Watermark Overlay (preview-only, not export truth) */}
+          {config.visibleMarkText && (
+            <div style={watermarkStyle}>{config.visibleMarkText}</div>
+          )}
+        </div>
+        <div className="flex items-center justify-between px-1 pt-3">
+          <p className="max-w-[360px] truncate text-xs font-semibold text-[hsl(var(--color-text-secondary))]">
+            {selectedImage.name}
+          </p>
+          <p className="text-[11px] text-[hsl(var(--color-text-tertiary))]">
+            {selectedImage.width} x {selectedImage.height}
+          </p>
+        </div>
       </div>
     </div>
   );

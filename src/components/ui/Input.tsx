@@ -15,7 +15,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         {label && (
           <label
             htmlFor={inputId}
-            className="text-xs font-medium text-[hsl(var(--color-text-secondary))]"
+            className="text-xs font-semibold text-[hsl(var(--color-text-secondary))]"
           >
             {label}
           </label>
@@ -24,21 +24,21 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           ref={ref}
           id={inputId}
           className={cn(
-            "h-8 w-full rounded-[var(--radius-md)] border px-3 text-sm",
-            "bg-[hsl(var(--color-surface))] text-[hsl(var(--color-text))]",
-            "border-[hsl(var(--color-border))]",
+            "h-9 w-full rounded-[var(--radius-md)] px-3 text-sm",
+            "field-base text-[hsl(var(--color-text))]",
             "placeholder:text-[hsl(var(--color-text-tertiary))]",
-            "transition-colors duration-[var(--transition-fast)]",
+            "transition-all duration-[var(--transition-fast)]",
             "hover:border-[hsl(var(--color-border-hover))]",
-            "focus:outline-none focus:border-[hsl(var(--color-border-focus))]",
-            "focus:ring-2 focus:ring-[hsl(var(--color-brand)/0.15)]",
+            "focus:outline-none focus:border-[hsl(var(--color-border-focus))] focus:bg-[hsl(var(--color-surface-elevated))]",
+            "focus:ring-4 focus:ring-[hsl(var(--color-brand)/0.12)]",
+            "disabled:cursor-not-allowed disabled:opacity-60",
             error && "border-[hsl(var(--color-danger))]",
             className
           )}
           {...props}
         />
         {description && !error && (
-          <p className="text-xs text-[hsl(var(--color-text-tertiary))]">
+          <p className="caption">
             {description}
           </p>
         )}
