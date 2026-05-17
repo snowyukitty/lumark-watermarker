@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo } from "react";
 import { useLumarkStore } from "../../lib/store";
 import { openFolderDialog } from "../../lib/tauri";
+import { useExport } from "../../lib/useExport";
 import { Select } from "../ui/Select";
 import { Slider } from "../ui/Slider";
 import { Input } from "../ui/Input";
@@ -9,7 +10,7 @@ import { Button } from "../ui/Button";
 import { useT } from "../../lib/i18n";
 import { cn } from "../../lib/utils";
 import type { OutputFormat, FilenameRule } from "../../lib/types";
-import { Check, FolderOpen } from "lucide-react";
+import { AlertTriangle, Check, FolderOpen, Loader2 } from "lucide-react";
 
 const FILENAME_OPTIONS = [
   { value: "original_lumark", label: "{original}_lumark" },
@@ -40,28 +41,26 @@ function previewName(
 export const OutputPage: React.FC = () => {
   const config = useLumarkStore((s) => s.exportConfig);
   const setConfig = useLumarkStore((s) => s.setExportConfig);
-  const invisibleEnabled = useLumarkStore((s) => s.invisibleConfig.enabled);
+  const invisibleConfig = useLumarkStore((s) => s.invisibleConfig);
   const images = useLumarkStore((s) => s.images);
+  const clearExportRun = useLumarkStore((s) => s.clearExportRun);
   const t = useT();
 
-  const effectiveFormat = invisibleEnabled ? "png" : config.format;
+  const { eligibility, startExport, exportRun } = useExport();
+
+  const hiddenMarkPresent =
+    invisibleConfig.enabled && invisibleConfig.hiddenMarkText.trim().length > 0;
+
+  const effectiveFormat =
+    invisibleConfig.enabled && hiddenMarkPresent ? "png" : config.format;
   const isQualityDisabled =
     effectiveFormat === "png" || effectiveFormat === "webp";
 
   const filenamePreview = useMemo(
-    () => previewName(config.filenameRule, config.filenameCustom, effectiveFormat),
+    () =>
+      previewName(config.filenameRule, config.filenameCustom, effectiveFormat),
     [config.filenameRule, config.filenameCustom, effectiveFormat]
   );
-
-  const FORMAT_OPTIONS: {
-    value: OutputFormat;
-    label: string;
-    note: string;
-  }[] = [
-    { value: "png", label: t("output.formatPng"), note: t("output.formatPngNote") },
-    { value: "jpg", label: t("output.formatJpg"), note: t("output.formatJpgNote") },
-    { value: "webp", label: t("output.formatWebp"), note: t("output.formatWebpNote") },
-  ];
 
   const handlePickFolder = useCallback(async () => {
     try {
@@ -72,8 +71,20 @@ export const OutputPage: React.FC = () => {
     }
   }, [setConfig]);
 
+  const FORMAT_OPTIONS: { value: OutputFormat; label: string; note: string }[] =
+    [
+      { value: "png", label: t("output.formatPng"), note: t("output.formatPngNote") },
+      { value: "jpg", label: t("output.formatJpg"), note: t("output.formatJpgNote") },
+      { value: "webp", label: t("output.formatWebp"), note: t("output.formatWebpNote") },
+    ];
+
   const imageWord =
     images.length === 1 ? t("action.image") : t("action.images");
+
+  const okCount = exportRun.results.filter((r) => r.success).length;
+  const hasResults = exportRun.results.length > 0;
+  const exporting = exportRun.active;
+  const progress = exportRun.progress;
 
   return (
     <div className="page-inner">
@@ -234,31 +245,128 @@ export const OutputPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Summary footer */}
-      <div className="mt-10 rounded-[var(--r-5)] border border-[hsl(var(--color-hairline))] bg-[hsl(var(--color-surface))] p-5">
+      {/* Hidden mark note */}
+      {hiddenMarkPresent && (
+        <div className="mt-6 flex items-start gap-2.5 rounded-[var(--r-4)] border border-[hsl(var(--color-hairline))] bg-[hsl(var(--color-surface-2))] px-4 py-3 text-[12px] text-[hsl(var(--color-text-2))]">
+          <AlertTriangle
+            size={13}
+            className="mt-0.5 shrink-0 text-[hsl(var(--color-text-3))]"
+          />
+          <p className="min-w-0 leading-[1.5]">
+            {t("export.hiddenMarkNote")}
+          </p>
+        </div>
+      )}
+
+      {/* Summary footer — the real export trigger */}
+      <div className="mt-8 rounded-[var(--r-5)] border border-[hsl(var(--color-hairline))] bg-[hsl(var(--color-surface))] p-5">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
-            <p className="t-h3">{t("output.readyTitle")}</p>
+            <p className="t-h3">
+              {exporting
+                ? t("action.exporting")
+                : hasResults
+                  ? t("export.summary", {
+                      ok: okCount,
+                      total: exportRun.results.length,
+                    })
+                  : eligibility.ok
+                    ? t("output.readyTitle")
+                    : t(eligibility.reasonKey)}
+            </p>
             <p className="t-meta mt-1.5 text-[12px] leading-[1.6]">
-              {images.length > 0
-                ? t("output.readyQueued", {
-                    count: images.length,
-                    imageWord,
-                    format: effectiveFormat.toUpperCase(),
-                    filename: filenamePreview,
+              {exporting && progress
+                ? t("export.progress", {
+                    current: progress.current,
+                    total: progress.total,
                   })
-                : t("output.readyEmpty")}
+                : images.length > 0
+                  ? t("output.readyQueued", {
+                      count: images.length,
+                      imageWord,
+                      format: effectiveFormat.toUpperCase(),
+                      filename: filenamePreview,
+                    })
+                  : t("output.readyEmpty")}
             </p>
           </div>
           <Button
             variant="primary"
             size="md"
-            disabled
-            title={t("action.exportComing")}
+            disabled={!eligibility.ok || exporting}
+            onClick={startExport}
+            title={!eligibility.ok ? t(eligibility.reasonKey) : undefined}
           >
-            {t("action.export")}
+            {exporting ? (
+              <>
+                <Loader2 size={13} className="animate-spin" />
+                {t("action.exporting")}
+              </>
+            ) : (
+              t("action.export")
+            )}
           </Button>
         </div>
+
+        {/* Per-image result strip */}
+        {(hasResults || exportRun.error) && (
+          <div className="mt-4 border-t border-[hsl(var(--color-hairline-soft))] pt-3">
+            {exportRun.error && (
+              <div className="mb-2 flex items-start gap-2 rounded-[var(--r-3)] border border-[hsl(var(--color-danger)/0.3)] bg-[hsl(var(--color-danger-tint))] px-3 py-2 text-[12px] text-[hsl(var(--color-danger))]">
+                <AlertTriangle size={12} className="mt-0.5 shrink-0" />
+                <span className="min-w-0 break-words">
+                  {t("export.error")}: {exportRun.error}
+                </span>
+              </div>
+            )}
+            <ul className="flex flex-col gap-1">
+              {exportRun.results.slice(0, 12).map((r) => (
+                <li
+                  key={r.sourcePath}
+                  className="flex min-w-0 items-center gap-2 text-[11.5px]"
+                >
+                  {r.success ? (
+                    <Check
+                      size={11}
+                      strokeWidth={2.4}
+                      className="shrink-0 text-[hsl(var(--color-positive))]"
+                    />
+                  ) : (
+                    <AlertTriangle
+                      size={11}
+                      className="shrink-0 text-[hsl(var(--color-danger))]"
+                    />
+                  )}
+                  <span className="t-mono min-w-0 truncate text-[hsl(var(--color-text-2))]">
+                    {r.success ? r.outputPath : r.sourcePath}
+                  </span>
+                  {!r.success && r.error && (
+                    <span className="shrink-0 text-[hsl(var(--color-danger))]">
+                      · {r.error}
+                    </span>
+                  )}
+                </li>
+              ))}
+              {exportRun.results.length > 12 && (
+                <li className="t-meta text-[11px]">
+                  +{exportRun.results.length - 12}
+                </li>
+              )}
+            </ul>
+            {hasResults && !exporting && (
+              <div className="mt-3 flex items-center gap-2">
+                <Button variant="ghost" size="sm" onClick={clearExportRun}>
+                  {t("export.clearResults")}
+                </Button>
+                {eligibility.ok && (
+                  <Button variant="secondary" size="sm" onClick={startExport}>
+                    {t("export.runAgain")}
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

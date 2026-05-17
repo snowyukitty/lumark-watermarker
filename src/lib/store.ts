@@ -8,6 +8,7 @@ import type {
   VisibleWatermarkConfig,
   InvisibleWatermarkConfig,
   ExportConfig,
+  ProcessingResult,
   WatermarkPreset,
   TokenValues,
   AppSettings,
@@ -16,6 +17,7 @@ import type {
   ThemeMode,
   LanguageCode,
 } from "./types";
+import type { BatchProgress } from "./tauri";
 import { BUILT_IN_PRESETS } from "./presets";
 import { getDefaultTokenValues } from "./tokens";
 
@@ -107,6 +109,13 @@ interface LumarkStore {
   setTheme: (theme: ThemeMode) => void;
   setLanguage: (language: LanguageCode) => void;
 
+  // Export run state (Milestone B real export)
+  exportRun: ExportRunState;
+  startExportRun: (total: number) => void;
+  updateExportProgress: (progress: BatchProgress) => void;
+  finishExportRun: (results: ProcessingResult[], error?: string) => void;
+  clearExportRun: () => void;
+
   // UI State
   sidebarPanel: SidebarPanel;
   inspectorTab: InspectorTab;
@@ -114,6 +123,17 @@ interface LumarkStore {
   setSidebarPanel: (panel: SidebarPanel) => void;
   setInspectorTab: (tab: InspectorTab) => void;
   setDragging: (dragging: boolean) => void;
+}
+
+export interface ExportRunState {
+  /** True between `startExportRun` and `finishExportRun`. */
+  active: boolean;
+  /** Latest progress message from Rust, if any. */
+  progress: BatchProgress | null;
+  /** Per-image results from the most recent run. */
+  results: ProcessingResult[];
+  /** Top-level error (e.g. invoke threw). Per-image errors live on results. */
+  error: string | null;
 }
 
 export const useLumarkStore = create<LumarkStore>((set) => ({
@@ -207,6 +227,45 @@ export const useLumarkStore = create<LumarkStore>((set) => ({
     set((state) => ({
       settings: { ...state.settings, language },
     })),
+
+  // --- Export run ---
+  exportRun: {
+    active: false,
+    progress: null,
+    results: [],
+    error: null,
+  },
+  startExportRun: (total) =>
+    set({
+      exportRun: {
+        active: true,
+        progress: {
+          current: 0,
+          total,
+          lastPath: "",
+          lastOk: true,
+        },
+        results: [],
+        error: null,
+      },
+    }),
+  updateExportProgress: (progress) =>
+    set((state) => ({
+      exportRun: { ...state.exportRun, progress },
+    })),
+  finishExportRun: (results, error) =>
+    set((state) => ({
+      exportRun: {
+        active: false,
+        progress: state.exportRun.progress,
+        results,
+        error: error ?? null,
+      },
+    })),
+  clearExportRun: () =>
+    set({
+      exportRun: { active: false, progress: null, results: [], error: null },
+    }),
 
   // --- UI ---
   sidebarPanel: "workspace",

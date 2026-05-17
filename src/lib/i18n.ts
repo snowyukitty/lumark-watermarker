@@ -75,8 +75,24 @@ const en: Dict = {
   "action.image": "image",
   "action.images": "images",
   "action.export": "Export",
-  "action.exportComing": "Export ships with Milestone B",
+  "action.exporting": "Exporting…",
+  "action.exportComing": "Hidden mark embed ships with Milestone C",
   "action.pngForced": "PNG forced",
+
+  // Export flow (Milestone B)
+  "export.needImages": "Load at least one image to export.",
+  "export.needText": "Add visible watermark text first.",
+  "export.needFolder": "Pick an output folder first.",
+  "export.summary": "{ok} of {total} succeeded",
+  "export.progress": "{current} of {total}",
+  "export.hiddenMarkNote":
+    "Hidden mark text is stored but not embedded — embedding lands in Milestone C.",
+  "export.successOne": "Wrote {path}",
+  "export.failedOne": "Failed",
+  "export.openFolder": "Reveal folder",
+  "export.runAgain": "Run again",
+  "export.clearResults": "Clear",
+  "export.error": "Export error",
 
   // Presets
   "presets.kicker": "Presets",
@@ -241,8 +257,24 @@ const ja: Dict = {
   "action.image": "枚",
   "action.images": "枚",
   "action.export": "書き出す",
-  "action.exportComing": "書き出しは Milestone B で提供予定",
+  "action.exporting": "書き出し中…",
+  "action.exportComing": "非表示透かしの埋め込みは Milestone C で提供予定",
   "action.pngForced": "PNG 固定",
+
+  // Export flow
+  "export.needImages": "書き出すには画像を 1 枚以上読み込んでください。",
+  "export.needText": "まず表示透かしのテキストを入力してください。",
+  "export.needFolder": "先に出力フォルダを選択してください。",
+  "export.summary": "{ok} / {total} 件成功",
+  "export.progress": "{current} / {total}",
+  "export.hiddenMarkNote":
+    "非表示テキストは保持されますが、埋め込みは Milestone C で対応予定です。",
+  "export.successOne": "{path} に書き出しました",
+  "export.failedOne": "失敗",
+  "export.openFolder": "フォルダを開く",
+  "export.runAgain": "もう一度",
+  "export.clearResults": "クリア",
+  "export.error": "書き出しエラー",
 
   // Presets
   "presets.kicker": "プリセット",
@@ -412,8 +444,24 @@ const zhTW: Dict = {
   "action.image": "張圖片",
   "action.images": "張圖片",
   "action.export": "匯出",
-  "action.exportComing": "匯出將在 Milestone B 提供",
+  "action.exporting": "正在匯出…",
+  "action.exportComing": "隱藏浮水印嵌入將在 Milestone C 提供",
   "action.pngForced": "強制 PNG",
+
+  // Export flow
+  "export.needImages": "請先載入至少一張圖片再匯出。",
+  "export.needText": "請先輸入可見浮水印的文字。",
+  "export.needFolder": "請先選擇輸出資料夾。",
+  "export.summary": "{ok} / {total} 張成功",
+  "export.progress": "{current} / {total}",
+  "export.hiddenMarkNote":
+    "隱藏浮水印文字會被保留,但嵌入功能將在 Milestone C 提供。",
+  "export.successOne": "已寫入 {path}",
+  "export.failedOne": "失敗",
+  "export.openFolder": "開啟資料夾",
+  "export.runAgain": "再次匯出",
+  "export.clearResults": "清除結果",
+  "export.error": "匯出錯誤",
 
   // Presets
   "presets.kicker": "預設範本",
@@ -577,8 +625,24 @@ const zhCN: Dict = {
   "action.image": "张图片",
   "action.images": "张图片",
   "action.export": "导出",
-  "action.exportComing": "导出将在 Milestone B 提供",
+  "action.exporting": "正在导出…",
+  "action.exportComing": "隐藏水印嵌入将在 Milestone C 提供",
   "action.pngForced": "强制 PNG",
+
+  // Export flow
+  "export.needImages": "请先载入至少一张图片再导出。",
+  "export.needText": "请先输入可见水印的文字。",
+  "export.needFolder": "请先选择输出文件夹。",
+  "export.summary": "{ok} / {total} 张成功",
+  "export.progress": "{current} / {total}",
+  "export.hiddenMarkNote":
+    "隐藏水印文字会被保留,但嵌入功能将在 Milestone C 提供。",
+  "export.successOne": "已写入 {path}",
+  "export.failedOne": "失败",
+  "export.openFolder": "打开文件夹",
+  "export.runAgain": "再次导出",
+  "export.clearResults": "清除结果",
+  "export.error": "导出错误",
 
   // Presets
   "presets.kicker": "预设模板",

@@ -386,6 +386,116 @@ After human visual sign-off, Codex is cleared to start **Milestone B**:
 Milestone C (invisible watermark LSB) stays out of scope until B ships
 and is approved.
 
+## Milestone B — visible export
+
+Date: 2026-05-18
+
+### What landed
+
+Real visible-watermark export is now wired end-to-end. The frontend
+Export button invokes a real Rust command; nothing fakes success.
+
+Rust engine (`src-tauri/src/engine/`):
+
+- `fonts.rs` — embeds Inter (Latin) at compile time from
+  `public/fonts/Inter-VariableFont_opsz,wght.ttf`; loads
+  `NotoSansTC-Regular.otf` from `src-tauri/resources/fonts/` at runtime
+  when present. `Fonts::font_for(text)` returns the right font for the
+  string, or a clear error when the text needs CJK and no CJK font is
+  available. ab_glyph is used (not rusttype).
+- `visible.rs` — pure renderer. Pixel-accurate 9-grid placement,
+  per-line horizontal alignment for multi-line text, hex colour parsing
+  (`#RGB` and `#RRGGBB`), opacity 0–100. **Rotation is intentionally
+  ignored in the export** in v0.1 — the preview overlay rotates via
+  CSS, but the renderer draws upright text. This is documented in the
+  source and the README so no user is surprised.
+- `export.rs` — pure filename rule builder + format encoders. PNG and
+  WebP are lossless; JPG uses the quality slider clamped to 1–100. The
+  exporter refuses to overwrite the source file and refuses to write
+  when the output directory is missing / empty.
+
+Tauri commands (`src-tauri/src/commands/`):
+
+- `visible_watermark::apply_visible_watermark` — single image, returns
+  `ProcessingResult`.
+- `batch::process_batch` — many images, streams per-image
+  `BatchProgress` over a Tauri `Channel`, returns
+  `Vec<ProcessingResult>` once done. One failure does not abort the
+  batch.
+
+Frontend (`src/lib/`):
+
+- `tauri.ts` — real wrappers for both commands. The invisible watermark
+  helpers throw a clear "Milestone C" error if called; no fake success.
+- `useExport.ts` — pure eligibility check (`images > 0 ∧
+  visibleMarkText.trim() ∧ outputDir`) plus a `startExport()` action
+  that emits progress into the store.
+- Store now has `exportRun: { active, progress, results, error }`.
+- `OutputPage.tsx` Export button is honestly disabled with a reason
+  string until eligibility passes; shows per-image success / failure
+  rows with the actual written path or error message.
+- `TaskBar.tsx` Export button is also wired and shows live
+  `current / total` progress while running.
+
+Hidden mark text is **not** passed to any backend command; if the user
+toggles the hidden mark on and enters text, the Output page surfaces a
+banner explaining it will not be embedded until Milestone C.
+
+### Tests (28 passing)
+
+- `engine::visible::tests` — all 9 grid positions, clamped overflow,
+  hex colour short / long form, empty-text no-op, render leaves dark
+  pixels.
+- `engine::export::tests` — all 4 filename rules, default-when-empty
+  custom segment, output-dir rejection, PNG / JPG roundtrip on disk.
+- `engine::fonts::tests` — Inter loads, CJK detection heuristic,
+  CJK-without-font error path.
+
+Avoided: pixel-perfect antialiasing assertions (brittle), encoder
+quality bit comparisons (encoder-dependent).
+
+### Validation
+
+- `pnpm build` — passes
+- `cargo check` (src-tauri) — passes
+- `cargo test` (src-tauri) — 28 / 28 passing
+- `pnpm check:ui-overflow` — clean at 1280×800 and 1440×900
+- `git diff --check` — clean (LF/CRLF notices only, no whitespace
+  errors)
+
+### Known limitations carried into B → C handoff
+
+1. **Rotation** is preview-only; the Rust renderer ignores
+   `VisibleConfig.rotation`. Honest in the UI; can be added later via
+   `imageproc::geometric_transformations::rotate_about_center` with a
+   transparent text-layer composite.
+2. **WebP quality** is fixed (lossless). To support lossy WebP we
+   would need the `webp` crate (libwebp bindings) or a `cwebp` shell —
+   both deferred.
+3. **EXIF preservation** is still disabled. The `preserve_exif` flag
+   is accepted from the frontend but always treated as `false`.
+4. **CJK font** is not bundled — the user must drop
+   `NotoSansTC-Regular.otf` into `src-tauri/resources/fonts/`. The
+   export command errors clearly when the file is missing, instead of
+   producing tofu boxes.
+5. **Invisible watermark** is unchanged: still configuration-only,
+   still Beta in the UI, still no embed / extract. Milestone C work.
+
+### Next step
+
+After Milestone B is signed off:
+
+- **Milestone C** — PNG-only invisible watermark LSB prototype.
+  - `engine::invisible::embed` / `extract` (LSB on RGB channels, header
+    with CRC + version + capacity check).
+  - `commands::invisible_watermark::{embed,extract}` Tauri wrappers.
+  - Wire the hidden-mark text into the existing batch when enabled and
+    the format is PNG (the export pipeline already forces PNG in that
+    case).
+  - Round-trip tests + documentation update.
+
+Nothing in v0.1 should fake either feature.
+
 ### Claude Handoff
 
 Claude Code / Claude Sonnet should own the next UI redesign pass.

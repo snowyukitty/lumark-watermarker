@@ -1,15 +1,13 @@
 /* ============================================================
    Lumark — Tauri IPC Wrappers
-   Uses imagePath (not imageId) per v0.1 convention.
-   Milestone A: stubs return mock data.
-   Milestone B+: wired to real Rust commands.
+   Milestone B: visible export commands are real.
+   Milestone C: invisible watermark commands remain stubs.
    ============================================================ */
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, Channel } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import type {
   ImageItem,
   VisibleWatermarkConfig,
-  InvisibleWatermarkConfig,
   ExportConfig,
   ProcessingResult,
   HiddenMarkExtractResult,
@@ -17,6 +15,14 @@ import type {
 } from "./types";
 
 const CUSTOM_PRESETS_KEY = "lumark.customPresets.v1";
+
+/** Streamed by the Rust `process_batch` command after each image. */
+export interface BatchProgress {
+  current: number;
+  total: number;
+  lastPath: string;
+  lastOk: boolean;
+}
 
 /**
  * Load images from filesystem paths.
@@ -26,111 +32,98 @@ export async function loadImages(paths: string[]): Promise<ImageItem[]> {
   return invoke<ImageItem[]>("load_images", { paths });
 }
 
-/**
- * Open file picker dialog for images.
- */
+/** Open file picker dialog for images. */
 export async function openImageDialog(): Promise<string[] | null> {
   const result = await open({
     multiple: true,
     filters: [
-      {
-        name: "Images",
-        extensions: ["png", "jpg", "jpeg", "webp"],
-      },
+      { name: "Images", extensions: ["png", "jpg", "jpeg", "webp"] },
     ],
   });
   if (result === null) return null;
-  // Tauri v2 dialog returns string | string[]
   return Array.isArray(result) ? result : [result];
 }
 
-/**
- * Open folder picker dialog for output directory.
- */
+/** Open folder picker dialog for output directory. */
 export async function openFolderDialog(): Promise<string | null> {
-  const result = await open({
-    directory: true,
-    multiple: false,
-  });
+  const result = await open({ directory: true, multiple: false });
   return result as string | null;
 }
 
-// --- Milestone B stubs (not yet wired) ---
-
 /**
- * Generate preview of watermarked image (base64).
- * Milestone A: returns empty string (CSS overlay used instead).
- */
-export async function generatePreview(
-  _imagePath: string,
-  _config: VisibleWatermarkConfig
-): Promise<string> {
-  // Stub — CSS overlay preview used in Milestone A
-  return "";
-}
-
-/**
- * Apply visible watermark and export.
+ * Apply visible watermark to a single image and write the result.
+ * Milestone B: real Rust call.
  */
 export async function applyVisibleWatermark(
   imagePath: string,
-  config: VisibleWatermarkConfig,
+  visibleConfig: VisibleWatermarkConfig,
   exportConfig: ExportConfig
 ): Promise<ProcessingResult> {
   return invoke<ProcessingResult>("apply_visible_watermark", {
     imagePath,
-    config,
+    visibleConfig,
     exportConfig,
   });
 }
 
 /**
- * Embed invisible watermark (PNG only).
- * v0.1: Forces PNG output. If non-PNG format selected, caller must force PNG.
- */
-export async function embedInvisibleWatermark(
-  imagePath: string,
-  text: string,
-  outputPath: string
-): Promise<ProcessingResult> {
-  return invoke<ProcessingResult>("embed_invisible_watermark", {
-    imagePath,
-    text,
-    outputPath,
-  });
-}
-
-/**
- * Extract invisible watermark from an image.
- */
-export async function extractInvisibleWatermark(
-  imagePath: string
-): Promise<HiddenMarkExtractResult> {
-  return invoke<HiddenMarkExtractResult>("extract_invisible_watermark", {
-    imagePath,
-  });
-}
-
-/**
- * Process batch of images.
+ * Process a batch of images. Reports per-image progress via `onProgress`
+ * (a Tauri Channel) and returns the full `ProcessingResult[]` once done.
+ *
+ * Hidden-mark text is intentionally not passed — invisible embed lands
+ * with Milestone C. Frontend should surface that to the user.
  */
 export async function processBatch(
   imagePaths: string[],
   visibleConfig: VisibleWatermarkConfig,
-  invisibleConfig: InvisibleWatermarkConfig,
-  exportConfig: ExportConfig
+  exportConfig: ExportConfig,
+  onProgress?: (p: BatchProgress) => void
 ): Promise<ProcessingResult[]> {
+  const channel = new Channel<BatchProgress>();
+  if (onProgress) {
+    channel.onmessage = (msg) => onProgress(msg);
+  }
   return invoke<ProcessingResult[]>("process_batch", {
     imagePaths,
     visibleConfig,
-    invisibleConfig,
     exportConfig,
+    onProgress: channel,
   });
 }
 
+// ---- Milestone C stubs (kept honest — no fake success) ----
+
 /**
- * Save a custom preset.
+ * Embed invisible watermark (PNG only).
+ * Milestone B: NOT implemented.
  */
+export async function embedInvisibleWatermark(
+  _imagePath: string,
+  _text: string,
+  _outputPath: string
+): Promise<ProcessingResult> {
+  throw new Error("Invisible watermark embed arrives in Milestone C.");
+}
+
+/**
+ * Extract invisible watermark from an image.
+ * Milestone B: NOT implemented.
+ */
+export async function extractInvisibleWatermark(
+  _imagePath: string
+): Promise<HiddenMarkExtractResult> {
+  throw new Error("Invisible watermark extract arrives in Milestone C.");
+}
+
+/** CSS-overlay preview only — server-rendered preview not used in v0.1. */
+export async function generatePreview(
+  _imagePath: string,
+  _config: VisibleWatermarkConfig
+): Promise<string> {
+  return "";
+}
+
+/** Save a custom preset. */
 export async function savePreset(preset: WatermarkPreset): Promise<void> {
   const current = await loadPresets();
   const next = [
@@ -140,13 +133,10 @@ export async function savePreset(preset: WatermarkPreset): Promise<void> {
   localStorage.setItem(CUSTOM_PRESETS_KEY, JSON.stringify(next));
 }
 
-/**
- * Load custom presets from local app storage.
- */
+/** Load custom presets from local app storage. */
 export async function loadPresets(): Promise<WatermarkPreset[]> {
   const raw = localStorage.getItem(CUSTOM_PRESETS_KEY);
   if (!raw) return [];
-
   try {
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? (parsed as WatermarkPreset[]) : [];

@@ -51,14 +51,32 @@ cargo check
 - Built-in presets and token replacement.
 - Separate `visibleMarkText` and `hiddenMarkText` fields.
 - Invisible watermark configuration UI marked Beta / Experimental.
-- Export configuration UI with honest disabled processing state.
+- **Milestone B**: real visible watermark export.
+  - Rust engine: `imageproc` + `ab_glyph` (not `rusttype`).
+  - PNG export — lossless.
+  - JPG export — quality slider 1–100.
+  - WebP export — lossless-only via the `image` crate (matches UI).
+  - 9-grid position layout (top/center/bottom × left/center/right) with
+    configurable margin.
+  - Multi-line text with per-line horizontal alignment matching the
+    selected anchor.
+  - Batch processing with per-image progress and per-image
+    success/error reporting.
+  - Honest filename rules:
+    `{original}_lumark`, `{original}_{date}`, `{prefix}_{original}`,
+    `{original}_{suffix}`. Never overwrites the source file.
+  - Latin / Inter is embedded at compile time; CJK (Chinese / Japanese)
+    works once you drop `NotoSansTC-Regular.otf` into
+    `src-tauri/resources/fonts/` — see that folder's README for the
+    direct link. Exporting CJK text without the font returns a clear
+    error instead of producing tofu boxes.
 
 ## What Does Not Work Yet
 
-- Real visible watermark export.
-- Real invisible watermark embed/extract.
-- EXIF preservation.
-- Batch processing.
+- Real invisible watermark embed/extract (Milestone C).
+- EXIF preservation (Coming Soon).
+- Export rotation. The CSS preview rotates, but the Rust export renders
+  text upright. The frontend reflects this honestly; no fake rotation.
 - Release installer/package flow.
 
 ## Handoff Notes

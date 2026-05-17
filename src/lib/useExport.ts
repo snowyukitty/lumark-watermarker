@@ -1,0 +1,77 @@
+/* ============================================================
+   Lumark — useExport
+   Triggers the real Rust visible-watermark batch and updates store.
+   Hidden-mark embed is intentionally not invoked here — Milestone C.
+   ============================================================ */
+import { useCallback } from "react";
+import { useLumarkStore } from "./store";
+import { processBatch } from "./tauri";
+
+export type ExportEligibility =
+  | { ok: true }
+  | { ok: false; reasonKey: string };
+
+/**
+ * Pure check: can the user start an export right now?
+ *
+ * - At least one image loaded
+ * - Visible watermark text is non-empty after trim
+ * - Output directory is selected
+ */
+export function checkEligibility(
+  imageCount: number,
+  visibleMarkText: string,
+  outputDir: string
+): ExportEligibility {
+  if (imageCount === 0) return { ok: false, reasonKey: "export.needImages" };
+  if (!visibleMarkText.trim())
+    return { ok: false, reasonKey: "export.needText" };
+  if (!outputDir.trim())
+    return { ok: false, reasonKey: "export.needFolder" };
+  return { ok: true };
+}
+
+export function useExport() {
+  const images = useLumarkStore((s) => s.images);
+  const visibleConfig = useLumarkStore((s) => s.visibleConfig);
+  const exportConfig = useLumarkStore((s) => s.exportConfig);
+  const startExportRun = useLumarkStore((s) => s.startExportRun);
+  const updateExportProgress = useLumarkStore((s) => s.updateExportProgress);
+  const finishExportRun = useLumarkStore((s) => s.finishExportRun);
+  const exportRun = useLumarkStore((s) => s.exportRun);
+
+  const eligibility = checkEligibility(
+    images.length,
+    visibleConfig.visibleMarkText,
+    exportConfig.outputDir
+  );
+
+  const startExport = useCallback(async () => {
+    if (!eligibility.ok || exportRun.active) return;
+    const paths = images.map((img) => img.path);
+    startExportRun(paths.length);
+    try {
+      const results = await processBatch(
+        paths,
+        visibleConfig,
+        exportConfig,
+        (p) => updateExportProgress(p)
+      );
+      finishExportRun(results);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      finishExportRun([], msg);
+    }
+  }, [
+    eligibility.ok,
+    exportRun.active,
+    images,
+    visibleConfig,
+    exportConfig,
+    startExportRun,
+    updateExportProgress,
+    finishExportRun,
+  ]);
+
+  return { eligibility, startExport, exportRun };
+}
