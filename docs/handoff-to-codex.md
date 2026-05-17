@@ -127,6 +127,76 @@ Date: 2026-05-17
 - Keep the backend unchanged until starting the real visible export implementation.
 - Start Milestone B with Rust visible watermark rendering, bundled CJK font support, format handling, batch processing, and 9-grid tests.
 
+## Milestone A.7 UI System Reset
+
+Date: 2026-05-17
+
+### What Was Wrong
+
+- The A.5 interface was improved but still felt like a styled web app inside Tauri.
+- The layout was flex-driven and did not define explicit desktop zones for sidebar, workbench, inspector, and taskbar.
+- The inspector remained cramped, with stacked controls and labels competing for attention.
+- Empty workspace composition still left too much unresolved blank space.
+- Several components still relied on native browser control feel, especially select, slider, and color input.
+- Long text and status chips had overflow risk at 1280x800.
+
+### What Was Redesigned
+
+- Added `docs/ui-audit-a7.md` with the pre-implementation UI diagnosis and viewport checklist.
+- Rebuilt the shell around a strict CSS grid with explicit `sidebar`, `main`, `inspector`, and `taskbar` areas.
+- Added A.7 layout utilities for zone surfaces, section cards, muted cards, desktop scrolling, field labels, metadata text, chip rows, and text clamping.
+- Tightened desktop constraints for 1280px widths with adjusted sidebar, inspector, gap, and taskbar tokens.
+- Redesigned sidebar active states with an accent indicator, stronger alignment, and a more intentional local-only card.
+- Redesigned the workspace empty state around the required "Drop images into your private workbench" copy, local-only chip, and helper cards.
+- Refined the preview frame with safer watermark wrapping and local/CSS status chips.
+- Rebuilt the inspector structure with clearer panel titles and section cards for Text, Style, Placement, and Advanced controls.
+- Improved shared controls for shrink behavior and readability: buttons, select, slider, switch, tabs, badges, textarea, and position grid.
+- Reworked taskbar status/action layout so it fits more safely at 1280px.
+- Updated export copy to explicitly say Milestone A.7 is UI-only and real export starts in Milestone B.
+- Updated Settings row layouts and About metadata to use clearer grid/shrink rules.
+
+### Files Changed
+
+- `docs/ui-audit-a7.md`
+- `docs/handoff-to-codex.md`
+- `src/styles/index.css`
+- `src/components/layout/AppShell.tsx`
+- `src/components/layout/Sidebar.tsx`
+- `src/components/layout/Inspector.tsx`
+- `src/components/layout/TaskBar.tsx`
+- `src/components/editor/Workspace.tsx`
+- `src/components/editor/PreviewCanvas.tsx`
+- `src/components/watermark/VisibleWatermarkPanel.tsx`
+- `src/components/watermark/InvisibleWatermarkPanel.tsx`
+- `src/components/watermark/PositionGrid.tsx`
+- `src/components/export/ExportPanel.tsx`
+- `src/components/settings/SettingsPanel.tsx`
+- `src/components/ui/Badge.tsx`
+- `src/components/ui/Button.tsx`
+- `src/components/ui/Select.tsx`
+- `src/components/ui/Slider.tsx`
+- `src/components/ui/Switch.tsx`
+- `src/components/ui/Tabs.tsx`
+
+### Validation Commands
+
+- `pnpm build`
+- `cargo check` from `src-tauri`
+- `git diff --check`
+- Controlled `pnpm tauri dev` smoke run
+- Chrome headless screenshot smoke at 1280x800 and 1440x900 light mode
+
+### Remaining Rough Spots
+
+- Browser-plugin visual automation was not available in this session, so dark-mode viewport screenshots still need human review in the real app.
+- The preview zoom chips remain visual-only status controls.
+- The color picker still uses the browser color input for Milestone A.7, but it is wrapped in the refined control system.
+- Inspector content can scroll at 1280x800; not every control is visible at once.
+
+### Milestone Boundary
+
+Milestone B and C were not started. No real visible export, real invisible watermarking, EXIF preservation, or backend processing was added.
+
 ## Exact Next Steps For Milestone B
 
 1. Add real Rust visible watermark export commands using `imageproc` and `ab_glyph`.

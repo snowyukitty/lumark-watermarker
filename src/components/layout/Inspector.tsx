@@ -17,23 +17,28 @@ const TAB_ITEMS = [
 export const Inspector: React.FC = () => {
   const activeTab = useLumarkStore((s) => s.inspectorTab);
   const setTab = useLumarkStore((s) => s.setInspectorTab);
+  const title =
+    activeTab === "visible"
+      ? "Visible watermark"
+      : activeTab === "invisible"
+        ? "Invisible beta"
+        : "Export setup";
 
   return (
     <aside
       className={cn(
-        "flex h-full flex-col",
+        "area-inspector flex h-full min-h-0 flex-col",
         "w-[var(--inspector-width)] min-w-[var(--inspector-width)]",
-        "rounded-[var(--radius-xl)] border border-[hsl(var(--color-border-subtle))]",
-        "bg-[hsl(var(--color-inspector)/0.82)] shadow-[var(--shadow-md)] backdrop-blur-xl"
+        "zone-surface bg-[hsl(var(--color-inspector)/0.86)]"
       )}
     >
       {/* Header */}
-      <div className="flex flex-col gap-3 border-b border-[hsl(var(--color-border-subtle))] px-4 py-4">
+      <div className="flex shrink-0 flex-col gap-3 border-b border-[hsl(var(--color-border-subtle))] px-4 py-4">
         <div className="flex items-center justify-between">
-          <div>
+          <div className="min-w-0">
             <p className="section-label">Inspector</p>
-            <h2 className="mt-1 text-[15px] font-semibold text-[hsl(var(--color-text))]">
-              Watermark controls
+            <h2 className="mt-1 truncate text-lg font-semibold tracking-tight text-[hsl(var(--color-text))]">
+              {title}
             </h2>
           </div>
         </div>
@@ -46,7 +51,7 @@ export const Inspector: React.FC = () => {
       </div>
 
       {/* Content */}
-      <div className="flex-1 overflow-y-auto">
+      <div className="desktop-scroll flex-1">
         {activeTab === "visible" && <VisibleWatermarkPanel />}
         {activeTab === "invisible" && <InvisibleWatermarkPanel />}
         {activeTab === "export" && <ExportPanel />}

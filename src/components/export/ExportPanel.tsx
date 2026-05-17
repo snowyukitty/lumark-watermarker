@@ -44,32 +44,28 @@ export const ExportPanel: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-4 p-4">
-      {/* Header */}
-      <div className="flex items-center gap-2">
-        <h3 className="section-label">
-          Export Settings
-        </h3>
-        <Badge>Milestone B</Badge>
-      </div>
-
-      <div className="panel-card flex items-start gap-3 p-3">
+      <div className="section-card flex items-start gap-3 p-4">
         <div className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-md)] bg-[hsl(var(--color-brand-subtle))] text-[hsl(var(--color-brand))]">
           <LockKeyhole size={16} />
         </div>
-        <div>
+        <div className="min-w-0">
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <p className="panel-heading">Export engine pending</p>
+            <Badge>Milestone B</Badge>
+          </div>
           <p className="text-sm font-semibold text-[hsl(var(--color-text))]">
             Real export is intentionally disabled
           </p>
           <p className="caption mt-1">
-            Milestone A.5 only polishes the desktop shell. Visible watermark
+            Milestone A.7 only resets the UI system. Visible watermark
             rendering starts in Milestone B.
           </p>
         </div>
       </div>
 
       {/* Output folder */}
-      <div className="panel-card flex flex-col gap-2 p-3">
-        <label className="text-xs font-semibold text-[hsl(var(--color-text-secondary))]">
+      <div className="section-card flex flex-col gap-2 p-4">
+        <label className="field-label">
           Output Folder
         </label>
         <div className="flex items-center gap-2">
@@ -85,8 +81,8 @@ export const ExportPanel: React.FC = () => {
       </div>
 
       {/* Format */}
-      <div className="panel-card flex flex-col gap-2 p-3">
-        <label className="text-xs font-semibold text-[hsl(var(--color-text-secondary))]">
+      <div className="section-card flex flex-col gap-2 p-4">
+        <label className="field-label">
           Format
         </label>
         <div className="grid grid-cols-3 gap-2">
@@ -98,7 +94,7 @@ export const ExportPanel: React.FC = () => {
                 type="button"
                 onClick={() => setConfig({ format: option.value as OutputFormat })}
                 className={[
-                  "rounded-[var(--radius-md)] border p-2 text-left transition-all duration-[var(--transition-fast)]",
+                  "min-w-0 rounded-[var(--radius-md)] border p-2 text-left transition-all duration-[var(--transition-fast)]",
                   active
                     ? "border-[hsl(var(--color-brand)/0.24)] bg-[hsl(var(--color-brand-subtle)/0.72)] shadow-[var(--shadow-sm)]"
                     : "border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-surface-muted)/0.55)] hover:border-[hsl(var(--color-border-hover))]",
@@ -112,10 +108,10 @@ export const ExportPanel: React.FC = () => {
                       : "text-[hsl(var(--color-text-tertiary))]"
                   }
                 />
-                <p className="mt-1.5 text-xs font-semibold text-[hsl(var(--color-text))]">
+                <p className="mt-1.5 truncate text-xs font-semibold text-[hsl(var(--color-text))]">
                   {option.label}
                 </p>
-                <p className="mt-0.5 text-[10px] text-[hsl(var(--color-text-tertiary))]">
+                <p className="mt-0.5 truncate text-[10px] text-[hsl(var(--color-text-tertiary))]">
                   {option.description}
                 </p>
               </button>
@@ -130,7 +126,7 @@ export const ExportPanel: React.FC = () => {
       </div>
 
       {/* Quality */}
-      <div className="panel-card p-3">
+      <div className="section-card p-4">
         <Slider
           label="Quality"
           value={config.quality}
@@ -153,7 +149,7 @@ export const ExportPanel: React.FC = () => {
       </div>
 
       {/* Filename rule */}
-      <div className="panel-card flex flex-col gap-3 p-3">
+      <div className="section-card flex flex-col gap-3 p-4">
         <Select
           label="Filename Rule"
           value={config.filenameRule}
@@ -176,7 +172,7 @@ export const ExportPanel: React.FC = () => {
       </div>
 
       {/* EXIF — Coming Soon */}
-      <div className="panel-card p-3">
+      <div className="section-card p-4">
         <Switch
           label="Preserve EXIF Data"
           description="Retain original metadata in exported images"

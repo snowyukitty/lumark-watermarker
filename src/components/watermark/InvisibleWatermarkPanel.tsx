@@ -21,16 +21,28 @@ export const InvisibleWatermarkPanel: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-4 p-4">
-      {/* Header with experimental badge */}
-      <div className="flex items-center gap-2">
-        <h3 className="section-label">
-          Hidden Watermark
-        </h3>
-        <Badge variant="experimental">Beta</Badge>
-        <Badge variant="experimental">Experimental</Badge>
+      <div className="section-card flex items-start gap-3 p-4">
+        <Shield
+          size={17}
+          className="mt-0.5 shrink-0 text-[hsl(var(--color-warning))]"
+        />
+        <div className="min-w-0">
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <p className="panel-heading">Invisible watermark</p>
+            <Badge variant="experimental">Beta</Badge>
+          </div>
+          <p className="meta-text">
+            Experimental configuration only. `hiddenMarkText` stays separate
+            from the visible watermark and is not embedded yet.
+          </p>
+        </div>
       </div>
 
-      <div className="panel-card flex flex-col gap-4 p-3">
+      <div className="section-card flex flex-col gap-4 p-4">
+        <div>
+          <p className="panel-heading">Mode</p>
+          <p className="meta-text mt-1">Prepare the workflow without enabling real processing.</p>
+        </div>
         <Switch
           label="Enable Hidden Watermark"
           description="Configuration only in Milestone A. Real processing is not enabled."
@@ -58,28 +70,17 @@ export const InvisibleWatermarkPanel: React.FC = () => {
         />
       </div>
 
-      <div className="panel-card flex items-start gap-2.5 p-3">
-        <Shield
-          size={16}
-          className="text-[hsl(var(--color-text-tertiary))] shrink-0 mt-0.5"
-        />
-        <p className="text-[11px] text-[hsl(var(--color-text-tertiary))] leading-relaxed">
-          Invisible watermarking is experimental and configuration-only in
-          Milestone A. Real embed/extract processing is not enabled yet.
-        </p>
-      </div>
-
       {config.enabled && (
         <>
           {/* PNG-only enforcement */}
           {config.mode === "embed" && !isPngFormat && (
-            <div className="flex items-start gap-2.5 rounded-[var(--radius-md)] border border-[hsl(var(--color-warning)/0.2)] bg-[hsl(var(--color-warning-subtle)/0.82)] p-3">
+            <div className="section-card flex items-start gap-2.5 bg-[hsl(var(--color-warning-subtle)/0.5)] p-4">
               <AlertTriangle
                 size={16}
                 className="text-[hsl(var(--color-warning))] shrink-0 mt-0.5"
               />
               <div className="flex flex-col gap-1">
-                <p className="text-xs font-medium text-[hsl(var(--color-warning))]">
+                <p className="text-sm font-semibold text-[hsl(var(--color-warning))]">
                   Output will be forced to PNG
                 </p>
                 <p className="text-[11px] text-[hsl(var(--color-text-secondary))]">
@@ -92,13 +93,13 @@ export const InvisibleWatermarkPanel: React.FC = () => {
           )}
 
           {config.mode === "extract" && (
-            <div className="flex items-start gap-2.5 rounded-[var(--radius-md)] border border-[hsl(var(--color-warning)/0.2)] bg-[hsl(var(--color-warning-subtle)/0.82)] p-3">
+            <div className="section-card flex items-start gap-2.5 bg-[hsl(var(--color-warning-subtle)/0.5)] p-4">
               <AlertTriangle
                 size={16}
                 className="text-[hsl(var(--color-warning))] shrink-0 mt-0.5"
               />
               <div className="flex flex-col gap-1">
-                <p className="text-xs font-medium text-[hsl(var(--color-warning))]">
+                <p className="text-sm font-semibold text-[hsl(var(--color-warning))]">
                   Extraction is not implemented in Milestone A
                 </p>
                 <p className="text-[11px] text-[hsl(var(--color-text-secondary))]">
@@ -110,16 +111,16 @@ export const InvisibleWatermarkPanel: React.FC = () => {
           )}
 
           {/* Limitations warning */}
-          <div className="panel-card flex items-start gap-2.5 p-3">
+          <div className="section-card flex items-start gap-2.5 p-4">
             <Shield
               size={16}
               className="text-[hsl(var(--color-text-tertiary))] shrink-0 mt-0.5"
             />
             <div className="flex flex-col gap-1">
-              <p className="text-xs font-medium text-[hsl(var(--color-text-secondary))]">
+              <p className="text-sm font-semibold text-[hsl(var(--color-text-secondary))]">
                 Experimental Limitations
               </p>
-              <ul className="text-[11px] text-[hsl(var(--color-text-tertiary))] space-y-0.5 list-disc list-inside">
+              <ul className="mt-1 space-y-1 text-xs leading-relaxed text-[hsl(var(--color-text-secondary))]">
                 <li>PNG output only (lossy formats destroy hidden data)</li>
                 <li>Not guaranteed to survive heavy compression</li>
                 <li>Will not survive resizing, cropping, or screenshots</li>

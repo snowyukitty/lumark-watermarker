@@ -36,11 +36,11 @@ export const Slider: React.FC<SliderProps> = ({
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
       {label && (
-        <div className="flex items-center justify-between">
-          <label className="text-xs font-medium text-[hsl(var(--color-text-secondary))]">
+        <div className="flex min-w-0 items-center justify-between gap-3">
+          <label className="min-w-0 truncate text-xs font-semibold text-[hsl(var(--color-text-secondary))]">
             {label}
           </label>
-          <span className="rounded-full bg-[hsl(var(--color-surface-muted))] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[hsl(var(--color-text-secondary))]">
+          <span className="shrink-0 rounded-full bg-[hsl(var(--color-surface-muted))] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[hsl(var(--color-text-secondary))]">
             {value}
             {unit}
           </span>

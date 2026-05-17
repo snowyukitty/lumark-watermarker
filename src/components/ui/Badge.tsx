@@ -15,8 +15,8 @@ export const Badge: React.FC<BadgeProps> = ({
   return (
     <span
       className={cn(
-        "inline-flex items-center px-2 py-1 text-[10px] font-semibold",
-        "rounded-full uppercase tracking-[0.08em] leading-none border",
+        "inline-flex max-w-full items-center px-2 py-1 text-[11px] font-semibold",
+        "rounded-full leading-none border",
         variant === "default" &&
           "border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-surface-muted)/0.74)] text-[hsl(var(--color-text-secondary))]",
         variant === "brand" &&

@@ -25,11 +25,11 @@ export const SettingsPanel: React.FC = () => {
   const setExportConfig = useLumarkStore((s) => s.setExportConfig);
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 p-6">
+    <div className="mx-auto flex w-full max-w-[820px] flex-col gap-5 p-6">
       {/* Header */}
       <div>
         <p className="section-label">Lumark</p>
-        <h2 className="mt-1 text-2xl font-semibold tracking-tight text-[hsl(var(--color-text))]">
+        <h2 className="mt-1 text-[26px] font-semibold tracking-tight text-[hsl(var(--color-text))]">
           Settings
         </h2>
         <p className="mt-2 max-w-xl text-sm leading-6 text-[hsl(var(--color-text-secondary))]">
@@ -38,13 +38,13 @@ export const SettingsPanel: React.FC = () => {
       </div>
 
       {/* Appearance */}
-      <div className="panel-card p-4">
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex items-start gap-3">
+      <div className="section-card p-4">
+        <div className="grid grid-cols-[minmax(0,1fr)_180px] items-start gap-4">
+          <div className="flex min-w-0 items-start gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-md)] bg-[hsl(var(--color-brand-subtle))] text-[hsl(var(--color-brand))]">
               <Monitor size={16} />
             </div>
-            <div>
+            <div className="min-w-0">
               <h3 className="text-sm font-semibold text-[hsl(var(--color-text))]">
                 Appearance
               </h3>
@@ -57,19 +57,19 @@ export const SettingsPanel: React.FC = () => {
             value={settings.theme}
             options={THEME_OPTIONS}
             onChange={(v) => setTheme(v as ThemeMode)}
-            className="w-[180px]"
+            className="min-w-0"
           />
         </div>
       </div>
 
       {/* Defaults */}
-      <div className="panel-card p-4">
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex items-start gap-3">
+      <div className="section-card p-4">
+        <div className="grid grid-cols-[minmax(0,1fr)_220px] items-start gap-4">
+          <div className="flex min-w-0 items-start gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-md)] bg-[hsl(var(--color-surface-muted))] text-[hsl(var(--color-text-secondary))]">
               <FileImage size={16} />
             </div>
-            <div>
+            <div className="min-w-0">
               <h3 className="text-sm font-semibold text-[hsl(var(--color-text))]">
                 Default Output Format
               </h3>
@@ -86,21 +86,21 @@ export const SettingsPanel: React.FC = () => {
               setSettings({ defaultFormat: format });
               setExportConfig({ format });
             }}
-            className="w-[210px]"
+            className="min-w-0"
           />
         </div>
       </div>
 
       {/* Privacy */}
-      <div className="panel-card overflow-hidden">
+      <div className="section-card overflow-hidden">
         <div className="flex items-start gap-4 border-b border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-success-subtle)/0.42)] p-4">
           <div className="flex h-10 w-10 items-center justify-center rounded-[var(--radius-md)] bg-[hsl(var(--color-success-subtle))] text-[hsl(var(--color-success))]">
             <Shield size={18} />
           </div>
-          <div className="flex flex-col gap-1.5">
+          <div className="flex min-w-0 flex-col gap-1.5">
             <div className="flex items-center gap-2">
               <p className="text-sm font-semibold text-[hsl(var(--color-text))]">
-              Local-first. Privacy-first.
+                Local-first. Privacy-first.
               </p>
               <Badge variant="success">Local-only</Badge>
             </div>
@@ -119,7 +119,7 @@ export const SettingsPanel: React.FC = () => {
         </div>
         <div className="grid grid-cols-3 gap-0 divide-x divide-[hsl(var(--color-border-subtle))]">
           {["No login", "No cloud upload", "Paths + metadata only"].map((item) => (
-            <div key={item} className="p-3 text-center text-xs font-semibold text-[hsl(var(--color-text-secondary))]">
+            <div key={item} className="min-w-0 p-3 text-center text-xs font-semibold text-[hsl(var(--color-text-secondary))]">
               {item}
             </div>
           ))}
@@ -127,12 +127,12 @@ export const SettingsPanel: React.FC = () => {
       </div>
 
       {/* Experimental */}
-      <div className="panel-card p-4">
+      <div className="section-card p-4">
         <div className="mb-4 flex items-start gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-md)] bg-[hsl(var(--color-warning-subtle))] text-[hsl(var(--color-warning))]">
             <FlaskConical size={16} />
           </div>
-          <div>
+          <div className="min-w-0">
             <h3 className="text-sm font-semibold text-[hsl(var(--color-text))]">
               Experimental Features
             </h3>
@@ -151,17 +151,17 @@ export const SettingsPanel: React.FC = () => {
       </div>
 
       {/* About */}
-      <div className="soft-panel flex items-center justify-between p-4">
-        <div className="flex items-center gap-3">
+      <div className="section-card-muted flex items-center justify-between gap-4 p-4">
+        <div className="flex min-w-0 items-center gap-3">
           <Info size={16} className="text-[hsl(var(--color-text-tertiary))]" />
-          <div className="text-xs text-[hsl(var(--color-text-tertiary))]">
+          <div className="min-w-0 text-xs text-[hsl(var(--color-text-tertiary))]">
             <p className="font-semibold text-[hsl(var(--color-text-secondary))]">
               Lumark v0.1.0
             </p>
-            <p>Light & Mark - built with Tauri v2, React, and Rust</p>
+            <p className="truncate">Light & Mark - built with Tauri v2, React, and Rust</p>
           </div>
         </div>
-        <Badge>Milestone A.5</Badge>
+        <Badge>Milestone A.7</Badge>
       </div>
     </div>
   );

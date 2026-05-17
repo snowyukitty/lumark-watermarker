@@ -12,14 +12,13 @@ export const VisibleWatermarkPanel: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-4 p-4">
-      {/* Section header */}
-      <div className="flex items-center gap-2">
-        <h3 className="section-label">
-          Visible Watermark
-        </h3>
-      </div>
-
-      <div className="panel-card p-3">
+      <div className="section-card p-4">
+        <div className="mb-3">
+          <p className="panel-heading">Text</p>
+          <p className="meta-text mt-1">
+            Visible copy stays separate from hidden watermark text.
+          </p>
+        </div>
         <Textarea
           label="Watermark Text"
           placeholder="Enter watermark text..."
@@ -29,7 +28,12 @@ export const VisibleWatermarkPanel: React.FC = () => {
         />
       </div>
 
-      <div className="panel-card flex flex-col gap-4 p-3">
+      <div className="section-card flex flex-col gap-4 p-4">
+        <div>
+          <p className="panel-heading">Style</p>
+          <p className="meta-text mt-1">Preview styling for the visible overlay.</p>
+        </div>
+
         <Slider
           label="Font Size"
           value={config.fontSize}
@@ -40,7 +44,7 @@ export const VisibleWatermarkPanel: React.FC = () => {
         />
 
         <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-semibold text-[hsl(var(--color-text-secondary))]">
+          <label className="field-label">
             Color
           </label>
           <div className="flex items-center gap-2">
@@ -48,7 +52,7 @@ export const VisibleWatermarkPanel: React.FC = () => {
               type="color"
               value={config.color}
               onChange={(e) => setConfig({ color: e.target.value })}
-              className="h-9 w-10 cursor-pointer rounded-[var(--radius-md)] border border-[hsl(var(--color-border-subtle))] bg-transparent p-1 shadow-[var(--shadow-xs)]"
+              className="h-10 w-11 shrink-0 cursor-pointer rounded-[var(--radius-md)] border border-[hsl(var(--color-border-subtle))] bg-transparent p-1 shadow-[var(--shadow-xs)]"
             />
             <input
               type="text"
@@ -76,13 +80,16 @@ export const VisibleWatermarkPanel: React.FC = () => {
           unit="°"
           onChange={(v) => setConfig({ rotation: v })}
         />
-        <p className="caption -mt-2">
+        <p className="meta-text -mt-2">
           Preview-only in v0.1. Export rotation coming in a future update.
         </p>
       </div>
 
-      {/* Position */}
-      <div className="panel-card flex flex-col gap-4 p-3">
+      <div className="section-card flex flex-col gap-4 p-4">
+        <div>
+          <p className="panel-heading">Placement</p>
+          <p className="meta-text mt-1">Nine-grid position and image-edge spacing.</p>
+        </div>
         <PositionGrid
           value={config.position}
           onChange={(pos: WatermarkPosition) => setConfig({ position: pos })}
@@ -98,12 +105,12 @@ export const VisibleWatermarkPanel: React.FC = () => {
         />
       </div>
 
-      {/* Future stubs */}
-      <div className="panel-card p-3">
-        <p className="section-label mb-2">
-          Coming Soon
-        </p>
-        <div className="flex flex-wrap gap-1.5">
+      <div className="section-card p-4">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <p className="panel-heading">Advanced</p>
+          <Badge>Coming Soon</Badge>
+        </div>
+        <div className="chip-row">
           <Badge>Font Weight</Badge>
           <Badge>Text Shadow</Badge>
           <Badge>Stroke</Badge>

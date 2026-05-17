@@ -72,7 +72,7 @@ export const Workspace: React.FC = () => {
   // --- Empty state ---
   if (images.length === 0) {
     return (
-      <div className="relative flex flex-1 flex-col items-center justify-center overflow-hidden p-8">
+      <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden p-6">
         {isDragging && (
           <div className="drag-overlay">
             <div className="flex flex-col items-center gap-3 animate-scale-in">
@@ -84,26 +84,30 @@ export const Workspace: React.FC = () => {
           </div>
         )}
 
-        <div className="flex w-full max-w-[620px] flex-col items-center gap-4 animate-fade-in">
-          <div className="panel-card w-full p-8 text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-[var(--radius-lg)] bg-gradient-to-br from-[hsl(var(--color-brand-subtle))] to-[hsl(var(--color-surface-elevated))] shadow-[var(--shadow-sm)]">
-              <ImagePlus
-                size={25}
-                className="text-[hsl(var(--color-brand))]"
-                strokeWidth={1.7}
-              />
+        <div className="flex w-full max-w-[680px] flex-col items-center gap-4 animate-fade-in">
+          <div className="section-card w-full overflow-hidden text-center">
+            <div className="border-b border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-surface-muted)/0.38)] px-6 py-7">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-[16px] bg-gradient-to-br from-[hsl(var(--color-brand-subtle))] to-[hsl(var(--color-surface-elevated))] shadow-[var(--shadow-sm)]">
+                <ImagePlus
+                  size={25}
+                  className="text-[hsl(var(--color-brand))]"
+                  strokeWidth={1.7}
+                />
+              </div>
+              <div className="mt-5 flex flex-col items-center gap-2">
+                <p className="text-xs font-semibold tracking-[0.04em] text-[hsl(var(--color-text-tertiary))]">
+                  Private workbench
+                </p>
+                <h2 className="text-balance text-[22px] font-semibold tracking-tight text-[hsl(var(--color-text))]">
+                  Drop images into your private workbench
+                </h2>
+                <p className="max-w-[460px] text-sm leading-6 text-[hsl(var(--color-text-secondary))]">
+                  Add PNG, JPG, or WebP files. Lumark stores local paths and
+                  metadata only, then previews the visible watermark on-device.
+                </p>
+              </div>
             </div>
-            <div className="mt-5 flex flex-col items-center gap-2">
-              <p className="section-label">Workspace</p>
-              <h2 className="text-xl font-semibold tracking-tight text-[hsl(var(--color-text))]">
-                Drop images into a private workbench
-              </h2>
-              <p className="max-w-[420px] text-sm leading-6 text-[hsl(var(--color-text-secondary))]">
-                Add PNG, JPG, or WebP files. Lumark stores local paths and
-                metadata only, then previews the visible watermark on-device.
-              </p>
-            </div>
-            <div className="mt-6 flex items-center justify-center gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-3 px-6 py-5">
               <Button variant="primary" size="lg" onClick={handleOpenFiles}>
                 <Upload size={16} />
                 Browse Files
@@ -115,7 +119,7 @@ export const Workspace: React.FC = () => {
             </div>
           </div>
 
-          <div className="grid w-full grid-cols-3 gap-3">
+          <div className="grid w-full grid-cols-3 gap-3 max-[1320px]:gap-2">
             {[
               {
                 icon: <Eye size={15} />,
@@ -133,14 +137,14 @@ export const Workspace: React.FC = () => {
                 text: "Tokens fill both mark types.",
               },
             ].map((item) => (
-              <div key={item.title} className="soft-panel p-3">
-                <div className="flex items-center gap-2 text-xs font-semibold text-[hsl(var(--color-text-secondary))]">
-                  <span className="text-[hsl(var(--color-brand))]">
+              <div key={item.title} className="section-card-muted min-w-0 p-3">
+                <div className="flex min-w-0 items-center gap-2 text-xs font-semibold text-[hsl(var(--color-text-secondary))]">
+                  <span className="shrink-0 text-[hsl(var(--color-brand))]">
                     {item.icon}
                   </span>
-                  {item.title}
+                  <span className="truncate">{item.title}</span>
                 </div>
-                <p className="mt-1.5 text-[11px] leading-relaxed text-[hsl(var(--color-text-tertiary))]">
+                <p className="text-clamp-2 mt-1.5 text-[11px] leading-relaxed text-[hsl(var(--color-text-tertiary))]">
                   {item.text}
                 </p>
               </div>
@@ -153,7 +157,7 @@ export const Workspace: React.FC = () => {
 
   // --- Image list ---
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full min-h-0 flex-col">
       {isDragging && (
         <div className="drag-overlay">
           <div className="flex flex-col items-center gap-3 animate-scale-in">

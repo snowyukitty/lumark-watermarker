@@ -67,6 +67,8 @@ export const PreviewCanvas: React.FC = () => {
       textAlign: "center",
       fontWeight: 700,
       lineHeight: 1.3,
+      maxWidth: `calc(100% - ${Math.max(config.margin * 2, 24)}px)`,
+      overflowWrap: "break-word",
       pointerEvents: "none",
       userSelect: "none",
       textShadow: "0 1px 4px rgba(0,0,0,0.3)",
@@ -86,11 +88,14 @@ export const PreviewCanvas: React.FC = () => {
   }
 
   return (
-    <div className="relative flex flex-1 items-center justify-center overflow-hidden bg-[hsl(var(--color-bg-secondary)/0.48)] p-6">
-      <div className="absolute left-5 top-5 flex items-center gap-2">
+    <div className="relative flex min-w-0 flex-1 items-center justify-center overflow-hidden bg-[hsl(var(--color-bg-secondary)/0.48)] p-6">
+      <div className="absolute left-5 top-5 flex max-w-[55%] items-center gap-2">
         <Badge variant="brand">Lumark Preview</Badge>
         <span className="rounded-full border border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-surface-elevated)/0.72)] px-3 py-1 text-[11px] font-semibold text-[hsl(var(--color-text-tertiary))] shadow-[var(--shadow-xs)]">
           CSS overlay
+        </span>
+        <span className="hidden rounded-full border border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-surface-elevated)/0.72)] px-3 py-1 text-[11px] font-semibold text-[hsl(var(--color-text-tertiary))] shadow-[var(--shadow-xs)] min-[1360px]:inline-flex">
+          Local file
         </span>
       </div>
 
@@ -108,7 +113,7 @@ export const PreviewCanvas: React.FC = () => {
         </span>
       </div>
 
-      <div className="panel-card max-h-full max-w-full p-3 shadow-[var(--shadow-xl)]">
+      <div className="section-card max-h-full max-w-full p-3 shadow-[var(--shadow-xl)]">
         <div className="relative inline-block max-h-full max-w-full overflow-hidden rounded-[var(--radius-md)] border border-[hsl(var(--color-border-subtle))] checkerboard">
           {/* Image */}
           <img

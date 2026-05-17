@@ -14,7 +14,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         className={cn(
           // Base
-          "inline-flex items-center justify-center gap-2 font-semibold",
+          "inline-flex min-w-0 items-center justify-center gap-2 whitespace-nowrap font-semibold",
           "transition-all duration-[var(--transition-fast)]",
           "rounded-[var(--radius-md)] cursor-pointer",
           "disabled:cursor-not-allowed disabled:grayscale-[0.2]",

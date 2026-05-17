@@ -21,19 +21,19 @@ export const Switch: React.FC<SwitchProps> = ({
   return (
     <label
       className={cn(
-        "flex items-center justify-between gap-3 cursor-pointer rounded-[var(--radius-md)]",
+        "flex min-w-0 items-center justify-between gap-3 cursor-pointer rounded-[var(--radius-md)]",
         disabled && "opacity-60 cursor-not-allowed",
         className
       )}
     >
-      <div className="flex flex-col gap-0.5">
+      <div className="flex min-w-0 flex-col gap-0.5">
         {label && (
-          <span className="text-sm font-medium text-[hsl(var(--color-text))]">
+          <span className="text-sm font-semibold text-[hsl(var(--color-text))]">
             {label}
           </span>
         )}
         {description && (
-          <span className="text-xs text-[hsl(var(--color-text-tertiary))]">
+          <span className="text-xs leading-relaxed text-[hsl(var(--color-text-secondary))]">
             {description}
           </span>
         )}

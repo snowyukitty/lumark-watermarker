@@ -1,4 +1,5 @@
 import React from "react";
+import { cn } from "../../lib/utils";
 import { useLumarkStore } from "../../lib/store";
 import { Sidebar } from "./Sidebar";
 import { Inspector } from "./Inspector";
@@ -13,25 +14,24 @@ export const AppShell: React.FC = () => {
   const images = useLumarkStore((s) => s.images);
 
   return (
-    <div className="app-chrome relative flex h-screen w-screen overflow-hidden p-3 text-[hsl(var(--color-text))]">
-      {/* Main area */}
-      <div className="relative z-10 flex min-h-0 flex-1 flex-col gap-3">
-        <div className="flex flex-1 min-h-0 gap-3">
-        {/* Sidebar */}
+    <div className="app-root app-chrome">
+      <div
+        className={cn(
+          "app-grid",
+          sidebarPanel === "workspace" ? "app-grid-workspace" : "app-grid-main"
+        )}
+      >
         <Sidebar />
 
-        {/* Center content — changes based on sidebar panel */}
-        <main className="panel-card flex min-w-0 flex-1 overflow-hidden bg-[hsl(var(--color-surface)/0.62)]">
+        <main className="area-main zone-surface flex overflow-hidden">
           {sidebarPanel === "workspace" && (
             <>
-              {/* Image list (left strip when images loaded) */}
               {images.length > 0 && (
-                <div className="w-[236px] min-w-[236px] border-r border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-surface-elevated)/0.66)]">
+                <div className="min-h-0 w-[232px] min-w-[232px] overflow-hidden border-r border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-surface-elevated)/0.48)]">
                   <Workspace />
                 </div>
               )}
 
-              {/* Preview canvas or empty workspace */}
               {images.length > 0 ? (
                 <PreviewCanvas />
               ) : (
@@ -41,19 +41,19 @@ export const AppShell: React.FC = () => {
           )}
 
           {sidebarPanel === "presets" && (
-            <div className="flex-1 overflow-y-auto">
+            <div className="desktop-scroll min-w-0 flex-1">
               <PresetList />
             </div>
           )}
 
           {sidebarPanel === "output" && (
-            <div className="flex flex-1 items-center justify-center p-8">
-              <div className="panel-card max-w-sm p-6 text-center">
-                <p className="section-label mb-3">Output</p>
-                <h2 className="text-lg font-semibold text-[hsl(var(--color-text))]">
+            <div className="flex min-w-0 flex-1 items-center justify-center p-8">
+              <div className="section-card max-w-[420px] p-6 text-center">
+                <p className="section-label mb-3">Output queue</p>
+                <h2 className="text-xl font-semibold tracking-tight text-[hsl(var(--color-text))]">
                   Export history arrives in Milestone B
                 </h2>
-                <p className="caption mt-2">
+                <p className="caption mt-3">
                   Lumark keeps export actions honest. Real visible watermark
                   processing has not started yet.
                 </p>
@@ -62,18 +62,14 @@ export const AppShell: React.FC = () => {
           )}
 
           {sidebarPanel === "settings" && (
-            <div className="flex-1 overflow-y-auto">
+            <div className="desktop-scroll min-w-0 flex-1">
               <SettingsPanel />
             </div>
           )}
         </main>
 
-        {/* Inspector (only in workspace mode) */}
         {sidebarPanel === "workspace" && <Inspector />}
-        </div>
-
-      {/* TaskBar */}
-      <TaskBar />
+        <TaskBar />
       </div>
     </div>
   );

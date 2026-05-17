@@ -34,8 +34,8 @@ export const Tabs: React.FC<TabsProps> = ({
           key={item.id}
           onClick={() => onChange(item.id)}
           className={cn(
-            "flex-1 flex items-center justify-center gap-1.5",
-            "h-8 px-3 text-xs font-semibold rounded-[var(--radius-sm)]",
+            "flex min-w-0 flex-1 items-center justify-center gap-1.5",
+            "h-8 rounded-[var(--radius-sm)] px-2.5 text-xs font-semibold",
             "transition-all duration-[var(--transition-fast)]",
             "cursor-pointer",
             activeId === item.id
@@ -44,7 +44,7 @@ export const Tabs: React.FC<TabsProps> = ({
           )}
         >
           {item.icon}
-          {item.label}
+          <span className="truncate">{item.label}</span>
         </button>
       ))}
     </div>

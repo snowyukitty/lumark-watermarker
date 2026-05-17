@@ -24,28 +24,29 @@ export const PositionGrid: React.FC<PositionGridProps> = ({
       <label className="text-xs font-semibold text-[hsl(var(--color-text-secondary))]">
         Position
       </label>
-      <div className="grid w-fit grid-cols-3 gap-1 rounded-[var(--radius-lg)] border border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-surface-muted)/0.7)] p-1.5 shadow-[var(--shadow-inset)]">
+      <div className="grid w-full max-w-[150px] grid-cols-3 gap-1.5 rounded-[var(--radius-lg)] border border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-surface-muted)/0.7)] p-1.5 shadow-[var(--shadow-inset)]">
         {POSITIONS.map((row) =>
           row.map((pos) => (
             <button
               key={pos}
               onClick={() => onChange(pos)}
               title={pos}
+              aria-label={`Set position ${pos}`}
               className={cn(
-                "flex h-9 w-9 items-center justify-center rounded-[var(--radius-sm)]",
+                "flex aspect-square min-h-10 items-center justify-center rounded-[var(--radius-md)]",
                 "border transition-all duration-[var(--transition-fast)]",
                 "cursor-pointer",
                 value === pos
-                  ? "border-[hsl(var(--color-brand)/0.28)] bg-[hsl(var(--color-surface-elevated))] shadow-[var(--shadow-sm)]"
-                  : "border-transparent bg-transparent hover:border-[hsl(var(--color-border-subtle))] hover:bg-[hsl(var(--color-surface-hover)/0.76)]"
+                  ? "border-[hsl(var(--color-brand)/0.32)] bg-gradient-to-b from-[hsl(var(--color-brand))] to-[hsl(var(--color-brand-active))] shadow-[var(--shadow-brand)]"
+                  : "border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-surface-elevated)/0.55)] hover:border-[hsl(var(--color-border-hover))] hover:bg-[hsl(var(--color-surface-elevated))]"
               )}
             >
               <div
                 className={cn(
-                  "h-2 w-2 rounded-full transition-all",
+                  "h-3 w-3 rounded-[4px] transition-all",
                   value === pos
-                    ? "scale-125 bg-[hsl(var(--color-brand))] shadow-[0_0_0_4px_hsl(var(--color-brand)/0.14)]"
-                    : "bg-[hsl(var(--color-text-tertiary))]"
+                    ? "bg-white/95 shadow-[0_0_0_3px_hsl(0_0%_100%/0.18)]"
+                    : "bg-[hsl(var(--color-text-quaternary)/0.44)]"
                 )}
               />
             </button>
