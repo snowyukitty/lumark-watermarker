@@ -335,6 +335,57 @@ The current UI is not visually accepted. Codex should stop broad visual redesign
 
 The UI branches are useful references, but they are not approved product direction. Do not merge UI redesign branches without human visual approval.
 
+## Claude Studio v3 Checkpoint
+
+Date: 2026-05-18
+
+### Status
+
+Claude Studio v3 UI redesign is **complete and committed** on
+`ui-v3-product-flow`. Pending human visual sign-off before merge to
+`master`.
+
+### What landed in v3
+
+- Ink-led calm visual language; brand violet restrained to focus rings only.
+- Hairline-divided regions instead of stacked cards; presets gallery,
+  Output workflow, Settings preferences-pane.
+- **Padding cascade bug fixed.** A `* { padding: 0 }` reset outside any
+  `@layer` was wiping every Tailwind `.px-*` / `.py-*` utility in the
+  app. Removed; remaining base rules wrapped in `@layer base`. Confirmed
+  via Chrome CDP `getComputedStyle()`.
+- **Dark mode contrast fixed.** `--color-text-on-ink` was light in both
+  themes — primary buttons rendered as light-on-light (invisible) in
+  dark mode. Now inverts properly; Switch/Slider thumbs use
+  cross-theme-safe colors.
+- **4-language toggle** in `src/lib/i18n.ts`: English, 日本語, 繁體中文,
+  简体中文. Auto-detected from OS, switchable under Settings → Language.
+  Zero external dependencies.
+- Vite dev port already on `127.0.0.1:1993` (fixes Windows IPv6 EACCES
+  on the original 1420).
+- Default Chrome debug port in `scripts/check-ui-overflow.mjs` bumped
+  from 9433 → 19433 (same Windows reserved-range issue).
+
+### Validation
+
+- `pnpm build` — passes
+- `cargo check` (in `src-tauri`) — passes
+- `pnpm check:ui-overflow` — clean at 1280×800 and 1440×900
+
+### Next step
+
+After human visual sign-off, Codex is cleared to start **Milestone B**:
+
+1. Real Rust visible watermark export with `imageproc` and `ab_glyph`.
+2. Bundled Noto Sans TC for CJK text rendering.
+3. PNG / JPG export paths (WebP lossless-only via the Rust `image` crate).
+4. 9-grid position math in Rust that matches the preview overlay.
+5. Batch processing with per-image success/error results.
+6. Tests for all 9 positions and each output format.
+
+Milestone C (invisible watermark LSB) stays out of scope until B ships
+and is approved.
+
 ### Claude Handoff
 
 Claude Code / Claude Sonnet should own the next UI redesign pass.

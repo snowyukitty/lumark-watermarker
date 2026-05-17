@@ -14,6 +14,7 @@ import type {
   SidebarPanel,
   InspectorTab,
   ThemeMode,
+  LanguageCode,
 } from "./types";
 import { BUILT_IN_PRESETS } from "./presets";
 import { getDefaultTokenValues } from "./tokens";
@@ -44,10 +45,27 @@ const defaultExportConfig: ExportConfig = {
   filenameCustom: "lumark",
 };
 
+function detectLanguage(): LanguageCode {
+  if (typeof navigator === "undefined") return "en";
+  const langs = navigator.languages?.length
+    ? navigator.languages
+    : [navigator.language ?? "en"];
+  for (const raw of langs) {
+    const lang = raw.toLowerCase();
+    if (lang.startsWith("ja")) return "ja";
+    if (lang === "zh-tw" || lang === "zh-hk" || lang === "zh-mo" || lang.startsWith("zh-hant"))
+      return "zh-TW";
+    if (lang.startsWith("zh")) return "zh-CN";
+    if (lang.startsWith("en")) return "en";
+  }
+  return "en";
+}
+
 const defaultSettings: AppSettings = {
   theme: "system",
   defaultFormat: "png",
   defaultQuality: 90,
+  language: detectLanguage(),
 };
 
 // --- Store Interface ---
@@ -87,6 +105,7 @@ interface LumarkStore {
   settings: AppSettings;
   setSettings: (settings: Partial<AppSettings>) => void;
   setTheme: (theme: ThemeMode) => void;
+  setLanguage: (language: LanguageCode) => void;
 
   // UI State
   sidebarPanel: SidebarPanel;
@@ -183,6 +202,10 @@ export const useLumarkStore = create<LumarkStore>((set) => ({
   setTheme: (theme) =>
     set((state) => ({
       settings: { ...state.settings, theme },
+    })),
+  setLanguage: (language) =>
+    set((state) => ({
+      settings: { ...state.settings, language },
     })),
 
   // --- UI ---

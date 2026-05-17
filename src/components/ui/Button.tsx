@@ -2,37 +2,38 @@ import React from "react";
 import { cn } from "../../lib/utils";
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: "primary" | "secondary" | "ghost" | "danger";
+  variant?: "primary" | "secondary" | "ghost" | "danger" | "subtle";
   size?: "sm" | "md" | "lg";
   children: React.ReactNode;
 }
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ variant = "secondary", size = "md", className, children, ...props }, ref) => {
+  (
+    { variant = "secondary", size = "md", className, children, ...props },
+    ref
+  ) => {
     return (
       <button
         ref={ref}
         className={cn(
-          // Base
-          "inline-flex min-w-0 items-center justify-center gap-2 whitespace-nowrap font-semibold",
-          "transition-all duration-[var(--transition-fast)]",
-          "rounded-[var(--radius-md)] cursor-pointer",
-          "disabled:cursor-not-allowed disabled:grayscale-[0.2]",
-          "focus-visible:outline-2 focus-visible:outline-offset-2",
-          "focus-visible:outline-[hsl(var(--color-brand)/0.7)]",
-          // Size
-          size === "sm" && "h-8 px-3 text-xs",
-          size === "md" && "h-9 px-4 text-sm",
-          size === "lg" && "h-10 px-5 text-sm",
-          // Variant
+          "inline-flex min-w-0 items-center justify-center gap-2 whitespace-nowrap font-medium",
+          "rounded-[var(--r-3)] transition-colors duration-[var(--t-fast)]",
+          "cursor-pointer select-none",
+          "disabled:cursor-not-allowed disabled:opacity-45",
+          "focus-visible:outline-none focus-visible:[box-shadow:var(--ring-focus)]",
+          size === "sm" && "h-8 gap-1.5 px-4 text-[12px]",
+          size === "md" && "h-9 px-5 text-[13px]",
+          size === "lg" && "h-12 px-7 text-[13.5px]",
           variant === "primary" &&
-            "bg-gradient-to-b from-[hsl(var(--color-brand))] to-[hsl(var(--color-brand-active))] text-[hsl(var(--color-brand-text))] shadow-[var(--shadow-brand)] hover:brightness-[1.04] active:translate-y-px active:brightness-[0.98] disabled:opacity-70 disabled:shadow-none",
+            "bg-[hsl(var(--color-ink))] text-[hsl(var(--color-text-on-ink))] hover:bg-[hsl(var(--color-ink-hover))] active:bg-[hsl(var(--color-ink-press))]",
           variant === "secondary" &&
-            "field-base text-[hsl(var(--color-text))] hover:border-[hsl(var(--color-border-hover))] hover:bg-[hsl(var(--color-surface-hover))] active:translate-y-px active:bg-[hsl(var(--color-surface-active))] disabled:opacity-60",
+            "bg-[hsl(var(--color-surface))] text-[hsl(var(--color-text))] border border-[hsl(var(--color-hairline))] hover:bg-[hsl(var(--color-surface-hover))] hover:border-[hsl(var(--color-hairline-strong))] active:bg-[hsl(var(--color-surface-active))]",
+          variant === "subtle" &&
+            "bg-[hsl(var(--color-surface-2))] text-[hsl(var(--color-text))] hover:bg-[hsl(var(--color-surface-hover))]",
           variant === "ghost" &&
-            "text-[hsl(var(--color-text-secondary))] hover:bg-[hsl(var(--color-surface-hover)/0.78)] hover:text-[hsl(var(--color-text))] active:bg-[hsl(var(--color-surface-active))] disabled:opacity-55",
+            "text-[hsl(var(--color-text-2))] hover:bg-[hsl(var(--color-surface-hover))] hover:text-[hsl(var(--color-text))]",
           variant === "danger" &&
-            "bg-gradient-to-b from-[hsl(var(--color-danger))] to-[hsl(var(--color-danger)/0.86)] text-white shadow-[var(--shadow-sm)] hover:brightness-105 active:translate-y-px active:brightness-95 disabled:opacity-60",
+            "bg-[hsl(var(--color-danger))] text-white hover:brightness-[1.05] active:brightness-[0.96]",
           className
         )}
         {...props}

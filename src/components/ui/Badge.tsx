@@ -2,33 +2,45 @@ import React from "react";
 import { cn } from "../../lib/utils";
 
 interface BadgeProps {
-  variant?: "default" | "brand" | "success" | "warning" | "danger" | "experimental";
+  variant?:
+    | "default"
+    | "brand"
+    | "success"
+    | "warning"
+    | "danger"
+    | "experimental"
+    | "muted";
+  size?: "sm" | "md";
   children: React.ReactNode;
   className?: string;
 }
 
 export const Badge: React.FC<BadgeProps> = ({
   variant = "default",
+  size = "md",
   children,
   className,
 }) => {
   return (
     <span
       className={cn(
-        "inline-flex max-w-full min-w-0 items-center px-2 py-1 text-[11px] font-semibold",
-        "rounded-full leading-none border",
+        "inline-flex min-w-0 max-w-full items-center rounded-[var(--r-full)] font-medium leading-none",
+        size === "sm" && "px-1.5 py-[3px] text-[10px]",
+        size === "md" && "px-2 py-[3px] text-[10.5px]",
         variant === "default" &&
-          "border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-surface-muted)/0.74)] text-[hsl(var(--color-text-secondary))]",
+          "border border-[hsl(var(--color-hairline))] bg-[hsl(var(--color-surface))] text-[hsl(var(--color-text-2))]",
+        variant === "muted" &&
+          "border-0 bg-[hsl(var(--color-surface-2))] text-[hsl(var(--color-text-3))]",
         variant === "brand" &&
-          "border-[hsl(var(--color-brand)/0.18)] bg-[hsl(var(--color-brand-subtle)/0.9)] text-[hsl(var(--color-brand))]",
+          "border border-[hsl(var(--color-brand)/0.2)] bg-[hsl(var(--color-brand-tint))] text-[hsl(var(--color-brand))]",
         variant === "success" &&
-          "border-[hsl(var(--color-success)/0.18)] bg-[hsl(var(--color-success-subtle)/0.86)] text-[hsl(var(--color-success))]",
+          "border border-[hsl(var(--color-positive)/0.22)] bg-[hsl(var(--color-positive-tint))] text-[hsl(var(--color-positive))]",
         variant === "warning" &&
-          "border-[hsl(var(--color-warning)/0.2)] bg-[hsl(var(--color-warning-subtle)/0.86)] text-[hsl(var(--color-warning))]",
+          "border border-[hsl(var(--color-warn)/0.24)] bg-[hsl(var(--color-warn-tint))] text-[hsl(var(--color-warn))]",
         variant === "danger" &&
-          "border-[hsl(var(--color-danger)/0.2)] bg-[hsl(var(--color-danger-subtle)/0.86)] text-[hsl(var(--color-danger))]",
+          "border border-[hsl(var(--color-danger)/0.24)] bg-[hsl(var(--color-danger-tint))] text-[hsl(var(--color-danger))]",
         variant === "experimental" &&
-          "border-amber-500/20 bg-gradient-to-b from-amber-500/10 to-orange-500/10 text-amber-700 dark:text-amber-300",
+          "border border-[hsl(var(--color-warn)/0.26)] bg-[hsl(var(--color-warn-tint))] text-[hsl(var(--color-warn))]",
         className
       )}
     >

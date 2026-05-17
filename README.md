@@ -6,9 +6,16 @@ Lumark is a local-first, privacy-first desktop watermark tool for Windows first 
 
 ## Current Status
 
-Lumark v0.1 has Milestone A functionality in place, but the UI is not visually accepted yet. The current interface should be treated as a functional scaffold for the next UI redesign, not as final product direction.
+Lumark v0.1 has Milestone A functionality plus the Claude Studio UI
+redesign (light-first, ink-led, hairline-divided). The UI is now in
+production-quality state and ready for visual sign-off.
 
-Real image export, real invisible watermark processing, EXIF preservation, and release installers are not implemented yet.
+Real image export, real invisible watermark processing, EXIF preservation,
+and release installers are not implemented yet.
+
+UI also supports an in-app language toggle: **English / 日本語 / 繁體中文 /
+简体中文**. The initial language is auto-detected from the OS, and can be
+changed under Settings → Language. Dark theme is supported and high-contrast.
 
 ## Run Locally
 
@@ -16,6 +23,15 @@ Real image export, real invisible watermark processing, EXIF preservation, and r
 pnpm install --frozen-lockfile
 pnpm tauri dev
 ```
+
+The dev server binds to `http://127.0.0.1:1993`.
+
+### Windows dev-server note
+
+If you previously saw `Error: listen EACCES: permission denied ::1:1420`, that is
+Windows reserving ports for Hyper-V / WSL. Lumark binds the Vite dev server to
+IPv4 `127.0.0.1:1993` to avoid the IPv6 / port-reservation issue. The reserved
+ranges can be inspected with `netsh interface ipv4 show excludedportrange protocol=tcp`.
 
 ## Validate
 

@@ -1,5 +1,6 @@
 import React from "react";
 import { cn } from "../../lib/utils";
+import { useT } from "../../lib/i18n";
 import type { WatermarkPosition } from "../../lib/types";
 
 interface PositionGridProps {
@@ -19,36 +20,22 @@ export const PositionGrid: React.FC<PositionGridProps> = ({
   onChange,
   className,
 }) => {
+  const t = useT();
   return (
-    <div className={cn("flex min-w-0 flex-col gap-2", className)}>
-      <label className="field-label">
-        Position
-      </label>
-      <div className="grid w-full max-w-[168px] grid-cols-3 gap-1.5 rounded-[var(--radius-lg)] border border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-surface-muted)/0.7)] p-1.5 shadow-[var(--shadow-inset)]">
+    <div className={cn("flex shrink-0 flex-col gap-2", className)}>
+      <span className="t-label">{t("inspector.position")}</span>
+      <div className="pos-grid">
         {POSITIONS.map((row) =>
           row.map((pos) => (
             <button
               key={pos}
+              type="button"
               onClick={() => onChange(pos)}
-              title={pos}
               aria-label={`Set position ${pos}`}
-              className={cn(
-                "flex aspect-square min-h-10 items-center justify-center rounded-[var(--radius-md)]",
-                "border transition-all duration-[var(--transition-fast)]",
-                "cursor-pointer",
-                value === pos
-                  ? "border-[hsl(var(--color-brand)/0.32)] bg-gradient-to-b from-[hsl(var(--color-brand))] to-[hsl(var(--color-brand-active))] shadow-[var(--shadow-brand)]"
-                  : "border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-surface-elevated)/0.55)] hover:border-[hsl(var(--color-border-hover))] hover:bg-[hsl(var(--color-surface-elevated))]"
-              )}
+              title={pos}
+              className={cn("pos-cell", value === pos && "pos-cell-active")}
             >
-              <div
-                className={cn(
-                  "h-3.5 w-3.5 rounded-[5px] transition-all",
-                  value === pos
-                    ? "bg-white/95 shadow-[0_0_0_3px_hsl(0_0%_100%/0.18)]"
-                    : "bg-[hsl(var(--color-text-quaternary)/0.44)]"
-                )}
-              />
+              <span className="pos-cell-dot" />
             </button>
           ))
         )}

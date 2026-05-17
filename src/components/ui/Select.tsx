@@ -27,25 +27,16 @@ export const Select: React.FC<SelectProps> = ({
 }) => {
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
-      {label && (
-        <label className="min-w-0 truncate text-xs font-semibold text-[hsl(var(--color-text-secondary))]">
-          {label}
-        </label>
-      )}
-      <div className="relative min-w-0">
+      {label && <label className="t-label min-w-0 truncate">{label}</label>}
+      <div className="field-surface relative h-9 min-w-0 rounded-[var(--r-3)]">
         <select
           value={value}
           disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
           className={cn(
-            "h-9 w-full min-w-0 rounded-[var(--radius-md)] px-3 pr-9 text-sm",
-            "field-base text-[hsl(var(--color-text))]",
-            "transition-all duration-[var(--transition-fast)]",
-            "hover:border-[hsl(var(--color-border-hover))]",
-            "focus:outline-none focus:border-[hsl(var(--color-border-focus))] focus:bg-[hsl(var(--color-surface-elevated))]",
-            "focus:ring-4 focus:ring-[hsl(var(--color-brand)/0.12)]",
-            "cursor-pointer appearance-none",
-            "disabled:opacity-60 disabled:cursor-not-allowed"
+            "h-full w-full min-w-0 cursor-pointer appearance-none rounded-[var(--r-3)] bg-transparent px-3 pr-9 text-[13px]",
+            "text-[hsl(var(--color-text))] focus:outline-none",
+            "disabled:cursor-not-allowed disabled:opacity-55"
           )}
         >
           {options.map((opt) => (
@@ -55,8 +46,8 @@ export const Select: React.FC<SelectProps> = ({
           ))}
         </select>
         <ChevronDown
-          size={15}
-          className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[hsl(var(--color-text-tertiary))]"
+          size={13}
+          className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[hsl(var(--color-text-3))]"
         />
       </div>
     </div>

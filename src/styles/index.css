@@ -1,11 +1,11 @@
 @import "tailwindcss";
 
-/* ============================================================
-   Lumark Design System
-   Local-first Inter font, HSL color palette, light/dark themes
-   ============================================================ */
+/* =====================================================================
+   Lumark Studio — design language (v2)
+   Private local image watermark studio. Ink-led, brand as a whisper,
+   hairline dividers, no per-section card chrome inside panels.
+   ===================================================================== */
 
-/* --- Inter Font (local, no CDN) --- */
 @font-face {
   font-family: "Inter";
   font-style: normal;
@@ -14,464 +14,341 @@
   src: url("/fonts/Inter-VariableFont_opsz,wght.ttf") format("truetype");
 }
 
-/* --- Theme Tokens --- */
+/* ----------------------------------------------------------------------
+   Tokens — light
+   ---------------------------------------------------------------------- */
 :root {
-  /* Surface */
-  --color-bg: 230 18% 96%;
-  --color-bg-secondary: 230 16% 93%;
-  --color-bg-tertiary: 228 13% 86%;
-  --color-surface: 228 24% 98%;
-  --color-surface-elevated: 0 0% 100%;
-  --color-surface-muted: 228 18% 94%;
-  --color-surface-hover: 228 18% 95%;
-  --color-surface-active: 228 14% 91%;
-  --color-field: 228 24% 98%;
-  --color-sidebar: 228 22% 97%;
-  --color-inspector: 228 20% 97%;
+  /* Canvas surfaces — warm off-white, calm */
+  --color-canvas:      36 22% 97%;   /* app background */
+  --color-surface:      0  0% 100%;  /* primary panels */
+  --color-surface-2:   36 18% 96%;   /* sunken / sidebar */
+  --color-surface-3:   36 14% 93%;   /* deep sunken / preview backdrop */
+  --color-surface-hover: 36 16% 95%;
+  --color-surface-active: 36 14% 92%;
+  --color-field:       36 18% 97%;   /* form field bg, almost canvas */
 
-  /* Borders */
-  --color-border: 228 12% 82%;
-  --color-border-subtle: 228 14% 88%;
-  --color-border-hover: 228 12% 72%;
-  --color-border-focus: 252 78% 64%;
+  /* Borders — hairlines, almost invisible */
+  --color-hairline:    36  9% 91%;   /* default 1px divider */
+  --color-hairline-strong: 36  9% 84%;
+  --color-hairline-soft: 36 10% 94%;
 
-  /* Text */
-  --color-text: 225 20% 12%;
-  --color-text-secondary: 220 10% 40%;
-  --color-text-tertiary: 220 8% 56%;
-  --color-text-quaternary: 220 7% 68%;
-  --color-text-inverse: 0 0% 100%;
+  /* Text — graphite, slightly warm */
+  --color-text:        225 16% 14%;
+  --color-text-2:      225  8% 38%;
+  --color-text-3:      225  6% 55%;
+  --color-text-4:      225  5% 72%;
+  --color-text-on-ink:  40 22% 97%;
 
-  /* Brand: refined violet-indigo */
-  --color-brand: 252 78% 62%;
-  --color-brand-hover: 252 70% 56%;
-  --color-brand-active: 252 63% 49%;
-  --color-brand-subtle: 252 70% 95%;
-  --color-brand-muted: 252 40% 88%;
-  --color-brand-text: 0 0% 100%;
+  /* Ink — primary action surface (near-black, warm) */
+  --color-ink:         225 14% 15%;
+  --color-ink-hover:   225 16% 22%;
+  --color-ink-press:   225 18% 10%;
+
+  /* Brand — desaturated indigo, used as whisper only */
+  --color-brand:       240 30% 52%;
+  --color-brand-hover: 240 34% 46%;
+  --color-brand-press: 240 36% 40%;
+  --color-brand-tint:  240 36% 96%;
+  --color-brand-edge:  240 30% 85%;
 
   /* Semantic */
-  --color-success: 154 58% 37%;
-  --color-success-subtle: 154 48% 94%;
-  --color-warning: 34 82% 48%;
-  --color-warning-subtle: 36 78% 94%;
-  --color-danger: 0 70% 54%;
-  --color-danger-subtle: 0 66% 96%;
-  --color-info: 205 70% 44%;
-  --color-info-subtle: 205 64% 94%;
+  --color-positive:    154 36% 38%;
+  --color-positive-tint: 154 28% 96%;
+  --color-warn:         32 60% 44%;
+  --color-warn-tint:    32 50% 96%;
+  --color-danger:        4 64% 50%;
+  --color-danger-tint:   4 60% 97%;
+  --color-info:        212 50% 44%;
+  --color-info-tint:   212 44% 96%;
 
-  /* Shadows */
-  --shadow-xs: 0 1px 1px hsl(228 18% 18% / 0.04);
-  --shadow-sm: 0 1px 2px hsl(228 18% 18% / 0.06), 0 8px 20px hsl(228 16% 18% / 0.04);
-  --shadow-md: 0 1px 2px hsl(228 18% 18% / 0.06), 0 14px 34px hsl(228 16% 18% / 0.08);
-  --shadow-lg: 0 3px 8px hsl(228 18% 18% / 0.07), 0 24px 54px hsl(228 16% 18% / 0.1);
-  --shadow-xl: 0 8px 22px hsl(228 18% 18% / 0.08), 0 40px 90px hsl(228 16% 18% / 0.12);
-  --shadow-inset: inset 0 1px 0 hsl(0 0% 100% / 0.78), inset 0 -1px 0 hsl(228 18% 18% / 0.04);
-  --shadow-brand: 0 10px 28px hsl(252 78% 62% / 0.22);
+  /* Depth — restrained */
+  --depth-1: 0 1px 0 hsl(225 14% 18% / 0.04);
+  --depth-2: 0 1px 2px hsl(225 14% 18% / 0.05), 0 4px 14px hsl(225 14% 18% / 0.04);
+  --depth-3: 0 4px 18px hsl(225 14% 18% / 0.06), 0 18px 44px hsl(225 14% 18% / 0.07);
+  --ring-focus: 0 0 0 2px hsl(var(--color-canvas)), 0 0 0 4px hsl(var(--color-brand) / 0.32);
+  --ring-danger: 0 0 0 2px hsl(var(--color-canvas)), 0 0 0 4px hsl(var(--color-danger) / 0.28);
 
   /* Radii */
-  --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
-  --radius-full: 9999px;
+  --r-1: 4px;
+  --r-2: 6px;
+  --r-3: 8px;
+  --r-4: 10px;
+  --r-5: 14px;
+  --r-6: 18px;
+  --r-full: 9999px;
 
   /* Spacing scale */
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 20px;
-  --space-6: 24px;
-  --space-8: 32px;
-  --space-10: 40px;
-  --space-12: 48px;
-  --space-16: 64px;
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-7: 28px;
+  --s-8: 32px;
+  --s-10: 40px;
+  --s-12: 48px;
+  --s-16: 64px;
+  --s-20: 80px;
 
   /* Typography */
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", "Fira Code", "Consolas", monospace;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "SF Mono", Consolas, monospace;
 
   /* Layout */
-  --app-padding: 10px;
-  --app-gap: 10px;
-  --sidebar-width: 78px;
-  --inspector-width: 348px;
-  --taskbar-height: 56px;
-  --header-height: 64px;
+  --rail-w: 60px;
+  --inspector-w: 320px;
+  --actionbar-h: 46px;
 
-  /* Transitions */
-  --transition-fast: 140ms ease;
-  --transition-normal: 180ms ease;
-  --transition-slow: 260ms ease;
+  /* Motion */
+  --t-fast: 120ms cubic-bezier(0.4, 0, 0.2, 1);
+  --t-med:  200ms cubic-bezier(0.4, 0, 0.2, 1);
+  --t-slow: 320ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-/* --- Dark Theme --- */
+@media (min-width: 1440px) {
+  :root {
+    --inspector-w: 348px;
+    --actionbar-h: 50px;
+    --rail-w: 64px;
+  }
+}
+
+/* ----------------------------------------------------------------------
+   Tokens — dark (graphite, not blue)
+   ---------------------------------------------------------------------- */
 [data-theme="dark"] {
-  --color-bg: 225 18% 7%;
-  --color-bg-secondary: 225 16% 10%;
-  --color-bg-tertiary: 224 12% 20%;
-  --color-surface: 224 14% 12%;
-  --color-surface-elevated: 224 13% 15%;
-  --color-surface-muted: 224 13% 17%;
-  --color-surface-hover: 224 12% 19%;
-  --color-surface-active: 224 11% 23%;
-  --color-field: 224 14% 13%;
-  --color-sidebar: 224 16% 10%;
-  --color-inspector: 224 14% 12%;
+  --color-canvas:      225  8%  8%;
+  --color-surface:     225  7% 11%;
+  --color-surface-2:   225  8%  9%;
+  --color-surface-3:   225  9%  6%;
+  --color-surface-hover: 225 7% 14%;
+  --color-surface-active: 225 7% 17%;
+  --color-field:       225  7% 12%;
 
-  --color-border: 222 10% 22%;
-  --color-border-subtle: 222 11% 18%;
-  --color-border-hover: 222 9% 33%;
-  --color-border-focus: 256 78% 70%;
+  --color-hairline:    225  6% 18%;
+  --color-hairline-strong: 225 5% 25%;
+  --color-hairline-soft: 225 7% 14%;
 
-  --color-text: 42 24% 93%;
-  --color-text-secondary: 38 10% 70%;
-  --color-text-tertiary: 38 7% 53%;
-  --color-text-quaternary: 38 6% 38%;
-  --color-text-inverse: 225 18% 8%;
+  --color-text:         40 18% 94%;
+  --color-text-2:       40  8% 70%;
+  --color-text-3:       40  6% 56%;
+  --color-text-4:       40  5% 42%;
+  --color-text-on-ink:  225 18%  8%;   /* DARK text on light primary button */
 
-  --color-brand: 256 82% 72%;
-  --color-brand-hover: 256 82% 78%;
-  --color-brand-active: 256 80% 84%;
-  --color-brand-subtle: 256 32% 18%;
-  --color-brand-muted: 256 25% 26%;
-  --color-brand-text: 0 0% 100%;
+  /* In dark mode primary action inverts to a light surface so it pops. */
+  --color-ink:          40 22% 95%;
+  --color-ink-hover:     0  0% 100%;
+  --color-ink-press:    40 16% 86%;
 
-  --color-success: 154 50% 48%;
-  --color-success-subtle: 154 30% 14%;
-  --color-warning: 38 82% 58%;
-  --color-warning-subtle: 36 38% 14%;
-  --color-danger: 0 66% 62%;
-  --color-danger-subtle: 0 32% 15%;
-  --color-info: 205 64% 58%;
-  --color-info-subtle: 205 34% 15%;
+  --color-brand:       240 50% 72%;
+  --color-brand-hover: 240 50% 78%;
+  --color-brand-press: 240 48% 84%;
+  --color-brand-tint:  240 30% 18%;
+  --color-brand-edge:  240 24% 30%;
 
-  --shadow-xs: 0 1px 1px hsl(0 0% 0% / 0.22);
-  --shadow-sm: 0 1px 2px hsl(0 0% 0% / 0.24), 0 10px 24px hsl(0 0% 0% / 0.18);
-  --shadow-md: 0 1px 2px hsl(0 0% 0% / 0.24), 0 18px 42px hsl(0 0% 0% / 0.24);
-  --shadow-lg: 0 4px 10px hsl(0 0% 0% / 0.26), 0 30px 70px hsl(0 0% 0% / 0.32);
-  --shadow-xl: 0 10px 28px hsl(0 0% 0% / 0.34), 0 48px 100px hsl(0 0% 0% / 0.42);
-  --shadow-inset: inset 0 1px 0 hsl(0 0% 100% / 0.06), inset 0 -1px 0 hsl(0 0% 0% / 0.18);
-  --shadow-brand: 0 12px 34px hsl(256 82% 72% / 0.22);
+  --color-positive:    154 40% 56%;
+  --color-positive-tint: 154 22% 13%;
+  --color-warn:         32 60% 60%;
+  --color-warn-tint:    32 26% 13%;
+  --color-danger:        4 60% 64%;
+  --color-danger-tint:   4 28% 14%;
+  --color-info:        212 48% 60%;
+  --color-info-tint:   212 26% 14%;
+
+  --depth-1: 0 1px 0 hsl(0 0% 0% / 0.3);
+  --depth-2: 0 1px 2px hsl(0 0% 0% / 0.34), 0 6px 18px hsl(0 0% 0% / 0.24);
+  --depth-3: 0 6px 22px hsl(0 0% 0% / 0.4), 0 24px 60px hsl(0 0% 0% / 0.36);
+  --ring-focus: 0 0 0 2px hsl(var(--color-canvas)), 0 0 0 4px hsl(var(--color-brand) / 0.4);
 }
 
-/* --- Base Resets --- */
-*,
-*::before,
-*::after {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
+/* ----------------------------------------------------------------------
+   Base resets — MUST live inside @layer base so Tailwind utilities
+   (in @layer utilities) can still win the cascade. Unlayered CSS would
+   beat all layered styles regardless of specificity, which was wiping
+   out every `.px-*` / `.py-*` / `.m-*` utility in the app.
+   ---------------------------------------------------------------------- */
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    color: hsl(var(--color-text));
+    background: hsl(var(--color-canvas));
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    font-feature-settings: "cv11", "ss01", "ss03";
+  }
+
+  body {
+    min-height: 100vh;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    background: hsl(var(--color-canvas));
+  }
+
+  #root {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
 }
 
-html {
-  font-family: var(--font-sans);
-  font-size: 14px;
-  line-height: 1.5;
-  color: hsl(var(--color-text));
-  background: hsl(var(--color-bg));
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
-}
-
-body {
-  min-height: 100vh;
-  overflow: hidden;
-  user-select: none;
-  -webkit-user-select: none;
-  background:
-    linear-gradient(135deg, hsl(var(--color-bg)) 0%, hsl(var(--color-bg-secondary)) 58%, hsl(var(--color-surface-muted)) 100%);
-}
-
-#root {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-}
-
-/* --- Scrollbar Styling --- */
+/* Scrollbars — narrow, calm */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
 }
-
 ::-webkit-scrollbar-track {
   background: transparent;
 }
-
 ::-webkit-scrollbar-thumb {
-  background: hsl(var(--color-text-tertiary) / 0.22);
-  border-radius: var(--radius-full);
+  background: hsl(var(--color-text-3) / 0.22);
+  border-radius: var(--r-full);
+  border: 2px solid transparent;
+  background-clip: padding-box;
 }
-
 ::-webkit-scrollbar-thumb:hover {
-  background: hsl(var(--color-text-tertiary) / 0.38);
+  background: hsl(var(--color-text-3) / 0.4);
+  background-clip: padding-box;
+  border: 2px solid transparent;
 }
 
-/* --- Focus ring --- */
 :focus-visible {
-  outline: 2px solid hsl(var(--color-brand) / 0.82);
-  outline-offset: 2px;
+  outline: none;
 }
 
-/* --- Selection --- */
 ::selection {
-  background: hsl(var(--color-brand) / 0.2);
+  background: hsl(var(--color-brand) / 0.22);
   color: hsl(var(--color-text));
 }
 
-/* --- Checkerboard pattern for canvas background --- */
-.checkerboard {
-  background-image:
-    linear-gradient(45deg, hsl(var(--color-bg-tertiary) / 0.44) 25%, transparent 25%),
-    linear-gradient(-45deg, hsl(var(--color-bg-tertiary) / 0.44) 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, hsl(var(--color-bg-tertiary) / 0.44) 75%),
-    linear-gradient(-45deg, transparent 75%, hsl(var(--color-bg-tertiary) / 0.44) 75%);
-  background-size: 16px 16px;
-  background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
-}
+.drag-handle { -webkit-app-region: drag; }
+.no-drag { -webkit-app-region: no-drag; }
 
-/* --- Drag overlay --- */
-.drag-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: hsl(var(--color-brand) / 0.1);
-  border: 1px dashed hsl(var(--color-brand) / 0.6);
-  backdrop-filter: blur(10px) saturate(130%);
-  pointer-events: none;
-  animation: drag-pulse 1.8s ease-in-out infinite;
-}
-
-@keyframes drag-pulse {
-  0%, 100% { border-color: hsl(var(--color-brand) / 0.5); }
-  50% { border-color: hsl(var(--color-brand)); }
-}
-
-/* --- Utility: glass effect --- */
-.glass {
-  background: hsl(var(--color-surface-elevated) / 0.78);
-  backdrop-filter: blur(18px) saturate(145%);
-  -webkit-backdrop-filter: blur(18px) saturate(145%);
-}
-
-/* --- Premium product utilities --- */
-.app-chrome {
-  background:
-    linear-gradient(140deg, hsl(var(--color-bg)) 0%, hsl(var(--color-bg-secondary)) 58%, hsl(var(--color-surface-muted)) 100%);
-}
-
-.app-chrome::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(980px 500px at 48% -18%, hsl(var(--color-brand) / 0.09), transparent 58%),
-    radial-gradient(720px 420px at 88% 16%, hsl(205 80% 58% / 0.08), transparent 62%),
-    linear-gradient(90deg, hsl(0 0% 100% / 0.12), transparent 22%, transparent 78%, hsl(0 0% 100% / 0.08));
-}
-
-[data-theme="dark"] .app-chrome::before {
-  background:
-    radial-gradient(1200px 640px at 52% -18%, hsl(var(--color-brand) / 0.12), transparent 60%),
-    linear-gradient(90deg, hsl(0 0% 100% / 0.03), transparent 24%, transparent 76%, hsl(0 0% 100% / 0.02));
-}
-
-.section-label {
-  font-size: 11px;
-  line-height: 1;
-  font-weight: 650;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: hsl(var(--color-text-tertiary));
-}
-
-.caption {
-  font-size: 12px;
-  line-height: 1.55;
-  color: hsl(var(--color-text-secondary));
-}
-
-.panel-card {
-  border: 1px solid hsl(var(--color-border-subtle));
-  border-radius: var(--radius-lg);
-  background:
-    linear-gradient(180deg, hsl(var(--color-surface-elevated) / 0.92), hsl(var(--color-surface) / 0.88));
-  box-shadow: var(--shadow-xs), var(--shadow-inset);
-}
-
-.soft-panel {
-  border: 1px solid hsl(var(--color-border-subtle));
-  border-radius: var(--radius-lg);
-  background: hsl(var(--color-surface-muted) / 0.72);
-  box-shadow: var(--shadow-inset);
-}
-
-.field-base {
-  background:
-    linear-gradient(180deg, hsl(var(--color-field)), hsl(var(--color-surface) / 0.86));
-  border: 1px solid hsl(var(--color-border-subtle));
-  box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.64), 0 1px 1px hsl(228 18% 18% / 0.03);
-}
-
-[data-theme="dark"] .field-base {
-  box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.05), 0 1px 1px hsl(0 0% 0% / 0.18);
-}
-
-.subtle-separator {
-  border-color: hsl(var(--color-border-subtle));
-}
-
-.trust-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 24px;
-  padding: 0 10px;
-  border-radius: var(--radius-full);
-  border: 1px solid hsl(var(--color-success) / 0.18);
-  background: hsl(var(--color-success-subtle) / 0.78);
-  color: hsl(var(--color-success));
-  font-size: 11px;
-  font-weight: 650;
-}
-
-.trust-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: var(--radius-full);
-  background: hsl(var(--color-success));
-  box-shadow: 0 0 0 3px hsl(var(--color-success) / 0.12);
-}
-
-.drag-handle {
-  -webkit-app-region: drag;
-}
-
-.no-drag {
-  -webkit-app-region: no-drag;
-}
-
-/* --- A.7 strict desktop layout --- */
+/* ----------------------------------------------------------------------
+   App shell — edge to edge, hairline dividers
+   ---------------------------------------------------------------------- */
 .app-root {
   position: relative;
   width: 100vw;
   height: 100vh;
   overflow: hidden;
-  padding: var(--app-padding);
   color: hsl(var(--color-text));
+  background: hsl(var(--color-canvas));
 }
 
 .app-grid {
-  position: relative;
-  z-index: 1;
   display: grid;
   height: 100%;
   min-width: 0;
   min-height: 0;
-  gap: var(--app-gap);
 }
 
 .app-grid-editor {
-  grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--inspector-width);
-  grid-template-rows: minmax(0, 1fr) var(--taskbar-height);
+  grid-template-columns: var(--rail-w) minmax(0, 1fr) var(--inspector-w);
+  grid-template-rows: minmax(0, 1fr) var(--actionbar-h);
   grid-template-areas:
-    "sidebar main inspector"
-    "taskbar taskbar taskbar";
+    "rail main inspector"
+    "rail action action";
 }
 
 .app-grid-page {
-  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  grid-template-columns: var(--rail-w) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
-  grid-template-areas:
-    "sidebar main";
+  grid-template-areas: "rail main";
 }
 
-.area-sidebar {
-  grid-area: sidebar;
-  min-height: 0;
+.area-rail      { grid-area: rail; min-height: 0; }
+.area-main      { grid-area: main; min-width: 0; min-height: 0; }
+.area-inspector { grid-area: inspector; min-width: 0; min-height: 0; }
+.area-action    { grid-area: action; min-width: 0; }
+
+.region          { background: hsl(var(--color-surface)); }
+.region-sunken   { background: hsl(var(--color-surface-2)); }
+.region-canvas   { background: hsl(var(--color-surface-3)); }
+
+.divide-r { border-right: 1px solid hsl(var(--color-hairline)); }
+.divide-l { border-left:  1px solid hsl(var(--color-hairline)); }
+.divide-t { border-top:   1px solid hsl(var(--color-hairline)); }
+.divide-b { border-bottom: 1px solid hsl(var(--color-hairline)); }
+
+/* ----------------------------------------------------------------------
+   Typography — sentence-case calm, no shouty eyebrows
+   ---------------------------------------------------------------------- */
+.t-display {
+  font-size: 28px;
+  line-height: 1.14;
+  font-weight: 600;
+  letter-spacing: -0.022em;
+  color: hsl(var(--color-text));
+}
+@media (min-width: 1440px) {
+  .t-display { font-size: 32px; }
 }
 
-.area-main {
-  grid-area: main;
-  min-width: 0;
-  min-height: 0;
-}
-
-.area-inspector {
-  grid-area: inspector;
-  min-width: 0;
-  min-height: 0;
-}
-
-.area-taskbar {
-  grid-area: taskbar;
-  min-width: 0;
-}
-
-.zone-surface {
-  border: 1px solid hsl(var(--color-border-subtle));
-  border-radius: var(--radius-lg);
-  background:
-    linear-gradient(180deg, hsl(var(--color-surface-elevated) / 0.78), hsl(var(--color-surface) / 0.64));
-  box-shadow: var(--shadow-sm), var(--shadow-inset);
-  backdrop-filter: blur(16px) saturate(124%);
-  -webkit-backdrop-filter: blur(16px) saturate(124%);
-}
-
-.section-card {
-  border: 1px solid hsl(var(--color-border-subtle));
-  border-radius: var(--radius-lg);
-  background: hsl(var(--color-surface-elevated) / 0.78);
-  box-shadow: var(--shadow-xs), var(--shadow-inset);
-}
-
-.section-card-muted {
-  border: 1px solid hsl(var(--color-border-subtle));
-  border-radius: var(--radius-lg);
-  background: hsl(var(--color-surface-muted) / 0.62);
-  box-shadow: var(--shadow-inset);
-}
-
-.panel-heading {
-  font-size: 13px;
-  line-height: 1.3;
-  font-weight: 700;
+.t-h1 {
+  font-size: 20px;
+  line-height: 1.22;
+  font-weight: 600;
+  letter-spacing: -0.014em;
   color: hsl(var(--color-text));
 }
 
-.field-label {
+.t-h2 {
+  font-size: 15px;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: -0.008em;
+  color: hsl(var(--color-text));
+}
+
+.t-h3 {
+  font-size: 13px;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: -0.004em;
+  color: hsl(var(--color-text));
+}
+
+.t-body {
+  font-size: 13px;
+  line-height: 1.6;
+  color: hsl(var(--color-text-2));
+}
+
+.t-meta {
   font-size: 12px;
-  line-height: 1.25;
-  font-weight: 650;
-  color: hsl(var(--color-text-secondary));
+  line-height: 1.5;
+  color: hsl(var(--color-text-3));
 }
 
-.meta-text {
-  font-size: 11px;
-  line-height: 1.45;
-  color: hsl(var(--color-text-tertiary));
+.t-mono {
+  font-family: var(--font-mono);
+  font-feature-settings: "zero", "ss01";
 }
 
-.control-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-  min-width: 0;
+/* Quiet caption — replaces uppercase eyebrow */
+.t-kicker {
+  font-size: 12px;
+  line-height: 1;
+  font-weight: 500;
+  letter-spacing: -0.002em;
+  color: hsl(var(--color-text-3));
 }
 
-.chip-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  min-width: 0;
+.t-label {
+  font-size: 12px;
+  line-height: 1.3;
+  font-weight: 500;
+  color: hsl(var(--color-text-2));
+}
+
+.t-num {
+  font-feature-settings: "tnum", "ss01";
+  font-variant-numeric: tabular-nums;
 }
 
 .text-clamp-2 {
@@ -481,187 +358,380 @@ body {
   overflow: hidden;
 }
 
-.desktop-scroll {
+.text-clamp-3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ----------------------------------------------------------------------
+   Cards — used sparingly. Most groups use just hairline + space.
+   ---------------------------------------------------------------------- */
+.card {
+  background: hsl(var(--color-surface));
+  border: 1px solid hsl(var(--color-hairline));
+  border-radius: var(--r-5);
+}
+
+.card-quiet {
+  background: hsl(var(--color-surface-2) / 0.7);
+  border-radius: var(--r-4);
+}
+
+.card-elev {
+  background: hsl(var(--color-surface));
+  border: 1px solid hsl(var(--color-hairline));
+  border-radius: var(--r-5);
+  box-shadow: var(--depth-2);
+}
+
+.rule {
+  height: 1px;
+  background: hsl(var(--color-hairline));
+  border: none;
+}
+
+.rule-soft {
+  height: 1px;
+  background: hsl(var(--color-hairline-soft));
+  border: none;
+}
+
+/* ----------------------------------------------------------------------
+   Field surface — extremely subtle. No glow on focus.
+   ---------------------------------------------------------------------- */
+.field-surface {
+  background: hsl(var(--color-field));
+  border: 1px solid hsl(var(--color-hairline));
+  border-radius: var(--r-3);
+  transition: border-color var(--t-fast), background-color var(--t-fast);
+}
+.field-surface:hover {
+  border-color: hsl(var(--color-hairline-strong));
+}
+.field-surface:focus-within {
+  border-color: hsl(var(--color-ink) / 0.55);
+  background: hsl(var(--color-surface));
+}
+
+/* ----------------------------------------------------------------------
+   Trust pip — tiny, calm, used in empty state only
+   ---------------------------------------------------------------------- */
+.pip-trust {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  border-radius: var(--r-full);
+  border: 1px solid hsl(var(--color-hairline));
+  background: hsl(var(--color-surface));
+  color: hsl(var(--color-text-2));
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.005em;
+}
+.pip-trust-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: var(--r-full);
+  background: hsl(var(--color-positive));
+  box-shadow: 0 0 0 3px hsl(var(--color-positive) / 0.14);
+}
+
+/* ----------------------------------------------------------------------
+   Layout helpers
+   ---------------------------------------------------------------------- */
+.scroll-y {
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
+  scrollbar-gutter: stable;
 }
 
-/* --- UI V2 responsive desktop rules --- */
-.sidebar-label,
-.sidebar-brand-text,
-.sidebar-footer-copy {
-  display: none;
+.scroll-x {
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 
-.sidebar-brand {
-  justify-content: center;
-  padding-inline: 0;
+.page-shell {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
-.sidebar-nav {
+.page-inner {
+  max-width: 760px;
+  margin: 0 auto;
+  width: 100%;
+  padding: 36px 36px 80px;
+}
+
+.page-inner-wide {
+  max-width: 880px;
+  margin: 0 auto;
+  width: 100%;
+  padding: 36px 36px 80px;
+}
+
+@media (min-width: 1440px) {
+  .page-inner       { max-width: 820px; padding: 48px 48px 96px; }
+  .page-inner-wide  { max-width: 980px; padding: 48px 48px 96px; }
+}
+
+/* ----------------------------------------------------------------------
+   Checkerboard for transparent images
+   ---------------------------------------------------------------------- */
+.checkerboard {
+  background-image:
+    linear-gradient(45deg, hsl(var(--color-surface-3)) 25%, transparent 25%),
+    linear-gradient(-45deg, hsl(var(--color-surface-3)) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, hsl(var(--color-surface-3)) 75%),
+    linear-gradient(-45deg, transparent 75%, hsl(var(--color-surface-3)) 75%);
+  background-size: 14px 14px;
+  background-position: 0 0, 0 7px, 7px -7px, -7px 0;
+  background-color: hsl(var(--color-surface-2));
+}
+
+/* ----------------------------------------------------------------------
+   Drag-and-drop overlay
+   ---------------------------------------------------------------------- */
+.drop-overlay {
+  position: fixed;
+  inset: 12px;
+  z-index: 100;
+  display: flex;
   align-items: center;
-  padding-inline: 10px;
-}
-
-.sidebar-nav-item {
   justify-content: center;
-  padding-inline: 0;
+  border-radius: var(--r-5);
+  background: hsl(var(--color-surface) / 0.6);
+  border: 1.5px dashed hsl(var(--color-ink) / 0.5);
+  backdrop-filter: blur(10px) saturate(120%);
+  -webkit-backdrop-filter: blur(10px) saturate(120%);
+  pointer-events: none;
+  animation: drop-pulse 1.8s ease-in-out infinite;
 }
 
-.sidebar-local {
+@keyframes drop-pulse {
+  0%, 100% { border-color: hsl(var(--color-ink) / 0.32); }
+  50%      { border-color: hsl(var(--color-ink) / 0.7); }
+}
+
+/* ----------------------------------------------------------------------
+   Sidebar / rail
+   ---------------------------------------------------------------------- */
+.rail-item {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  display: flex;
   align-items: center;
   justify-content: center;
-  padding: 10px;
+  border-radius: var(--r-3);
+  color: hsl(var(--color-text-3));
+  transition: color var(--t-fast), background-color var(--t-fast);
+  cursor: pointer;
 }
-
-.workspace-hero-card {
-  width: min(100%, 640px);
+.rail-item:hover {
+  color: hsl(var(--color-text));
+  background: hsl(var(--color-surface-hover));
 }
-
-.workspace-helper-grid {
-  display: grid;
-  width: min(100%, 640px);
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+.rail-item-active {
+  color: hsl(var(--color-text));
+  background: hsl(var(--color-surface));
+  box-shadow: var(--depth-1), inset 0 0 0 1px hsl(var(--color-hairline));
 }
-
-.setting-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-}
-
-.taskbar-secondary {
-  display: none;
-}
-
-.empty-workbench-card {
-  background:
-    linear-gradient(180deg, hsl(var(--color-surface-elevated) / 0.82), hsl(var(--color-surface) / 0.58));
-}
-
-.empty-workbench-card::before {
+.rail-item-active::before {
   content: "";
+  position: absolute;
+  left: -9px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 2px;
+  height: 14px;
+  border-radius: 1px;
+  background: hsl(var(--color-ink));
+}
+
+/* Tooltip used by rail items */
+.rail-tip {
+  display: none;
+  position: absolute;
+  left: calc(100% + 10px);
+  top: 50%;
+  transform: translateY(-50%);
+  background: hsl(var(--color-ink));
+  color: hsl(var(--color-text-on-ink));
+  font-size: 11px;
+  font-weight: 500;
+  padding: 5px 9px;
+  border-radius: var(--r-2);
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 50;
+  box-shadow: var(--depth-2);
+}
+.rail-item:hover .rail-tip {
   display: block;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, hsl(var(--color-brand) / 0.32), transparent);
 }
 
-@media (max-width: 1366px) {
-  :root {
-    --app-padding: 10px;
-    --app-gap: 10px;
-    --sidebar-width: 78px;
-    --inspector-width: 348px;
-    --taskbar-height: 56px;
-  }
-
-  .compact-hidden {
-    display: none !important;
-  }
-
-  .inspector-compact-pad {
-    padding: 14px;
-  }
-
+/* ----------------------------------------------------------------------
+   Lumark brand mark — ink, with quiet aperture
+   ---------------------------------------------------------------------- */
+.brand-mark {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: hsl(var(--color-ink));
+  color: hsl(var(--color-text-on-ink));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: -0.04em;
+  position: relative;
+}
+.brand-mark::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(160deg, hsl(0 0% 100% / 0.06), transparent 60%);
+  pointer-events: none;
 }
 
-@media (min-width: 1367px) {
-  :root {
-    --app-padding: 12px;
-    --app-gap: 12px;
-    --sidebar-width: 218px;
-    --inspector-width: 366px;
-    --taskbar-height: 58px;
-  }
-
-  .sidebar-label,
-  .sidebar-brand-text,
-  .sidebar-footer-copy {
-    display: block;
-  }
-
-  .sidebar-brand-text {
-    display: flex;
-  }
-
-  .sidebar-brand {
-    justify-content: flex-start;
-    padding-inline: 16px;
-  }
-
-  .sidebar-nav {
-    align-items: stretch;
-    padding-inline: 12px;
-  }
-
-  .sidebar-nav-item {
-    justify-content: flex-start;
-    padding-inline: 12px;
-  }
-
-  .sidebar-local {
-    align-items: stretch;
-    justify-content: flex-start;
-    padding: 12px;
-  }
-
-  .taskbar-secondary {
-    display: inline-flex;
-  }
+/* ----------------------------------------------------------------------
+   Thumbnail strip
+   ---------------------------------------------------------------------- */
+.thumb {
+  position: relative;
+  width: 100%;
+  border-radius: var(--r-3);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+  transition: background-color var(--t-fast);
+}
+.thumb:hover {
+  background: hsl(var(--color-surface-hover));
+}
+.thumb-active {
+  background: hsl(var(--color-surface));
+  box-shadow: var(--depth-1);
+  outline: 1px solid hsl(var(--color-hairline));
+  outline-offset: -1px;
+}
+.thumb-tile {
+  aspect-ratio: 4 / 3;
+  width: 100%;
+  border-radius: var(--r-2);
+  overflow: hidden;
+  background: hsl(var(--color-surface-3));
+  position: relative;
+}
+.thumb-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.thumb-active .thumb-tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid hsl(var(--color-ink));
+  border-radius: var(--r-2);
+  pointer-events: none;
 }
 
-@media (max-width: 1100px) {
-  .workspace-helper-grid,
-  .empty-helper-grid {
-    grid-template-columns: 1fr;
-  }
+/* ----------------------------------------------------------------------
+   Position grid — 9-grid placement
+   ---------------------------------------------------------------------- */
+.pos-grid {
+  display: grid;
+  width: 124px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  padding: 3px;
+  background: hsl(var(--color-surface-2));
+  border: 1px solid hsl(var(--color-hairline));
+  border-radius: var(--r-3);
+}
+.pos-cell {
+  aspect-ratio: 1;
+  border-radius: var(--r-2);
+  background: hsl(var(--color-surface));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color var(--t-fast);
+}
+.pos-cell:hover {
+  background: hsl(var(--color-surface-hover));
+}
+.pos-cell-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: var(--r-full);
+  background: hsl(var(--color-text-4));
+  transition: background-color var(--t-fast), transform var(--t-fast);
+}
+.pos-cell-active {
+  background: hsl(var(--color-ink));
+}
+.pos-cell-active .pos-cell-dot {
+  background: hsl(var(--color-text-on-ink));
+  transform: scale(1.5);
 }
 
-@media (min-width: 1500px) {
-  :root {
-    --app-padding: 14px;
-    --app-gap: 12px;
-    --sidebar-width: 236px;
-    --inspector-width: 380px;
-    --taskbar-height: 60px;
-  }
+/* ----------------------------------------------------------------------
+   Inspector section — hairline-only, no card chrome
+   ---------------------------------------------------------------------- */
+.insp-section {
+  padding: 18px 20px;
+}
+.insp-section + .insp-section {
+  border-top: 1px solid hsl(var(--color-hairline-soft));
+}
+.insp-section-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: hsl(var(--color-text-3));
+  margin-bottom: 12px;
+  letter-spacing: -0.002em;
 }
 
-@media (max-height: 820px) {
-  .workspace-hero-card .workspace-hero-body {
-    padding-block: 22px;
-  }
-
-  .workspace-hero-card .workspace-hero-icon {
-    height: 48px;
-    width: 48px;
-  }
+/* ----------------------------------------------------------------------
+   Page section — hairline-separated rows on a single surface
+   ---------------------------------------------------------------------- */
+.pg-stack > * + * {
+  border-top: 1px solid hsl(var(--color-hairline-soft));
+}
+.pg-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 20px 0;
+}
+.pg-row-stacked {
+  padding: 20px 0;
 }
 
-/* --- Animation keyframes --- */
+/* ----------------------------------------------------------------------
+   Animations
+   ---------------------------------------------------------------------- */
 @keyframes fade-in {
   from { opacity: 0; }
-  to { opacity: 1; }
+  to   { opacity: 1; }
 }
-
-@keyframes slide-up {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
-
-@keyframes slide-down {
-  from { opacity: 0; transform: translateY(-8px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes scale-in {
-  from { opacity: 0; transform: scale(0.95); }
-  to { opacity: 1; transform: scale(1); }
-}
-
-.animate-fade-in { animation: fade-in var(--transition-normal) forwards; }
-.animate-slide-up { animation: slide-up var(--transition-slow) forwards; }
-.animate-slide-down { animation: slide-down var(--transition-slow) forwards; }
-.animate-scale-in { animation: scale-in var(--transition-slow) forwards; }
+.anim-fade { animation: fade-in var(--t-med) both; }
+.anim-rise { animation: rise-in var(--t-slow) both; }

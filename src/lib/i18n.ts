@@ -1,0 +1,712 @@
+/* ============================================================
+   Lumark — Lightweight i18n
+   Four locales: en, ja, zh-TW, zh-CN.
+   Returns t(key) tied to the current settings.language.
+   ============================================================ */
+import { useLumarkStore } from "./store";
+import type { LanguageCode } from "./types";
+
+type Dict = Record<string, string>;
+
+const en: Dict = {
+  // Sidebar
+  "nav.workspace": "Workspace",
+  "nav.presets": "Presets",
+  "nav.output": "Output",
+  "nav.settings": "Settings",
+  "nav.localOnly": "Local-only · no cloud, no login",
+
+  // Empty workbench
+  "empty.dropToStart": "Drop to start",
+  "empty.trust": "Local-only · no upload, no account",
+  "empty.title": "A private watermark studio",
+  "empty.body":
+    "Drop images from this device. Lumark keeps paths and metadata local, and opens the editor once there's something to preview.",
+  "empty.browse": "Browse files",
+  "empty.preset": "Choose preset",
+  "empty.dragHint": "…or drag images anywhere into this window",
+
+  // Workspace strip
+  "workspace.images": "Images",
+  "workspace.addMore": "Add more",
+  "workspace.add": "Add images",
+  "workspace.clear": "Clear all",
+  "workspace.remove": "Remove",
+
+  // Preview
+  "preview.selectImage": "Select an image to preview",
+
+  // Inspector
+  "inspector.kicker": "Watermark",
+  "inspector.title": "Visible mark",
+  "inspector.text": "Text",
+  "inspector.textPlaceholder": "Type the visible watermark…",
+  "inspector.textHint":
+    "Preview overlay only. Hidden mark text stays separate.",
+  "inspector.style": "Style",
+  "inspector.placement": "Placement",
+  "inspector.fontSize": "Font size",
+  "inspector.color": "Color",
+  "inspector.opacity": "Opacity",
+  "inspector.rotation": "Rotation",
+  "inspector.position": "Position",
+  "inspector.margin": "Margin",
+
+  // Hidden mark (beta)
+  "hidden.title": "Hidden mark",
+  "hidden.metaBeta": "Beta · not embedded yet",
+  "hidden.about":
+    "Stores a separate hiddenMarkText value. Real embed/extract arrives in Milestone C.",
+  "hidden.enable": "Enable hidden mark",
+  "hidden.enableHint": "Configuration only in v0.1.",
+  "hidden.mode": "Mode",
+  "hidden.modeEmbed": "Embed",
+  "hidden.modeExtract": "Extract",
+  "hidden.text": "Hidden text",
+  "hidden.textPlaceholder": "Text to embed invisibly…",
+  "hidden.textHint": "Independent from the visible watermark text.",
+  "hidden.pngForcedTitle": "Output will be forced to PNG",
+  "hidden.pngForcedBody":
+    "Hidden mark needs lossless output. Current format is {format}.",
+  "hidden.extractNotice":
+    "Extraction is not yet implemented. The workflow is configured here in advance.",
+
+  // Action bar
+  "action.image": "image",
+  "action.images": "images",
+  "action.export": "Export",
+  "action.exportComing": "Export ships with Milestone B",
+  "action.pngForced": "PNG forced",
+
+  // Presets
+  "presets.kicker": "Presets",
+  "presets.title": "A vocabulary for watermarks",
+  "presets.body":
+    "Each preset fills the visible mark and hidden mark together, using your local token values.",
+  "presets.tokenValues": "Token values",
+  "presets.tokenHint": "Stored on this device",
+  "presets.apply": "Apply",
+  "presets.applied": "Applied",
+  "presets.visible": "Visible",
+  "presets.hidden": "Hidden",
+  "presets.tokens": "Tokens",
+  "presets.footer":
+    "Presets only fill text — review the result in the workspace before exporting.",
+  "presets.cat.verification": "Verification",
+  "presets.cat.protection": "Protection",
+  "presets.cat.social": "Social",
+  "presets.cat.custom": "Custom",
+
+  // Token field labels
+  "token.purpose": "Purpose",
+  "token.platform": "Platform",
+  "token.name": "Name",
+  "token.handle": "Handle / ID",
+  "token.date": "Date",
+
+  // Output
+  "output.kicker": "Output",
+  "output.title": "Where files go",
+  "output.body":
+    "Configure how Lumark will save watermarked images. Real export ships with Milestone B — until then, settings persist but no file is written.",
+  "output.destination": "Destination",
+  "output.destinationHint": "A local folder on this device.",
+  "output.notSelected": "Not selected",
+  "output.choose": "Choose",
+  "output.format": "Format",
+  "output.formatHint": "WebP stays lossless. JPG uses the quality slider.",
+  "output.quality": "Quality",
+  "output.pngLossless": "PNG is always lossless.",
+  "output.webpLossless": "WebP is lossless-only in v0.1 — quality is fixed.",
+  "output.filename": "Filename",
+  "output.filenameHint": "Pick a pattern. Lumark never overwrites originals.",
+  "output.filenameExample": "Example",
+  "output.prefix": "Prefix",
+  "output.suffix": "Suffix",
+  "output.metadata": "Metadata",
+  "output.metadataHint": "EXIF preservation is planned for after Milestone B.",
+  "output.exifLabel": "Preserve EXIF",
+  "output.exifHint": "Coming soon · disabled in v0.1.",
+  "output.readyTitle": "Ready when Milestone B ships",
+  "output.readyEmpty":
+    "Load images in the workspace to see what will be exported.",
+  "output.readyQueued":
+    "{count} {imageWord} queued · {format} · {filename}",
+  "output.formatPng": "PNG",
+  "output.formatJpg": "JPG",
+  "output.formatWebp": "WebP",
+  "output.formatPngNote": "Lossless",
+  "output.formatJpgNote": "Quality-based",
+  "output.formatWebpNote": "Lossless only",
+
+  // Settings
+  "settings.kicker": "Preferences",
+  "settings.title": "Settings",
+  "settings.body":
+    "Quiet defaults for repeated desktop work. Everything stays on this device.",
+  "settings.appearance": "Appearance",
+  "settings.appearanceHint": "Match the desktop or pick a fixed Lumark theme.",
+  "settings.themeSystem": "System",
+  "settings.themeLight": "Light",
+  "settings.themeDark": "Dark",
+  "settings.language": "Language",
+  "settings.languageHint":
+    "Lumark UI language. Token field labels update too.",
+  "settings.langEn": "English",
+  "settings.langJa": "日本語",
+  "settings.langZhTw": "繁體中文",
+  "settings.langZhCn": "简体中文",
+  "settings.defaultFormat": "Default output format",
+  "settings.defaultFormatHint":
+    "Used by the export page. WebP stays lossless-only.",
+  "settings.localFirst": "Local-first",
+  "settings.localFirstHint":
+    "Lumark never uploads images and does not need an account.",
+  "settings.fact1": "No cloud upload",
+  "settings.fact2": "No account, no telemetry",
+  "settings.fact3":
+    "Paths and metadata only — no base64 image data in memory",
+  "settings.experimental": "Experimental",
+  "settings.experimentalHint":
+    "Shown early. Stays off until the implementation is real.",
+  "settings.invisibleLabel": "Invisible watermark processing",
+  "settings.invisibleHint": "Real embed/extract arrives with Milestone C.",
+  "settings.aboutTagline": "Local desktop watermark studio",
+};
+
+const ja: Dict = {
+  // Sidebar
+  "nav.workspace": "ワークスペース",
+  "nav.presets": "プリセット",
+  "nav.output": "出力",
+  "nav.settings": "設定",
+  "nav.localOnly": "ローカル処理のみ · クラウド・ログイン不要",
+
+  // Empty workbench
+  "empty.dropToStart": "ドロップして開始",
+  "empty.trust": "ローカルのみ · アップロード・アカウント不要",
+  "empty.title": "プライベートな透かしスタジオ",
+  "empty.body":
+    "この端末から画像をドロップしてください。Lumark はパスとメタデータをローカルに保存し、プレビューできる画像があるときだけエディタを開きます。",
+  "empty.browse": "ファイルを選択",
+  "empty.preset": "プリセットを選ぶ",
+  "empty.dragHint": "…またはウィンドウの任意の場所に画像をドラッグ",
+
+  // Workspace strip
+  "workspace.images": "画像",
+  "workspace.addMore": "追加",
+  "workspace.add": "画像を追加",
+  "workspace.clear": "すべて消去",
+  "workspace.remove": "削除",
+
+  // Preview
+  "preview.selectImage": "プレビューする画像を選択してください",
+
+  // Inspector
+  "inspector.kicker": "透かし",
+  "inspector.title": "表示透かし",
+  "inspector.text": "テキスト",
+  "inspector.textPlaceholder": "表示する透かし文字を入力…",
+  "inspector.textHint":
+    "プレビュー用オーバーレイのみ。非表示透かしのテキストは別管理です。",
+  "inspector.style": "スタイル",
+  "inspector.placement": "配置",
+  "inspector.fontSize": "サイズ",
+  "inspector.color": "色",
+  "inspector.opacity": "不透明度",
+  "inspector.rotation": "回転",
+  "inspector.position": "位置",
+  "inspector.margin": "余白",
+
+  // Hidden mark (beta)
+  "hidden.title": "非表示透かし",
+  "hidden.metaBeta": "Beta · まだ書き込まれません",
+  "hidden.about":
+    "hiddenMarkText を独立して保存します。実際の埋め込み/抽出は Milestone C で実装予定です。",
+  "hidden.enable": "非表示透かしを有効化",
+  "hidden.enableHint": "v0.1 では設定のみ保持されます。",
+  "hidden.mode": "モード",
+  "hidden.modeEmbed": "埋め込み",
+  "hidden.modeExtract": "抽出",
+  "hidden.text": "非表示テキスト",
+  "hidden.textPlaceholder": "見えない形で埋め込む文字…",
+  "hidden.textHint": "表示透かしのテキストとは独立しています。",
+  "hidden.pngForcedTitle": "出力は PNG に強制されます",
+  "hidden.pngForcedBody":
+    "非表示透かしには可逆圧縮が必要です。現在の形式は {format} です。",
+  "hidden.extractNotice":
+    "抽出はまだ実装されていません。ここではワークフローのみ準備します。",
+
+  // Action bar
+  "action.image": "枚",
+  "action.images": "枚",
+  "action.export": "書き出す",
+  "action.exportComing": "書き出しは Milestone B で提供予定",
+  "action.pngForced": "PNG 固定",
+
+  // Presets
+  "presets.kicker": "プリセット",
+  "presets.title": "透かしのための語彙集",
+  "presets.body":
+    "各プリセットは、ローカルに保存された Token 値を使って、表示透かしと非表示透かしを同時に埋めます。",
+  "presets.tokenValues": "Token の値",
+  "presets.tokenHint": "この端末に保存されます",
+  "presets.apply": "適用",
+  "presets.applied": "適用済み",
+  "presets.visible": "表示",
+  "presets.hidden": "非表示",
+  "presets.tokens": "Tokens",
+  "presets.footer":
+    "プリセットはテキストを埋めるだけ — 書き出す前にワークスペースで結果を確認してください。",
+  "presets.cat.verification": "本人確認",
+  "presets.cat.protection": "作品保護",
+  "presets.cat.social": "SNS 投稿",
+  "presets.cat.custom": "カスタム",
+
+  // Token field labels
+  "token.purpose": "用途",
+  "token.platform": "プラットフォーム",
+  "token.name": "名前",
+  "token.handle": "ハンドル / ID",
+  "token.date": "日付",
+
+  // Output
+  "output.kicker": "出力",
+  "output.title": "ファイルの保存先",
+  "output.body":
+    "Lumark が透かし入り画像をどのように保存するかを設定します。実際の書き出しは Milestone B で提供予定 — それまでは設定は保持されますが、ファイルは書き出されません。",
+  "output.destination": "保存先",
+  "output.destinationHint": "この端末のローカルフォルダ。",
+  "output.notSelected": "未選択",
+  "output.choose": "選択",
+  "output.format": "形式",
+  "output.formatHint":
+    "WebP は可逆のみ。品質スライダーは JPG でのみ有効です。",
+  "output.quality": "品質",
+  "output.pngLossless": "PNG は常に可逆です。",
+  "output.webpLossless":
+    "v0.1 の WebP は可逆のみ — 品質設定は固定です。",
+  "output.filename": "ファイル名",
+  "output.filenameHint":
+    "命名規則を選択。Lumark は元ファイルを上書きしません。",
+  "output.filenameExample": "例",
+  "output.prefix": "プレフィックス",
+  "output.suffix": "サフィックス",
+  "output.metadata": "メタデータ",
+  "output.metadataHint":
+    "EXIF 保持は Milestone B 以降で対応予定です。",
+  "output.exifLabel": "EXIF を保持",
+  "output.exifHint": "近日対応 · v0.1 では無効。",
+  "output.readyTitle": "Milestone B 公開待ち",
+  "output.readyEmpty":
+    "ワークスペースに画像を読み込むと、書き出される内容が表示されます。",
+  "output.readyQueued":
+    "{count}{imageWord} を準備 · {format} · {filename}",
+  "output.formatPng": "PNG",
+  "output.formatJpg": "JPG",
+  "output.formatWebp": "WebP",
+  "output.formatPngNote": "可逆",
+  "output.formatJpgNote": "品質ベース",
+  "output.formatWebpNote": "可逆のみ",
+
+  // Settings
+  "settings.kicker": "環境設定",
+  "settings.title": "設定",
+  "settings.body":
+    "日常のデスクトップ作業のための静かなデフォルト。すべてこの端末内で完結します。",
+  "settings.appearance": "外観",
+  "settings.appearanceHint":
+    "システムに合わせる、または固定の Lumark テーマを選択します。",
+  "settings.themeSystem": "システム",
+  "settings.themeLight": "ライト",
+  "settings.themeDark": "ダーク",
+  "settings.language": "言語",
+  "settings.languageHint":
+    "Lumark の UI 言語。Token フィールドのラベルも切り替わります。",
+  "settings.langEn": "English",
+  "settings.langJa": "日本語",
+  "settings.langZhTw": "繁體中文",
+  "settings.langZhCn": "简体中文",
+  "settings.defaultFormat": "既定の出力形式",
+  "settings.defaultFormatHint":
+    "出力ページで使用。WebP は可逆のみのままです。",
+  "settings.localFirst": "ローカル優先",
+  "settings.localFirstHint":
+    "Lumark は画像をアップロードせず、アカウントも不要です。",
+  "settings.fact1": "クラウドへの送信なし",
+  "settings.fact2": "アカウントなし · テレメトリなし",
+  "settings.fact3":
+    "パスとメタデータのみ — 画像の base64 はメモリに置きません",
+  "settings.experimental": "実験的機能",
+  "settings.experimentalHint":
+    "先行表示のみ。実装が整うまで無効のままです。",
+  "settings.invisibleLabel": "非表示透かしの処理",
+  "settings.invisibleHint":
+    "実際の埋め込み/抽出は Milestone C で提供予定です。",
+  "settings.aboutTagline": "ローカル・デスクトップ透かしスタジオ",
+};
+
+const zhTW: Dict = {
+  // Sidebar
+  "nav.workspace": "工作區",
+  "nav.presets": "預設範本",
+  "nav.output": "輸出",
+  "nav.settings": "設定",
+  "nav.localOnly": "本機處理 · 無雲端、無登入",
+
+  // Empty workbench
+  "empty.dropToStart": "放開以開始",
+  "empty.trust": "本機處理 · 不上傳、不註冊",
+  "empty.title": "一個私密的浮水印工作室",
+  "empty.body":
+    "從這部裝置拖入圖片。Lumark 只在本機保留檔案路徑與基本資訊,等到有圖片可預覽時才打開編輯器。",
+  "empty.browse": "瀏覽檔案",
+  "empty.preset": "選擇範本",
+  "empty.dragHint": "…或者直接把圖片拖到視窗任何地方",
+
+  // Workspace strip
+  "workspace.images": "圖片",
+  "workspace.addMore": "新增",
+  "workspace.add": "加入圖片",
+  "workspace.clear": "全部清除",
+  "workspace.remove": "移除",
+
+  // Preview
+  "preview.selectImage": "選擇一張圖片以預覽",
+
+  // Inspector
+  "inspector.kicker": "浮水印",
+  "inspector.title": "可見浮水印",
+  "inspector.text": "文字",
+  "inspector.textPlaceholder": "輸入可見浮水印…",
+  "inspector.textHint": "只是預覽圖層,隱藏浮水印文字另外設定。",
+  "inspector.style": "樣式",
+  "inspector.placement": "位置",
+  "inspector.fontSize": "字級",
+  "inspector.color": "顏色",
+  "inspector.opacity": "透明度",
+  "inspector.rotation": "旋轉",
+  "inspector.position": "位置",
+  "inspector.margin": "邊距",
+
+  // Hidden mark (beta)
+  "hidden.title": "隱藏浮水印",
+  "hidden.metaBeta": "Beta · 尚未真正寫入",
+  "hidden.about":
+    "獨立保存 hiddenMarkText 欄位。真正的嵌入/擷取功能將在 Milestone C 推出。",
+  "hidden.enable": "啟用隱藏浮水印",
+  "hidden.enableHint": "v0.1 僅作為設定保留。",
+  "hidden.mode": "模式",
+  "hidden.modeEmbed": "嵌入",
+  "hidden.modeExtract": "擷取",
+  "hidden.text": "隱藏文字",
+  "hidden.textPlaceholder": "要隱藏寫入的文字…",
+  "hidden.textHint": "與可見浮水印文字完全獨立。",
+  "hidden.pngForcedTitle": "輸出將被強制改為 PNG",
+  "hidden.pngForcedBody":
+    "隱藏浮水印需要無損輸出,目前選的是 {format}。",
+  "hidden.extractNotice":
+    "擷取功能尚未實作。此面板僅先把流程準備好。",
+
+  // Action bar
+  "action.image": "張圖片",
+  "action.images": "張圖片",
+  "action.export": "匯出",
+  "action.exportComing": "匯出將在 Milestone B 提供",
+  "action.pngForced": "強制 PNG",
+
+  // Presets
+  "presets.kicker": "預設範本",
+  "presets.title": "為浮水印準備的範本語言",
+  "presets.body":
+    "每個範本會用你在本機輸入的 Token,同時填入可見浮水印與隱藏浮水印。",
+  "presets.tokenValues": "Token 值",
+  "presets.tokenHint": "保存在這部裝置上",
+  "presets.apply": "套用",
+  "presets.applied": "已套用",
+  "presets.visible": "可見",
+  "presets.hidden": "隱藏",
+  "presets.tokens": "Tokens",
+  "presets.footer":
+    "範本只填入文字 — 匯出前請先在工作區確認結果。",
+  "presets.cat.verification": "身份驗證",
+  "presets.cat.protection": "作品保護",
+  "presets.cat.social": "社群媒體",
+  "presets.cat.custom": "自訂",
+
+  // Token field labels
+  "token.purpose": "用途",
+  "token.platform": "平台",
+  "token.name": "姓名",
+  "token.handle": "帳號 / ID",
+  "token.date": "日期",
+
+  // Output
+  "output.kicker": "輸出",
+  "output.title": "檔案儲存位置",
+  "output.body":
+    "設定 Lumark 將如何儲存加上浮水印的圖片。真正的匯出將在 Milestone B 提供 — 在此之前,設定會被保留但不會寫入檔案。",
+  "output.destination": "儲存位置",
+  "output.destinationHint": "選擇本機的資料夾。",
+  "output.notSelected": "尚未選擇",
+  "output.choose": "選擇",
+  "output.format": "格式",
+  "output.formatHint": "WebP 為無損格式,JPG 才會使用品質滑桿。",
+  "output.quality": "品質",
+  "output.pngLossless": "PNG 永遠無損。",
+  "output.webpLossless": "v0.1 的 WebP 只支援無損 — 品質設定固定。",
+  "output.filename": "檔名",
+  "output.filenameHint": "選一個命名規則。Lumark 不會覆蓋原檔。",
+  "output.filenameExample": "範例",
+  "output.prefix": "前綴",
+  "output.suffix": "後綴",
+  "output.metadata": "中繼資料",
+  "output.metadataHint": "EXIF 保留將在 Milestone B 之後加入。",
+  "output.exifLabel": "保留 EXIF",
+  "output.exifHint": "即將推出 · v0.1 暫停。",
+  "output.readyTitle": "等待 Milestone B 上線",
+  "output.readyEmpty":
+    "請先在工作區載入圖片,以查看將會匯出的內容。",
+  "output.readyQueued":
+    "已準備 {count} {imageWord} · {format} · {filename}",
+  "output.formatPng": "PNG",
+  "output.formatJpg": "JPG",
+  "output.formatWebp": "WebP",
+  "output.formatPngNote": "無損",
+  "output.formatJpgNote": "依品質",
+  "output.formatWebpNote": "僅無損",
+
+  // Settings
+  "settings.kicker": "偏好設定",
+  "settings.title": "設定",
+  "settings.body":
+    "為日常桌面工作保留安靜的預設值。所有資料都留在這部裝置上。",
+  "settings.appearance": "外觀",
+  "settings.appearanceHint": "跟隨系統,或自選 Lumark 的固定主題。",
+  "settings.themeSystem": "系統",
+  "settings.themeLight": "淺色",
+  "settings.themeDark": "深色",
+  "settings.language": "語言",
+  "settings.languageHint":
+    "Lumark 介面語言,Token 欄位的提示文字也會跟著切換。",
+  "settings.langEn": "English",
+  "settings.langJa": "日本語",
+  "settings.langZhTw": "繁體中文",
+  "settings.langZhCn": "简体中文",
+  "settings.defaultFormat": "預設輸出格式",
+  "settings.defaultFormatHint":
+    "套用至輸出頁。WebP 仍維持無損。",
+  "settings.localFirst": "本機優先",
+  "settings.localFirstHint":
+    "Lumark 不會上傳任何圖片,也不需要帳號。",
+  "settings.fact1": "不上傳雲端",
+  "settings.fact2": "無帳號、無遙測",
+  "settings.fact3":
+    "僅保留路徑與基本資料 — 不會在記憶體中存放圖片 base64",
+  "settings.experimental": "實驗功能",
+  "settings.experimentalHint":
+    "預先展示,但會等到實作完成才開啟。",
+  "settings.invisibleLabel": "隱藏浮水印處理",
+  "settings.invisibleHint": "真正的嵌入/擷取將在 Milestone C 提供。",
+  "settings.aboutTagline": "本機桌面浮水印工作室",
+};
+
+const zhCN: Dict = {
+  // Sidebar
+  "nav.workspace": "工作区",
+  "nav.presets": "预设模板",
+  "nav.output": "输出",
+  "nav.settings": "设置",
+  "nav.localOnly": "本地处理 · 无云端、无登录",
+
+  // Empty workbench
+  "empty.dropToStart": "松开以开始",
+  "empty.trust": "本地处理 · 不上传、不注册",
+  "empty.title": "一个私密的水印工作室",
+  "empty.body":
+    "从这台设备拖入图片。Lumark 只在本地保留文件路径与基本信息,直到有图片可预览时才打开编辑器。",
+  "empty.browse": "浏览文件",
+  "empty.preset": "选择模板",
+  "empty.dragHint": "…或者直接把图片拖到窗口任何位置",
+
+  // Workspace strip
+  "workspace.images": "图片",
+  "workspace.addMore": "新增",
+  "workspace.add": "添加图片",
+  "workspace.clear": "全部清除",
+  "workspace.remove": "移除",
+
+  // Preview
+  "preview.selectImage": "选择一张图片以预览",
+
+  // Inspector
+  "inspector.kicker": "水印",
+  "inspector.title": "可见水印",
+  "inspector.text": "文字",
+  "inspector.textPlaceholder": "输入可见水印…",
+  "inspector.textHint": "仅为预览图层,隐藏水印文字另行设置。",
+  "inspector.style": "样式",
+  "inspector.placement": "位置",
+  "inspector.fontSize": "字号",
+  "inspector.color": "颜色",
+  "inspector.opacity": "不透明度",
+  "inspector.rotation": "旋转",
+  "inspector.position": "位置",
+  "inspector.margin": "边距",
+
+  // Hidden mark (beta)
+  "hidden.title": "隐藏水印",
+  "hidden.metaBeta": "Beta · 尚未真正写入",
+  "hidden.about":
+    "独立保存 hiddenMarkText 字段。真正的嵌入/提取功能将在 Milestone C 推出。",
+  "hidden.enable": "启用隐藏水印",
+  "hidden.enableHint": "v0.1 仅作为设置保留。",
+  "hidden.mode": "模式",
+  "hidden.modeEmbed": "嵌入",
+  "hidden.modeExtract": "提取",
+  "hidden.text": "隐藏文字",
+  "hidden.textPlaceholder": "需要隐藏写入的文字…",
+  "hidden.textHint": "与可见水印文字完全独立。",
+  "hidden.pngForcedTitle": "输出将被强制改为 PNG",
+  "hidden.pngForcedBody":
+    "隐藏水印需要无损输出,当前选择的是 {format}。",
+  "hidden.extractNotice":
+    "提取功能尚未实现。此面板只先把流程准备好。",
+
+  // Action bar
+  "action.image": "张图片",
+  "action.images": "张图片",
+  "action.export": "导出",
+  "action.exportComing": "导出将在 Milestone B 提供",
+  "action.pngForced": "强制 PNG",
+
+  // Presets
+  "presets.kicker": "预设模板",
+  "presets.title": "为水印准备的模板语言",
+  "presets.body":
+    "每个模板都会用你在本地输入的 Token,同时填入可见水印与隐藏水印。",
+  "presets.tokenValues": "Token 值",
+  "presets.tokenHint": "保存在这台设备上",
+  "presets.apply": "应用",
+  "presets.applied": "已应用",
+  "presets.visible": "可见",
+  "presets.hidden": "隐藏",
+  "presets.tokens": "Tokens",
+  "presets.footer":
+    "模板只填入文字 — 导出前请先在工作区确认结果。",
+  "presets.cat.verification": "身份验证",
+  "presets.cat.protection": "作品保护",
+  "presets.cat.social": "社交媒体",
+  "presets.cat.custom": "自定义",
+
+  // Token field labels
+  "token.purpose": "用途",
+  "token.platform": "平台",
+  "token.name": "姓名",
+  "token.handle": "账号 / ID",
+  "token.date": "日期",
+
+  // Output
+  "output.kicker": "输出",
+  "output.title": "文件保存位置",
+  "output.body":
+    "设置 Lumark 如何保存加好水印的图片。真正的导出将在 Milestone B 提供 — 在此之前,设置会被保留但不会写入文件。",
+  "output.destination": "保存位置",
+  "output.destinationHint": "选择本地文件夹。",
+  "output.notSelected": "尚未选择",
+  "output.choose": "选择",
+  "output.format": "格式",
+  "output.formatHint": "WebP 为无损格式,JPG 才会使用品质滑块。",
+  "output.quality": "品质",
+  "output.pngLossless": "PNG 始终无损。",
+  "output.webpLossless": "v0.1 的 WebP 仅支持无损 — 品质固定。",
+  "output.filename": "文件名",
+  "output.filenameHint": "选择一个命名规则。Lumark 不会覆盖原文件。",
+  "output.filenameExample": "示例",
+  "output.prefix": "前缀",
+  "output.suffix": "后缀",
+  "output.metadata": "元数据",
+  "output.metadataHint": "EXIF 保留计划在 Milestone B 之后加入。",
+  "output.exifLabel": "保留 EXIF",
+  "output.exifHint": "即将推出 · v0.1 暂停。",
+  "output.readyTitle": "等待 Milestone B 上线",
+  "output.readyEmpty":
+    "请先在工作区载入图片,以查看将会导出的内容。",
+  "output.readyQueued":
+    "已准备 {count} {imageWord} · {format} · {filename}",
+  "output.formatPng": "PNG",
+  "output.formatJpg": "JPG",
+  "output.formatWebp": "WebP",
+  "output.formatPngNote": "无损",
+  "output.formatJpgNote": "按品质",
+  "output.formatWebpNote": "仅无损",
+
+  // Settings
+  "settings.kicker": "偏好设置",
+  "settings.title": "设置",
+  "settings.body":
+    "为日常桌面工作保留安静的默认值。所有数据都留在这台设备上。",
+  "settings.appearance": "外观",
+  "settings.appearanceHint":
+    "跟随系统,或自选 Lumark 的固定主题。",
+  "settings.themeSystem": "系统",
+  "settings.themeLight": "浅色",
+  "settings.themeDark": "深色",
+  "settings.language": "语言",
+  "settings.languageHint":
+    "Lumark 界面语言,Token 字段的提示文字也会跟着切换。",
+  "settings.langEn": "English",
+  "settings.langJa": "日本語",
+  "settings.langZhTw": "繁體中文",
+  "settings.langZhCn": "简体中文",
+  "settings.defaultFormat": "默认输出格式",
+  "settings.defaultFormatHint":
+    "应用至输出页。WebP 仍保持无损。",
+  "settings.localFirst": "本地优先",
+  "settings.localFirstHint":
+    "Lumark 不会上传任何图片,也不需要账号。",
+  "settings.fact1": "不上传云端",
+  "settings.fact2": "无账号、无遥测",
+  "settings.fact3":
+    "仅保留路径与基本信息 — 内存中不存放图片 base64",
+  "settings.experimental": "实验功能",
+  "settings.experimentalHint":
+    "提前展示,但会等到实现完成才开启。",
+  "settings.invisibleLabel": "隐藏水印处理",
+  "settings.invisibleHint": "真正的嵌入/提取将在 Milestone C 提供。",
+  "settings.aboutTagline": "本地桌面水印工作室",
+};
+
+const dictionaries: Record<LanguageCode, Dict> = {
+  en,
+  ja,
+  "zh-TW": zhTW,
+  "zh-CN": zhCN,
+};
+
+/**
+ * Translate a key for the given language. Falls back to English, then to the
+ * key itself so a missing entry is visible without breaking the UI.
+ */
+export function translate(
+  language: LanguageCode,
+  key: string,
+  vars?: Record<string, string | number>
+): string {
+  const raw =
+    dictionaries[language]?.[key] ?? dictionaries.en[key] ?? key;
+  if (!vars) return raw;
+  return raw.replace(/\{(\w+)\}/g, (m, name) =>
+    name in vars ? String(vars[name]) : m
+  );
+}
+
+/**
+ * React hook returning a stable `t(key, vars?)` function tied to the active
+ * language. Components re-render when the user switches language.
+ */
+export function useT() {
+  const language = useLumarkStore((s) => s.settings.language);
+  return (key: string, vars?: Record<string, string | number>) =>
+    translate(language, key, vars);
+}

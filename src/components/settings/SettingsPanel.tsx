@@ -2,167 +2,218 @@ import React from "react";
 import { useLumarkStore } from "../../lib/store";
 import { Select } from "../ui/Select";
 import { Switch } from "../ui/Switch";
-import { Badge } from "../ui/Badge";
-import type { OutputFormat, ThemeMode } from "../../lib/types";
-import { FileImage, FlaskConical, Info, Monitor, Shield } from "lucide-react";
-
-const THEME_OPTIONS = [
-  { value: "system", label: "System" },
-  { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
-];
-
-const FORMAT_OPTIONS = [
-  { value: "png", label: "PNG (Lossless)" },
-  { value: "jpg", label: "JPG (Lossy)" },
-  { value: "webp", label: "WebP (Lossless only)" },
-];
+import { useT } from "../../lib/i18n";
+import { cn } from "../../lib/utils";
+import type { OutputFormat, ThemeMode, LanguageCode } from "../../lib/types";
+import { Sun, Moon, Monitor } from "lucide-react";
 
 export const SettingsPanel: React.FC = () => {
   const settings = useLumarkStore((s) => s.settings);
   const setTheme = useLumarkStore((s) => s.setTheme);
+  const setLanguage = useLumarkStore((s) => s.setLanguage);
   const setSettings = useLumarkStore((s) => s.setSettings);
   const setExportConfig = useLumarkStore((s) => s.setExportConfig);
+  const t = useT();
+
+  const THEME_OPTIONS: {
+    value: ThemeMode;
+    label: string;
+    icon: React.ReactNode;
+  }[] = [
+    {
+      value: "system",
+      label: t("settings.themeSystem"),
+      icon: <Monitor size={13} strokeWidth={1.8} />,
+    },
+    {
+      value: "light",
+      label: t("settings.themeLight"),
+      icon: <Sun size={13} strokeWidth={1.8} />,
+    },
+    {
+      value: "dark",
+      label: t("settings.themeDark"),
+      icon: <Moon size={13} strokeWidth={1.8} />,
+    },
+  ];
+
+  const LANGUAGE_OPTIONS: { value: LanguageCode; label: string }[] = [
+    { value: "en", label: t("settings.langEn") },
+    { value: "ja", label: t("settings.langJa") },
+    { value: "zh-TW", label: t("settings.langZhTw") },
+    { value: "zh-CN", label: t("settings.langZhCn") },
+  ];
+
+  const FORMAT_OPTIONS = [
+    { value: "png", label: "PNG · " + t("output.formatPngNote") },
+    { value: "jpg", label: "JPG · " + t("output.formatJpgNote") },
+    { value: "webp", label: "WebP · " + t("output.formatWebpNote") },
+  ];
 
   return (
-    <div className="mx-auto flex w-full max-w-[860px] flex-col gap-4 p-5 min-[1440px]:gap-5 min-[1440px]:p-6">
+    <div className="page-inner">
       {/* Header */}
-      <div>
-        <p className="section-label">Lumark</p>
-        <h2 className="mt-1 text-[26px] font-semibold tracking-tight text-[hsl(var(--color-text))]">
-          Settings
-        </h2>
-        <p className="mt-2 max-w-xl text-sm leading-6 text-[hsl(var(--color-text-secondary))]">
-          Keep Lumark quiet, local, and predictable for repeated desktop work.
+      <header className="flex flex-col gap-3">
+        <span className="t-kicker">{t("settings.kicker")}</span>
+        <h1 className="t-display">{t("settings.title")}</h1>
+        <p className="t-body max-w-[520px] text-[13.5px] leading-[1.65]">
+          {t("settings.body")}
         </p>
-      </div>
+      </header>
 
-      {/* Appearance */}
-      <div className="section-card p-4">
-        <div className="grid grid-cols-1 items-start gap-3 min-[760px]:grid-cols-[minmax(0,1fr)_180px] min-[760px]:gap-4">
-          <div className="flex min-w-0 items-start gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-md)] bg-[hsl(var(--color-brand-subtle))] text-[hsl(var(--color-brand))]">
-              <Monitor size={16} />
-            </div>
-            <div className="min-w-0">
-              <h3 className="text-sm font-semibold text-[hsl(var(--color-text))]">
-                Appearance
-              </h3>
-              <p className="caption mt-1">
-                Match the desktop or choose a fixed Lumark theme.
-              </p>
-            </div>
-          </div>
-          <Select
-            value={settings.theme}
-            options={THEME_OPTIONS}
-            onChange={(v) => setTheme(v as ThemeMode)}
-            className="min-w-0"
-          />
-        </div>
-      </div>
-
-      {/* Defaults */}
-      <div className="section-card p-4">
-        <div className="grid grid-cols-1 items-start gap-3 min-[760px]:grid-cols-[minmax(0,1fr)_220px] min-[760px]:gap-4">
-          <div className="flex min-w-0 items-start gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-md)] bg-[hsl(var(--color-surface-muted))] text-[hsl(var(--color-text-secondary))]">
-              <FileImage size={16} />
-            </div>
-            <div className="min-w-0">
-              <h3 className="text-sm font-semibold text-[hsl(var(--color-text))]">
-                Default Output Format
-              </h3>
-              <p className="caption mt-1">
-                Used by the export panel. WebP remains lossless-only.
-              </p>
-            </div>
-          </div>
-          <Select
-            value={settings.defaultFormat}
-            options={FORMAT_OPTIONS}
-            onChange={(value) => {
-              const format = value as OutputFormat;
-              setSettings({ defaultFormat: format });
-              setExportConfig({ format });
-            }}
-            className="min-w-0"
-          />
-        </div>
-      </div>
-
-      {/* Privacy */}
-      <div className="section-card overflow-hidden">
-        <div className="flex items-start gap-4 border-b border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-success-subtle)/0.42)] p-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-[var(--radius-md)] bg-[hsl(var(--color-success-subtle))] text-[hsl(var(--color-success))]">
-            <Shield size={18} />
-          </div>
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <p className="min-w-0 text-sm font-semibold text-[hsl(var(--color-text))]">
-                Local-first. Privacy-first.
-              </p>
-              <Badge variant="success">Local-only</Badge>
-            </div>
-            <p className="break-words text-xs leading-relaxed text-[hsl(var(--color-text-secondary))]">
-              Lumark processes all images entirely on your device.
-              No images are ever uploaded, no data leaves your machine,
-              and no cloud services are used. Your images stay yours.
-            </p>
-            <div className="flex items-center gap-1.5 mt-1">
-              <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              <span className="text-[10px] text-emerald-600 font-medium">
-                All processing is local
-              </span>
-            </div>
-          </div>
-        </div>
-        <div className="grid grid-cols-1 gap-0 divide-y divide-[hsl(var(--color-border-subtle))] min-[700px]:grid-cols-3 min-[700px]:divide-x min-[700px]:divide-y-0">
-          {["No login", "No cloud upload", "Paths + metadata only"].map((item) => (
-            <div key={item} className="min-w-0 p-3 text-center text-xs font-semibold text-[hsl(var(--color-text-secondary))]">
-              {item}
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Experimental */}
-      <div className="section-card p-4">
-        <div className="mb-4 flex items-start gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-md)] bg-[hsl(var(--color-warning-subtle))] text-[hsl(var(--color-warning))]">
-            <FlaskConical size={16} />
-          </div>
-          <div className="min-w-0">
-            <h3 className="text-sm font-semibold text-[hsl(var(--color-text))]">
-              Experimental Features
-            </h3>
-            <p className="caption mt-1">
-              Shown early, but not enabled until implementation is real.
+      {/* Preferences stack */}
+      <div className="pg-stack mt-10 border-t border-[hsl(var(--color-hairline-soft))]">
+        {/* Appearance */}
+        <div className="pg-row">
+          <div className="min-w-0 max-w-[240px]">
+            <h2 className="t-h2">{t("settings.appearance")}</h2>
+            <p className="t-meta mt-1 text-[12px]">
+              {t("settings.appearanceHint")}
             </p>
           </div>
-        </div>
-        <Switch
-          label="Invisible Watermark Processing"
-          description="Real embed/extract commands are planned for Milestone C"
-          checked={false}
-          disabled={true}
-          onChange={() => {}}
-        />
-      </div>
-
-      {/* About */}
-      <div className="section-card-muted flex min-w-0 items-center justify-between gap-4 p-4">
-        <div className="flex min-w-0 items-center gap-3">
-          <Info size={16} className="text-[hsl(var(--color-text-tertiary))]" />
-          <div className="min-w-0 text-xs text-[hsl(var(--color-text-tertiary))]">
-            <p className="font-semibold text-[hsl(var(--color-text-secondary))]">
-              Lumark v0.1.0
-            </p>
-            <p className="truncate">Light & Mark - built with Tauri v2, React, and Rust</p>
+          <div className="flex min-w-0 flex-1 items-center justify-end">
+            <div className="inline-flex gap-0.5 rounded-[var(--r-3)] border border-[hsl(var(--color-hairline))] bg-[hsl(var(--color-surface-2))] p-1">
+              {THEME_OPTIONS.map((option) => {
+                const active = settings.theme === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() => setTheme(option.value)}
+                    className={cn(
+                      "flex items-center gap-1.5 rounded-[var(--r-2)] px-3 py-1.5 text-[12px] font-medium transition-all",
+                      active
+                        ? "bg-[hsl(var(--color-surface))] text-[hsl(var(--color-text))] shadow-[var(--depth-1)] ring-1 ring-[hsl(var(--color-hairline))]"
+                        : "text-[hsl(var(--color-text-3))] hover:bg-[hsl(var(--color-surface-hover))] hover:text-[hsl(var(--color-text-2))]"
+                    )}
+                  >
+                    {option.icon}
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
-        <Badge>UI V3</Badge>
+
+        {/* Language */}
+        <div className="pg-row">
+          <div className="min-w-0 max-w-[240px]">
+            <h2 className="t-h2">{t("settings.language")}</h2>
+            <p className="t-meta mt-1 text-[12px]">
+              {t("settings.languageHint")}
+            </p>
+          </div>
+          <div className="flex min-w-0 flex-1 items-center justify-end">
+            <div className="inline-flex gap-0.5 rounded-[var(--r-3)] border border-[hsl(var(--color-hairline))] bg-[hsl(var(--color-surface-2))] p-1">
+              {LANGUAGE_OPTIONS.map((option) => {
+                const active = settings.language === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() => setLanguage(option.value)}
+                    className={cn(
+                      "flex items-center rounded-[var(--r-2)] px-3.5 py-1.5 text-[12px] font-medium transition-all",
+                      active
+                        ? "bg-[hsl(var(--color-surface))] text-[hsl(var(--color-text))] shadow-[var(--depth-1)] ring-1 ring-[hsl(var(--color-hairline))]"
+                        : "text-[hsl(var(--color-text-3))] hover:bg-[hsl(var(--color-surface-hover))] hover:text-[hsl(var(--color-text-2))]"
+                    )}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Default format */}
+        <div className="pg-row">
+          <div className="min-w-0 max-w-[240px]">
+            <h2 className="t-h2">{t("settings.defaultFormat")}</h2>
+            <p className="t-meta mt-1 text-[12px]">
+              {t("settings.defaultFormatHint")}
+            </p>
+          </div>
+          <div className="flex min-w-0 flex-1 items-center justify-end">
+            <div className="w-[220px]">
+              <Select
+                value={settings.defaultFormat}
+                options={FORMAT_OPTIONS}
+                onChange={(value) => {
+                  const format = value as OutputFormat;
+                  setSettings({ defaultFormat: format });
+                  setExportConfig({ format });
+                }}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Privacy */}
+        <div className="pg-row">
+          <div className="min-w-0 max-w-[240px]">
+            <h2 className="t-h2">{t("settings.localFirst")}</h2>
+            <p className="t-meta mt-1 text-[12px]">
+              {t("settings.localFirstHint")}
+            </p>
+          </div>
+          <ul className="flex min-w-0 flex-1 flex-col gap-2 text-[12.5px] text-[hsl(var(--color-text-2))]">
+            {[
+              t("settings.fact1"),
+              t("settings.fact2"),
+              t("settings.fact3"),
+            ].map((fact) => (
+              <li key={fact} className="flex items-start gap-2">
+                <span className="pip-trust-dot mt-1.5 shrink-0" />
+                <span>{fact}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {/* Experimental */}
+        <div className="pg-row">
+          <div className="min-w-0 max-w-[240px]">
+            <h2 className="t-h2">{t("settings.experimental")}</h2>
+            <p className="t-meta mt-1 text-[12px]">
+              {t("settings.experimentalHint")}
+            </p>
+          </div>
+          <div className="flex min-w-0 flex-1 items-center justify-end">
+            <div className="w-full max-w-[280px]">
+              <Switch
+                label={t("settings.invisibleLabel")}
+                description={t("settings.invisibleHint")}
+                checked={false}
+                disabled
+                onChange={() => {}}
+              />
+            </div>
+          </div>
+        </div>
       </div>
+
+      {/* Footer about — small, quiet */}
+      <footer className="mt-10 flex items-center justify-between gap-3 text-[11.5px] text-[hsl(var(--color-text-3))]">
+        <div className="flex items-center gap-2.5">
+          <div
+            className="brand-mark"
+            style={{ width: 20, height: 20, fontSize: 10, borderRadius: 6 }}
+          >
+            L
+          </div>
+          <span className="font-medium text-[hsl(var(--color-text-2))]">
+            Lumark v0.1.0
+          </span>
+          <span className="text-[hsl(var(--color-text-4))]">·</span>
+          <span>{t("settings.aboutTagline")}</span>
+        </div>
+        <span className="text-[hsl(var(--color-text-4))]">
+          Tauri v2 · React · Rust
+        </span>
+      </footer>
     </div>
   );
 };

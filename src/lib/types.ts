@@ -147,11 +147,13 @@ export interface HiddenMarkExtractResult {
 
 // --- Application Settings ---
 export type ThemeMode = "light" | "dark" | "system";
+export type LanguageCode = "en" | "ja" | "zh-TW" | "zh-CN";
 
 export interface AppSettings {
   theme: ThemeMode;
   defaultFormat: OutputFormat;
   defaultQuality: number;
+  language: LanguageCode;
 }
 
 // --- UI State ---

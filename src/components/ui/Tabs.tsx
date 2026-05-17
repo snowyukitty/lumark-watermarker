@@ -23,31 +23,34 @@ export const Tabs: React.FC<TabsProps> = ({
   return (
     <div
       className={cn(
-        "flex items-center gap-1 p-1",
-        "rounded-[var(--radius-md)] border border-[hsl(var(--color-border-subtle))]",
-        "bg-[hsl(var(--color-surface-muted)/0.72)] shadow-[var(--shadow-inset)]",
-        "min-w-0 overflow-hidden",
+        "flex min-w-0 items-center gap-4 border-b border-[hsl(var(--color-hairline))]",
         className
       )}
     >
-      {items.map((item) => (
-        <button
-          key={item.id}
-          onClick={() => onChange(item.id)}
-          className={cn(
-            "flex min-w-0 flex-1 items-center justify-center gap-1.5",
-            "h-8 rounded-[var(--radius-sm)] px-2 text-xs font-semibold min-[1440px]:px-2.5",
-            "transition-all duration-[var(--transition-fast)]",
-            "cursor-pointer",
-            activeId === item.id
-              ? "bg-[hsl(var(--color-surface-elevated))] text-[hsl(var(--color-text))] shadow-[var(--shadow-sm)]"
-              : "text-[hsl(var(--color-text-tertiary))] hover:bg-[hsl(var(--color-surface-hover)/0.6)] hover:text-[hsl(var(--color-text-secondary))]"
-          )}
-        >
-          {item.icon}
-          <span className="truncate">{item.label}</span>
-        </button>
-      ))}
+      {items.map((item) => {
+        const active = activeId === item.id;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => onChange(item.id)}
+            className={cn(
+              "relative -mb-px flex min-w-0 items-center gap-1.5 px-0 pb-2 pt-1",
+              "text-[12px] font-medium transition-colors duration-[var(--t-fast)]",
+              "cursor-pointer focus-visible:outline-none",
+              active
+                ? "text-[hsl(var(--color-text))]"
+                : "text-[hsl(var(--color-text-3))] hover:text-[hsl(var(--color-text-2))]"
+            )}
+          >
+            {item.icon}
+            <span className="truncate">{item.label}</span>
+            {active && (
+              <span className="absolute inset-x-0 -bottom-px h-[2px] rounded-full bg-[hsl(var(--color-brand))]" />
+            )}
+          </button>
+        );
+      })}
     </div>
   );
 };

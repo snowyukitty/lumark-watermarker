@@ -6,9 +6,13 @@ import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const appUrl = process.env.LUMARK_URL ?? "http://localhost:1420/";
+const appUrl = process.env.LUMARK_URL ?? "http://127.0.0.1:1993/";
 const shouldStartVite = !process.env.LUMARK_URL;
-const debugPort = Number(process.env.CHROME_DEBUG_PORT ?? 9433);
+// Windows reserves several port ranges for Hyper-V / WSL (see
+// `netsh interface ipv4 show excludedportrange protocol=tcp`). Port 9433
+// falls inside one of those ranges on a common Win11 setup, so the default
+// is bumped above the reservations.
+const debugPort = Number(process.env.CHROME_DEBUG_PORT ?? 19433);
 const pnpm = "pnpm";
 const screenshotDir = process.env.LUMARK_SCREENSHOT_DIR;
 const forceTheme = process.env.LUMARK_FORCE_THEME;
@@ -281,8 +285,8 @@ try {
     vite = spawn(
       process.platform === "win32" ? "cmd.exe" : pnpm,
       process.platform === "win32"
-        ? ["/d", "/s", "/c", "pnpm dev --host localhost --port 1420 --strictPort"]
-        : ["dev", "--host", "localhost", "--port", "1420", "--strictPort"],
+        ? ["/d", "/s", "/c", "pnpm dev --host 127.0.0.1 --port 1993 --strictPort"]
+        : ["dev", "--host", "127.0.0.1", "--port", "1993", "--strictPort"],
       {
         cwd: root,
         stdio: "pipe",

@@ -18,7 +18,7 @@ export const AppShell: React.FC = () => {
   const isEditor = sidebarPanel === "workspace" && hasImages;
 
   return (
-    <div className="app-root app-chrome">
+    <div className="app-root">
       <div
         className={cn(
           "app-grid",
@@ -27,15 +27,15 @@ export const AppShell: React.FC = () => {
       >
         <Sidebar />
 
-        <main className="area-main zone-surface flex min-w-0 overflow-hidden">
+        <main className="area-main region region-canvas flex min-w-0 overflow-hidden divide-l">
           {sidebarPanel === "workspace" && (
             <>
               {hasImages ? (
                 <>
-                <div className="min-h-0 w-[188px] min-w-[188px] overflow-hidden border-r border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-surface-elevated)/0.5)] min-[1440px]:w-[212px] min-[1440px]:min-w-[212px]">
-                  <Workspace />
-                </div>
-                <PreviewCanvas />
+                  <div className="region-sunken flex min-h-0 w-[176px] min-w-[176px] divide-r overflow-hidden min-[1440px]:w-[200px] min-[1440px]:min-w-[200px]">
+                    <Workspace />
+                  </div>
+                  <PreviewCanvas />
                 </>
               ) : (
                 <EmptyWorkbench />
@@ -44,19 +44,19 @@ export const AppShell: React.FC = () => {
           )}
 
           {sidebarPanel === "presets" && (
-            <div className="desktop-scroll min-w-0 flex-1">
+            <div className="region scroll-y min-w-0 flex-1">
               <PresetList />
             </div>
           )}
 
           {sidebarPanel === "output" && (
-            <div className="desktop-scroll min-w-0 flex-1">
+            <div className="region scroll-y min-w-0 flex-1">
               <OutputPage />
             </div>
           )}
 
           {sidebarPanel === "settings" && (
-            <div className="desktop-scroll min-w-0 flex-1">
+            <div className="region scroll-y min-w-0 flex-1">
               <SettingsPanel />
             </div>
           )}

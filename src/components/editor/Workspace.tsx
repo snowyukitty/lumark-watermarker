@@ -2,10 +2,10 @@ import React from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { cn } from "../../lib/utils";
 import { useLumarkStore } from "../../lib/store";
-import { formatFileSize, formatDimensions } from "../../lib/utils";
-import { Button } from "../ui/Button";
+import { formatFileSize } from "../../lib/utils";
 import { useImageImport } from "./useImageImport";
-import { ImagePlus, Trash2, Upload, X } from "lucide-react";
+import { useT } from "../../lib/i18n";
+import { Plus, Trash2, Upload, X } from "lucide-react";
 
 export const Workspace: React.FC = () => {
   const images = useLumarkStore((s) => s.images);
@@ -15,89 +15,98 @@ export const Workspace: React.FC = () => {
   const selectImage = useLumarkStore((s) => s.selectImage);
   const isDragging = useLumarkStore((s) => s.isDragging);
   const { openFiles } = useImageImport(true);
+  const t = useT();
 
-  // --- Image list ---
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex h-full min-h-0 flex-1 flex-col">
       {isDragging && (
-        <div className="drag-overlay">
-          <div className="flex flex-col items-center gap-3 animate-scale-in">
-            <Upload size={48} className="text-[hsl(var(--color-brand))]" />
-            <span className="text-lg font-semibold text-[hsl(var(--color-brand))]">
-              Drop to add more images
-            </span>
+        <div className="drop-overlay">
+          <div className="anim-fade flex flex-col items-center gap-2 text-[hsl(var(--color-text))]">
+            <Upload size={28} strokeWidth={1.6} />
+            <span className="text-[12.5px] font-medium">{t("workspace.addMore")}</span>
           </div>
         </div>
       )}
 
-      {/* Toolbar */}
-      <div className="flex items-center justify-between border-b border-[hsl(var(--color-border-subtle))] px-3 py-3">
-        <div>
-          <p className="section-label">Images</p>
-          <p className="mt-1 truncate text-xs font-semibold text-[hsl(var(--color-text-secondary))]">
-            {images.length} image{images.length > 1 ? "s" : ""}
-          </p>
+      <div className="flex shrink-0 items-center justify-between px-4 pb-3 pt-5">
+        <div className="flex items-baseline gap-1.5">
+          <h3 className="t-h3">{t("workspace.images")}</h3>
+          <span className="t-num text-[11px] text-[hsl(var(--color-text-4))]">
+            {images.length}
+          </span>
         </div>
-        <div className="flex items-center gap-1">
-          <Button variant="ghost" size="sm" onClick={openFiles} className="px-2">
-            <ImagePlus size={14} />
-            <span className="compact-hidden min-[1440px]:inline">Add</span>
-          </Button>
-          <Button variant="ghost" size="sm" onClick={clearImages} className="px-2.5">
-            <Trash2 size={14} />
-          </Button>
+        <div className="flex items-center gap-0">
+          <button
+            type="button"
+            onClick={openFiles}
+            title={t("workspace.add")}
+            className="flex h-7 w-7 items-center justify-center rounded-[var(--r-2)] text-[hsl(var(--color-text-3))] transition-colors hover:bg-[hsl(var(--color-surface-hover))] hover:text-[hsl(var(--color-text))]"
+          >
+            <Plus size={13} />
+          </button>
+          <button
+            type="button"
+            onClick={clearImages}
+            title={t("workspace.clear")}
+            className="flex h-7 w-7 items-center justify-center rounded-[var(--r-2)] text-[hsl(var(--color-text-3))] transition-colors hover:bg-[hsl(var(--color-surface-hover))] hover:text-[hsl(var(--color-text))]"
+          >
+            <Trash2 size={12} />
+          </button>
         </div>
       </div>
 
-      {/* Image thumbnails */}
-      <div className="flex-1 overflow-y-auto p-2.5">
-        <div className="flex flex-col gap-1.5">
-          {images.map((img) => (
-            <button
-              key={img.path}
-              onClick={() => selectImage(img.path)}
-              className={cn(
-                "group flex w-full items-center gap-2.5 rounded-[var(--radius-md)] px-2 py-2",
-                "text-left transition-all duration-[var(--transition-fast)]",
-                "cursor-pointer group",
-                selectedPath === img.path
-                  ? "bg-[hsl(var(--color-surface-elevated))] shadow-[var(--shadow-sm)]"
-                  : "hover:bg-[hsl(var(--color-surface-hover)/0.68)]"
-              )}
-            >
-              {/* Thumbnail */}
-              <div className="h-11 w-11 shrink-0 overflow-hidden rounded-[var(--radius-sm)] border border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-bg-tertiary))] checkerboard">
-                <img
-                  src={convertFileSrc(img.path)}
-                  alt={img.name}
-                  className="w-full h-full object-cover"
-                  loading="lazy"
-                />
-              </div>
+      <div className="scroll-y min-h-0 flex-1 px-2 py-1">
+        <ul className="flex flex-col gap-0.5">
+          {images.map((img) => {
+            const active = selectedPath === img.path;
+            return (
+              <li key={img.path}>
+                <button
+                  type="button"
+                  onClick={() => selectImage(img.path)}
+                  className={cn("thumb group", active && "thumb-active")}
+                >
+                  <div className="thumb-tile checkerboard">
+                    <img
+                      src={convertFileSrc(img.path)}
+                      alt={img.name}
+                      loading="lazy"
+                      draggable={false}
+                    />
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        removeImage(img.path);
+                      }}
+                      className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-[var(--r-2)] bg-[hsl(var(--color-canvas)/0.85)] text-[hsl(var(--color-text-2))] opacity-0 backdrop-blur-sm transition-all hover:bg-[hsl(var(--color-ink))] hover:text-[hsl(var(--color-text-on-ink))] group-hover:opacity-100"
+                      title={t("workspace.remove")}
+                    >
+                      <X size={10} />
+                    </button>
+                  </div>
+                  <div className="flex min-w-0 flex-col gap-0.5 px-0.5">
+                    <p className="truncate text-left text-[11.5px] font-medium text-[hsl(var(--color-text))]">
+                      {img.name}
+                    </p>
+                    <p className="t-num truncate text-left text-[10.5px] text-[hsl(var(--color-text-3))]">
+                      {img.width}×{img.height} · {formatFileSize(img.size)}
+                    </p>
+                  </div>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
 
-              {/* Info */}
-              <div className="flex-1 min-w-0">
-                <p className="truncate text-xs font-semibold text-[hsl(var(--color-text))]">
-                  {img.name}
-                </p>
-                <p className="mt-0.5 truncate text-[11px] text-[hsl(var(--color-text-tertiary))]">
-                  {formatDimensions(img.width, img.height)} · {formatFileSize(img.size)}
-                </p>
-              </div>
-
-              {/* Remove */}
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  removeImage(img.path);
-                }}
-                className="rounded-[var(--radius-sm)] p-1 text-[hsl(var(--color-text-tertiary))] opacity-0 transition-all hover:bg-[hsl(var(--color-danger-subtle))] hover:text-[hsl(var(--color-danger))] group-hover:opacity-100"
-              >
-                <X size={12} />
-              </button>
-            </button>
-          ))}
-        </div>
+        <button
+          type="button"
+          onClick={openFiles}
+          className="mt-2 flex h-8 w-full items-center justify-center gap-1.5 rounded-[var(--r-3)] border border-dashed border-[hsl(var(--color-hairline))] text-[11px] font-medium text-[hsl(var(--color-text-3))] transition-colors hover:border-[hsl(var(--color-hairline-strong))] hover:bg-[hsl(var(--color-surface-hover))] hover:text-[hsl(var(--color-text-2))]"
+        >
+          <Plus size={11} />
+          {t("workspace.addMore")}
+        </button>
       </div>
     </div>
   );
