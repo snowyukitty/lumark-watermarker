@@ -23,11 +23,11 @@ export const AppShell: React.FC = () => {
       >
         <Sidebar />
 
-        <main className="area-main zone-surface flex overflow-hidden">
+        <main className="area-main zone-surface flex min-w-0 overflow-hidden">
           {sidebarPanel === "workspace" && (
             <>
               {images.length > 0 && (
-                <div className="min-h-0 w-[232px] min-w-[232px] overflow-hidden border-r border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-surface-elevated)/0.48)]">
+                <div className="min-h-0 w-[188px] min-w-[188px] overflow-hidden border-r border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-surface-elevated)/0.5)] min-[1440px]:w-[212px] min-[1440px]:min-w-[212px]">
                   <Workspace />
                 </div>
               )}
@@ -47,8 +47,8 @@ export const AppShell: React.FC = () => {
           )}
 
           {sidebarPanel === "output" && (
-            <div className="flex min-w-0 flex-1 items-center justify-center p-8">
-              <div className="section-card max-w-[420px] p-6 text-center">
+            <div className="flex min-w-0 flex-1 items-center justify-center p-5 min-[1440px]:p-8">
+              <div className="section-card max-w-[420px] p-6 text-center shadow-[var(--shadow-md)]">
                 <p className="section-label mb-3">Output queue</p>
                 <h2 className="text-xl font-semibold tracking-tight text-[hsl(var(--color-text))]">
                   Export history arrives in Milestone B

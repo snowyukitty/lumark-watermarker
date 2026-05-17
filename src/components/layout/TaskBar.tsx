@@ -18,12 +18,12 @@ export const TaskBar: React.FC = () => {
   return (
     <div
       className={cn(
-        "area-taskbar zone-surface flex h-[var(--taskbar-height)] min-w-0 items-center justify-between gap-3 px-4",
+        "area-taskbar zone-surface flex h-[var(--taskbar-height)] min-w-0 items-center justify-between gap-2 px-3 min-[1440px]:gap-3 min-[1440px]:px-4",
         "bg-[hsl(var(--color-surface-elevated)/0.78)]"
       )}
     >
       {/* Left: File info */}
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="flex min-w-0 items-center gap-1.5 min-[1440px]:gap-2">
         <div className="flex h-8 min-w-0 items-center gap-2 rounded-full bg-[hsl(var(--color-surface-muted)/0.72)] px-3 text-xs font-semibold text-[hsl(var(--color-text-secondary))]">
           <ImageIcon size={14} className="text-[hsl(var(--color-text-tertiary))]" />
           <span className="truncate">
@@ -42,31 +42,32 @@ export const TaskBar: React.FC = () => {
         )}
 
         {formatWarning && (
-          <Badge variant="warning">
-            Hidden mark forces PNG
+          <Badge variant="warning" className="max-w-[120px]">
+            PNG required
           </Badge>
         )}
 
-        <span className="trust-chip hidden sm:inline-flex">
+        <span className="trust-chip taskbar-secondary">
           <span className="trust-dot" />
           Local-only
         </span>
       </div>
 
       {/* Right: Process button */}
-      <div className="flex shrink-0 items-center gap-3">
+      <div className="flex shrink-0 items-center gap-2 min-[1440px]:gap-3">
         <div className="hidden items-center gap-1.5 text-xs font-medium text-[hsl(var(--color-text-tertiary))] min-[1360px]:flex">
           <LockKeyhole size={13} />
-          Export engine pending
+          <span className="compact-hidden">Export engine pending</span>
         </div>
         <Button
           variant="primary"
           size="md"
           disabled={true}
+          className="px-3 min-[1440px]:px-4"
           title="Real export processing starts in Milestone B."
         >
           <Play size={14} />
-          Export in Milestone B
+          <span>Milestone B</span>
         </Button>
       </div>
     </div>

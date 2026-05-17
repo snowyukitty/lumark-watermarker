@@ -29,15 +29,15 @@ export const Inspector: React.FC = () => {
       className={cn(
         "area-inspector flex h-full min-h-0 flex-col",
         "w-[var(--inspector-width)] min-w-[var(--inspector-width)]",
-        "zone-surface bg-[hsl(var(--color-inspector)/0.86)]"
+        "zone-surface overflow-hidden bg-[hsl(var(--color-inspector)/0.86)]"
       )}
     >
       {/* Header */}
-      <div className="flex shrink-0 flex-col gap-3 border-b border-[hsl(var(--color-border-subtle))] px-4 py-4">
+      <div className="flex shrink-0 flex-col gap-3 border-b border-[hsl(var(--color-border-subtle))] px-3.5 py-3.5 min-[1440px]:px-4 min-[1440px]:py-4">
         <div className="flex items-center justify-between">
           <div className="min-w-0">
             <p className="section-label">Inspector</p>
-            <h2 className="mt-1 truncate text-lg font-semibold tracking-tight text-[hsl(var(--color-text))]">
+            <h2 className="mt-1 truncate text-[17px] font-semibold tracking-tight text-[hsl(var(--color-text))]">
               {title}
             </h2>
           </div>
@@ -51,7 +51,7 @@ export const Inspector: React.FC = () => {
       </div>
 
       {/* Content */}
-      <div className="desktop-scroll flex-1">
+      <div className="desktop-scroll flex-1 overflow-x-hidden">
         {activeTab === "visible" && <VisibleWatermarkPanel />}
         {activeTab === "invisible" && <InvisibleWatermarkPanel />}
         {activeTab === "export" && <ExportPanel />}

@@ -34,7 +34,7 @@ export const Slider: React.FC<SliderProps> = ({
   );
 
   return (
-    <div className={cn("flex flex-col gap-1.5", className)}>
+    <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
       {label && (
         <div className="flex min-w-0 items-center justify-between gap-3">
           <label className="min-w-0 truncate text-xs font-semibold text-[hsl(var(--color-text-secondary))]">
@@ -55,7 +55,7 @@ export const Slider: React.FC<SliderProps> = ({
         disabled={disabled}
         onChange={handleChange}
         className={cn(
-          "w-full h-2 rounded-full appearance-none cursor-pointer",
+          "h-2 w-full min-w-0 rounded-full appearance-none cursor-pointer",
           "bg-[hsl(var(--color-bg-tertiary)/0.62)]",
           "transition-opacity duration-[var(--transition-fast)]",
           "disabled:opacity-55 disabled:cursor-not-allowed",

@@ -20,11 +20,11 @@ export const PositionGrid: React.FC<PositionGridProps> = ({
   className,
 }) => {
   return (
-    <div className={cn("flex flex-col gap-2", className)}>
-      <label className="text-xs font-semibold text-[hsl(var(--color-text-secondary))]">
+    <div className={cn("flex min-w-0 flex-col gap-2", className)}>
+      <label className="field-label">
         Position
       </label>
-      <div className="grid w-full max-w-[150px] grid-cols-3 gap-1.5 rounded-[var(--radius-lg)] border border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-surface-muted)/0.7)] p-1.5 shadow-[var(--shadow-inset)]">
+      <div className="grid w-full max-w-[168px] grid-cols-3 gap-1.5 rounded-[var(--radius-lg)] border border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-surface-muted)/0.7)] p-1.5 shadow-[var(--shadow-inset)]">
         {POSITIONS.map((row) =>
           row.map((pos) => (
             <button
@@ -43,7 +43,7 @@ export const PositionGrid: React.FC<PositionGridProps> = ({
             >
               <div
                 className={cn(
-                  "h-3 w-3 rounded-[4px] transition-all",
+                  "h-3.5 w-3.5 rounded-[5px] transition-all",
                   value === pos
                     ? "bg-white/95 shadow-[0_0_0_3px_hsl(0_0%_100%/0.18)]"
                     : "bg-[hsl(var(--color-text-quaternary)/0.44)]"

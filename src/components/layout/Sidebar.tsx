@@ -27,32 +27,33 @@ export const Sidebar: React.FC = () => {
       className={cn(
         "area-sidebar flex h-full min-h-0 flex-col",
         "w-[var(--sidebar-width)] min-w-[var(--sidebar-width)]",
-        "zone-surface bg-[hsl(var(--color-sidebar)/0.82)]"
+        "zone-surface overflow-hidden bg-[hsl(var(--color-sidebar)/0.82)]"
       )}
     >
       {/* Logo */}
-      <div className="drag-handle flex h-[82px] shrink-0 items-center gap-3 px-4">
-        <div className="flex h-11 w-11 items-center justify-center rounded-[14px] bg-gradient-to-br from-[hsl(var(--color-brand)/0.95)] to-[hsl(var(--color-brand-active))] shadow-[var(--shadow-brand)]">
+      <div className="sidebar-brand drag-handle flex h-[74px] shrink-0 items-center gap-3">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-gradient-to-br from-[hsl(var(--color-brand)/0.95)] to-[hsl(var(--color-brand-active))] shadow-[var(--shadow-brand)]">
           <Sparkles size={17} className="text-white" />
         </div>
-        <div className="flex min-w-0 flex-col">
+        <div className="sidebar-brand-text min-w-0 flex-col">
           <span className="text-[15px] font-semibold tracking-tight text-[hsl(var(--color-text))]">
             Lumark
           </span>
-          <span className="mt-0.5 text-[11px] font-medium text-[hsl(var(--color-text-tertiary))]">
-            v0.1 - local-first
+          <span className="mt-0.5 block truncate text-[11px] font-medium text-[hsl(var(--color-text-tertiary))]">
+            v0.1 local-first
           </span>
         </div>
       </div>
 
       {/* Navigation */}
-      <nav className="no-drag flex min-h-0 flex-1 flex-col gap-1 px-3">
+      <nav className="sidebar-nav no-drag flex min-h-0 flex-1 flex-col gap-1">
         {NAV_ITEMS.map((item) => (
           <button
             key={item.id}
             onClick={() => setPanel(item.id)}
+            title={item.label}
             className={cn(
-              "group relative flex h-11 w-full min-w-0 items-center gap-2.5 rounded-[var(--radius-lg)] px-3",
+              "sidebar-nav-item group relative flex h-11 w-full min-w-0 items-center gap-2.5 rounded-[var(--radius-lg)]",
               "cursor-pointer text-sm font-semibold transition-all duration-[var(--transition-fast)]",
               activePanel === item.id
                 ? "bg-[hsl(var(--color-surface-elevated)/0.92)] text-[hsl(var(--color-text))] shadow-[var(--shadow-sm)]"
@@ -60,7 +61,7 @@ export const Sidebar: React.FC = () => {
             )}
           >
             {activePanel === item.id && (
-              <span className="absolute left-1 top-1/2 h-5 w-1 -translate-y-1/2 rounded-full bg-[hsl(var(--color-brand))]" />
+              <span className="absolute left-1 top-1/2 h-5 w-1 -translate-y-1/2 rounded-full bg-[hsl(var(--color-brand))] shadow-[0_0_12px_hsl(var(--color-brand)/0.26)]" />
             )}
             <span
               className={cn(
@@ -72,19 +73,22 @@ export const Sidebar: React.FC = () => {
             >
               {item.icon}
             </span>
-            <span className="min-w-0 truncate">{item.label}</span>
+            <span className="sidebar-label min-w-0 truncate">{item.label}</span>
           </button>
         ))}
       </nav>
 
       {/* Privacy footer */}
-      <div className="no-drag shrink-0 p-3">
-        <div className="section-card-muted p-3">
-          <div className="flex items-center gap-2 text-[12px] font-semibold text-[hsl(var(--color-text-secondary))]">
-            <ShieldCheck size={14} className="text-[hsl(var(--color-success))]" />
-            Local-only
+      <div className="sidebar-local no-drag flex shrink-0">
+        <div className="section-card-muted w-full min-w-0 p-2.5">
+          <div className="flex min-w-0 items-center justify-center gap-2 text-[12px] font-semibold text-[hsl(var(--color-text-secondary))] min-[1367px]:justify-start">
+            <ShieldCheck
+              size={15}
+              className="shrink-0 text-[hsl(var(--color-success))]"
+            />
+            <span className="sidebar-label truncate">Local-only</span>
           </div>
-          <p className="mt-1.5 text-[11px] leading-relaxed text-[hsl(var(--color-text-tertiary))]">
+          <p className="sidebar-footer-copy mt-1.5 text-[11px] leading-relaxed text-[hsl(var(--color-text-tertiary))]">
             Files stay on this device. No cloud upload, no account.
           </p>
         </div>

@@ -25,7 +25,7 @@ export const SettingsPanel: React.FC = () => {
   const setExportConfig = useLumarkStore((s) => s.setExportConfig);
 
   return (
-    <div className="mx-auto flex w-full max-w-[820px] flex-col gap-5 p-6">
+    <div className="mx-auto flex w-full max-w-[860px] flex-col gap-4 p-5 min-[1440px]:gap-5 min-[1440px]:p-6">
       {/* Header */}
       <div>
         <p className="section-label">Lumark</p>
@@ -39,7 +39,7 @@ export const SettingsPanel: React.FC = () => {
 
       {/* Appearance */}
       <div className="section-card p-4">
-        <div className="grid grid-cols-[minmax(0,1fr)_180px] items-start gap-4">
+        <div className="grid grid-cols-1 items-start gap-3 min-[760px]:grid-cols-[minmax(0,1fr)_180px] min-[760px]:gap-4">
           <div className="flex min-w-0 items-start gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-md)] bg-[hsl(var(--color-brand-subtle))] text-[hsl(var(--color-brand))]">
               <Monitor size={16} />
@@ -64,7 +64,7 @@ export const SettingsPanel: React.FC = () => {
 
       {/* Defaults */}
       <div className="section-card p-4">
-        <div className="grid grid-cols-[minmax(0,1fr)_220px] items-start gap-4">
+        <div className="grid grid-cols-1 items-start gap-3 min-[760px]:grid-cols-[minmax(0,1fr)_220px] min-[760px]:gap-4">
           <div className="flex min-w-0 items-start gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-md)] bg-[hsl(var(--color-surface-muted))] text-[hsl(var(--color-text-secondary))]">
               <FileImage size={16} />
@@ -98,13 +98,13 @@ export const SettingsPanel: React.FC = () => {
             <Shield size={18} />
           </div>
           <div className="flex min-w-0 flex-col gap-1.5">
-            <div className="flex items-center gap-2">
-              <p className="text-sm font-semibold text-[hsl(var(--color-text))]">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <p className="min-w-0 text-sm font-semibold text-[hsl(var(--color-text))]">
                 Local-first. Privacy-first.
               </p>
               <Badge variant="success">Local-only</Badge>
             </div>
-            <p className="text-xs text-[hsl(var(--color-text-secondary))] leading-relaxed">
+            <p className="break-words text-xs leading-relaxed text-[hsl(var(--color-text-secondary))]">
               Lumark processes all images entirely on your device.
               No images are ever uploaded, no data leaves your machine,
               and no cloud services are used. Your images stay yours.
@@ -117,7 +117,7 @@ export const SettingsPanel: React.FC = () => {
             </div>
           </div>
         </div>
-        <div className="grid grid-cols-3 gap-0 divide-x divide-[hsl(var(--color-border-subtle))]">
+        <div className="grid grid-cols-1 gap-0 divide-y divide-[hsl(var(--color-border-subtle))] min-[700px]:grid-cols-3 min-[700px]:divide-x min-[700px]:divide-y-0">
           {["No login", "No cloud upload", "Paths + metadata only"].map((item) => (
             <div key={item} className="min-w-0 p-3 text-center text-xs font-semibold text-[hsl(var(--color-text-secondary))]">
               {item}
@@ -151,7 +151,7 @@ export const SettingsPanel: React.FC = () => {
       </div>
 
       {/* About */}
-      <div className="section-card-muted flex items-center justify-between gap-4 p-4">
+      <div className="section-card-muted flex min-w-0 items-center justify-between gap-4 p-4">
         <div className="flex min-w-0 items-center gap-3">
           <Info size={16} className="text-[hsl(var(--color-text-tertiary))]" />
           <div className="min-w-0 text-xs text-[hsl(var(--color-text-tertiary))]">
@@ -161,7 +161,7 @@ export const SettingsPanel: React.FC = () => {
             <p className="truncate">Light & Mark - built with Tauri v2, React, and Rust</p>
           </div>
         </div>
-        <Badge>Milestone A.7</Badge>
+        <Badge>UI V2</Badge>
       </div>
     </div>
   );

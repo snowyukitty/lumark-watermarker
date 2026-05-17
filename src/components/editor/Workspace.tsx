@@ -72,7 +72,7 @@ export const Workspace: React.FC = () => {
   // --- Empty state ---
   if (images.length === 0) {
     return (
-      <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden p-6">
+      <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden p-4 min-[1440px]:p-6">
         {isDragging && (
           <div className="drag-overlay">
             <div className="flex flex-col items-center gap-3 animate-scale-in">
@@ -84,10 +84,10 @@ export const Workspace: React.FC = () => {
           </div>
         )}
 
-        <div className="flex w-full max-w-[680px] flex-col items-center gap-4 animate-fade-in">
-          <div className="section-card w-full overflow-hidden text-center">
-            <div className="border-b border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-surface-muted)/0.38)] px-6 py-7">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-[16px] bg-gradient-to-br from-[hsl(var(--color-brand-subtle))] to-[hsl(var(--color-surface-elevated))] shadow-[var(--shadow-sm)]">
+        <div className="flex w-full flex-col items-center gap-3 animate-fade-in min-[1440px]:gap-4">
+          <div className="workspace-hero-card section-card overflow-hidden text-center shadow-[var(--shadow-lg)]">
+            <div className="workspace-hero-body border-b border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-surface-muted)/0.32)] px-5 py-7 min-[1440px]:px-7 min-[1440px]:py-8">
+              <div className="workspace-hero-icon mx-auto flex h-14 w-14 items-center justify-center rounded-[18px] bg-gradient-to-br from-[hsl(var(--color-brand-subtle))] via-[hsl(var(--color-surface-elevated))] to-[hsl(var(--color-surface-muted))] shadow-[var(--shadow-md)]">
                 <ImagePlus
                   size={25}
                   className="text-[hsl(var(--color-brand))]"
@@ -95,10 +95,10 @@ export const Workspace: React.FC = () => {
                 />
               </div>
               <div className="mt-5 flex flex-col items-center gap-2">
-                <p className="text-xs font-semibold tracking-[0.04em] text-[hsl(var(--color-text-tertiary))]">
+                <p className="text-xs font-semibold text-[hsl(var(--color-text-tertiary))]">
                   Private workbench
                 </p>
-                <h2 className="text-balance text-[22px] font-semibold tracking-tight text-[hsl(var(--color-text))]">
+                <h2 className="text-balance max-w-[520px] text-[24px] font-semibold leading-tight tracking-tight text-[hsl(var(--color-text))]">
                   Drop images into your private workbench
                 </h2>
                 <p className="max-w-[460px] text-sm leading-6 text-[hsl(var(--color-text-secondary))]">
@@ -107,7 +107,7 @@ export const Workspace: React.FC = () => {
                 </p>
               </div>
             </div>
-            <div className="flex flex-wrap items-center justify-center gap-3 px-6 py-5">
+            <div className="flex flex-wrap items-center justify-center gap-3 px-5 py-4 min-[1440px]:px-6 min-[1440px]:py-5">
               <Button variant="primary" size="lg" onClick={handleOpenFiles}>
                 <Upload size={16} />
                 Browse Files
@@ -119,7 +119,7 @@ export const Workspace: React.FC = () => {
             </div>
           </div>
 
-          <div className="grid w-full grid-cols-3 gap-3 max-[1320px]:gap-2">
+          <div className="workspace-helper-grid">
             {[
               {
                 icon: <Eye size={15} />,
@@ -173,16 +173,16 @@ export const Workspace: React.FC = () => {
       <div className="flex items-center justify-between border-b border-[hsl(var(--color-border-subtle))] px-3 py-3">
         <div>
           <p className="section-label">Images</p>
-          <p className="mt-1 text-xs font-semibold text-[hsl(var(--color-text-secondary))]">
+          <p className="mt-1 truncate text-xs font-semibold text-[hsl(var(--color-text-secondary))]">
             {images.length} image{images.length > 1 ? "s" : ""}
           </p>
         </div>
         <div className="flex items-center gap-1">
-          <Button variant="ghost" size="sm" onClick={handleOpenFiles}>
+          <Button variant="ghost" size="sm" onClick={handleOpenFiles} className="px-2">
             <ImagePlus size={14} />
-            Add
+            <span className="compact-hidden min-[1440px]:inline">Add</span>
           </Button>
-          <Button variant="ghost" size="sm" onClick={clearImages}>
+          <Button variant="ghost" size="sm" onClick={clearImages} className="px-2.5">
             <Trash2 size={14} />
           </Button>
         </div>
@@ -219,7 +219,7 @@ export const Workspace: React.FC = () => {
                 <p className="truncate text-xs font-semibold text-[hsl(var(--color-text))]">
                   {img.name}
                 </p>
-                <p className="mt-0.5 text-[11px] text-[hsl(var(--color-text-tertiary))]">
+                <p className="mt-0.5 truncate text-[11px] text-[hsl(var(--color-text-tertiary))]">
                   {formatDimensions(img.width, img.height)} · {formatFileSize(img.size)}
                 </p>
               </div>

@@ -197,6 +197,72 @@ Date: 2026-05-17
 
 Milestone B and C were not started. No real visible export, real invisible watermarking, EXIF preservation, or backend processing was added.
 
+## UI V2 Layout Redesign
+
+Date: 2026-05-17
+
+### What Changed
+
+- Created `docs/ui-v2-layout-redesign.md` with the diagnosis for why A.7 still failed visually and the new viewport rules.
+- Rebuilt the shell proportions around 1280x800 as the primary target.
+- Changed the sidebar into a compact icon rail at widths up to 1366px.
+- Kept the sidebar expanded with labels on wider desktop viewports.
+- Tightened the inspector to a fixed desktop tool-panel width with internal vertical scrolling and no horizontal overflow.
+- Reworked the workspace empty state into a stronger centered private workbench composition.
+- Kept helper cards horizontal at 1280px so the workspace no longer looks like stacked form rows.
+- Shortened taskbar and inspector copy so status text does not compete with controls.
+- Updated light mode toward quartz neutral surfaces and dark mode toward graphite/ink.
+- Added `scripts/check-ui-overflow.mjs`, a no-dependency Chrome DevTools Protocol overflow checker.
+- Added `pnpm check:ui-overflow` for 1280x800 and 1440x900 layout checks.
+
+### Files Changed
+
+- `package.json`
+- `scripts/check-ui-overflow.mjs`
+- `docs/ui-v2-layout-redesign.md`
+- `docs/handoff-to-codex.md`
+- `src/styles/index.css`
+- `src/components/layout/AppShell.tsx`
+- `src/components/layout/Sidebar.tsx`
+- `src/components/layout/Inspector.tsx`
+- `src/components/layout/TaskBar.tsx`
+- `src/components/editor/Workspace.tsx`
+- `src/components/editor/PreviewCanvas.tsx`
+- `src/components/watermark/VisibleWatermarkPanel.tsx`
+- `src/components/watermark/InvisibleWatermarkPanel.tsx`
+- `src/components/watermark/PositionGrid.tsx`
+- `src/components/export/ExportPanel.tsx`
+- `src/components/settings/SettingsPanel.tsx`
+- `src/components/presets/PresetList.tsx`
+- `src/components/ui/Badge.tsx`
+- `src/components/ui/Input.tsx`
+- `src/components/ui/Select.tsx`
+- `src/components/ui/Slider.tsx`
+- `src/components/ui/Switch.tsx`
+- `src/components/ui/Tabs.tsx`
+- `src/components/ui/Textarea.tsx`
+
+### Validation Commands
+
+- `pnpm build`
+- `cargo check` from `src-tauri`
+- `pnpm check:ui-overflow`
+- `pnpm check:ui-overflow` with `LUMARK_SCREENSHOT_DIR` for light screenshots
+- `pnpm check:ui-overflow` with `LUMARK_FORCE_THEME=dark` and `LUMARK_SCREENSHOT_DIR` for dark screenshots
+- `git diff --check`
+- Controlled `pnpm tauri dev` smoke run
+
+### Known Remaining UI Issues
+
+- Human screenshot review is still required in the real Tauri window, especially with loaded local images.
+- The inspector intentionally scrolls vertically at 1280x800.
+- Preview zoom chips remain visual-only status controls for Milestone A.
+- The color picker still uses the browser-native color input wrapped in the Lumark field treatment.
+
+### Milestone Boundary
+
+Milestone B and C were not started. No real visible export, real invisible watermarking, EXIF preservation, or Rust image processing was added.
+
 ## Exact Next Steps For Milestone B
 
 1. Add real Rust visible watermark export commands using `imageproc` and `ab_glyph`.

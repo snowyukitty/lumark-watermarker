@@ -20,8 +20,8 @@ export const InvisibleWatermarkPanel: React.FC = () => {
   const isPngFormat = exportFormat === "png";
 
   return (
-    <div className="flex flex-col gap-4 p-4">
-      <div className="section-card flex items-start gap-3 p-4">
+    <div className="flex min-w-0 flex-col gap-3 p-3.5 min-[1440px]:gap-4 min-[1440px]:p-4">
+      <div className="section-card flex min-w-0 items-start gap-3 p-3.5 min-[1440px]:p-4">
         <Shield
           size={17}
           className="mt-0.5 shrink-0 text-[hsl(var(--color-warning))]"
@@ -38,7 +38,7 @@ export const InvisibleWatermarkPanel: React.FC = () => {
         </div>
       </div>
 
-      <div className="section-card flex flex-col gap-4 p-4">
+      <div className="section-card flex min-w-0 flex-col gap-3.5 p-3.5 min-[1440px]:gap-4 min-[1440px]:p-4">
         <div>
           <p className="panel-heading">Mode</p>
           <p className="meta-text mt-1">Prepare the workflow without enabling real processing.</p>
@@ -74,16 +74,16 @@ export const InvisibleWatermarkPanel: React.FC = () => {
         <>
           {/* PNG-only enforcement */}
           {config.mode === "embed" && !isPngFormat && (
-            <div className="section-card flex items-start gap-2.5 bg-[hsl(var(--color-warning-subtle)/0.5)] p-4">
+            <div className="section-card flex min-w-0 items-start gap-2.5 bg-[hsl(var(--color-warning-subtle)/0.5)] p-3.5 min-[1440px]:p-4">
               <AlertTriangle
                 size={16}
                 className="text-[hsl(var(--color-warning))] shrink-0 mt-0.5"
               />
-              <div className="flex flex-col gap-1">
+              <div className="flex min-w-0 flex-col gap-1">
                 <p className="text-sm font-semibold text-[hsl(var(--color-warning))]">
                   Output will be forced to PNG
                 </p>
-                <p className="text-[11px] text-[hsl(var(--color-text-secondary))]">
+                <p className="break-words text-[11px] text-[hsl(var(--color-text-secondary))]">
                   Hidden watermark uses LSB steganography which requires
                   lossless compression. Your selected format ({exportFormat.toUpperCase()})
                   will be overridden to PNG during export.
@@ -93,12 +93,12 @@ export const InvisibleWatermarkPanel: React.FC = () => {
           )}
 
           {config.mode === "extract" && (
-            <div className="section-card flex items-start gap-2.5 bg-[hsl(var(--color-warning-subtle)/0.5)] p-4">
+            <div className="section-card flex min-w-0 items-start gap-2.5 bg-[hsl(var(--color-warning-subtle)/0.5)] p-3.5 min-[1440px]:p-4">
               <AlertTriangle
                 size={16}
                 className="text-[hsl(var(--color-warning))] shrink-0 mt-0.5"
               />
-              <div className="flex flex-col gap-1">
+              <div className="flex min-w-0 flex-col gap-1">
                 <p className="text-sm font-semibold text-[hsl(var(--color-warning))]">
                   Extraction is not implemented in Milestone A
                 </p>
@@ -111,12 +111,12 @@ export const InvisibleWatermarkPanel: React.FC = () => {
           )}
 
           {/* Limitations warning */}
-          <div className="section-card flex items-start gap-2.5 p-4">
+          <div className="section-card flex min-w-0 items-start gap-2.5 p-3.5 min-[1440px]:p-4">
             <Shield
               size={16}
               className="text-[hsl(var(--color-text-tertiary))] shrink-0 mt-0.5"
             />
-            <div className="flex flex-col gap-1">
+            <div className="flex min-w-0 flex-col gap-1">
               <p className="text-sm font-semibold text-[hsl(var(--color-text-secondary))]">
                 Experimental Limitations
               </p>

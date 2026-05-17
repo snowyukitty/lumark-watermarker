@@ -55,7 +55,7 @@ export const PresetList: React.FC = () => {
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 p-6">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 p-5 min-[1440px]:gap-5 min-[1440px]:p-6">
       <div>
         <p className="section-label">Presets</p>
         <h2 className="mt-1 text-2xl font-semibold tracking-tight text-[hsl(var(--color-text))]">
@@ -68,13 +68,13 @@ export const PresetList: React.FC = () => {
       </div>
 
       {/* Token inputs */}
-      <div className="panel-card p-4">
-        <div className="mb-4 flex items-center justify-between gap-4">
-          <div>
+      <div className="panel-card min-w-0 p-4">
+        <div className="mb-4 flex min-w-0 items-center justify-between gap-4">
+          <div className="min-w-0">
             <h4 className="text-sm font-semibold text-[hsl(var(--color-text))]">
               Token Values
             </h4>
-            <p className="caption mt-1">
+            <p className="caption mt-1 break-words">
               Used by templates such as {"{purpose}"}, {"{platform}"}, and {"{date}"}.
             </p>
           </div>
@@ -117,16 +117,16 @@ export const PresetList: React.FC = () => {
               return (
                 <div
                   key={preset.id}
-                  className="panel-card overflow-hidden p-3 transition-all duration-[var(--transition-normal)] hover:-translate-y-0.5 hover:shadow-[var(--shadow-md)]"
+                  className="panel-card min-w-0 overflow-hidden p-3 transition-all duration-[var(--transition-normal)] hover:-translate-y-0.5 hover:shadow-[var(--shadow-md)]"
                 >
                 {/* Card header */}
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-2">
+                  <div className="flex min-w-0 items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-2">
                       <div className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-md)] bg-[hsl(var(--color-brand-subtle))] text-[hsl(var(--color-brand))]">
                         <Layers size={15} />
                       </div>
-                      <div>
-                        <p className="text-sm font-semibold text-[hsl(var(--color-text))]">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-[hsl(var(--color-text))]">
                           {preset.name}
                         </p>
                         <Badge>{CATEGORY_LABELS[preset.category] ?? preset.category}</Badge>
@@ -143,7 +143,7 @@ export const PresetList: React.FC = () => {
                     </button>
                   </div>
 
-                  <div className="mt-3 grid grid-cols-2 gap-2">
+                  <div className="mt-3 grid grid-cols-1 gap-2 min-[700px]:grid-cols-2">
                     <div className="rounded-[var(--radius-md)] border border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-surface-muted)/0.55)] p-2.5">
                       <p className="section-label mb-2">Visible</p>
                       <p className="line-clamp-3 whitespace-pre-line text-xs leading-relaxed text-[hsl(var(--color-text-secondary))]">

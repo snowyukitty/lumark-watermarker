@@ -88,10 +88,10 @@ export const PreviewCanvas: React.FC = () => {
   }
 
   return (
-    <div className="relative flex min-w-0 flex-1 items-center justify-center overflow-hidden bg-[hsl(var(--color-bg-secondary)/0.48)] p-6">
-      <div className="absolute left-5 top-5 flex max-w-[55%] items-center gap-2">
+    <div className="relative flex min-w-0 flex-1 items-center justify-center overflow-hidden bg-[hsl(var(--color-bg-secondary)/0.42)] p-4 min-[1440px]:p-6">
+      <div className="absolute left-4 top-4 flex max-w-[56%] min-w-0 items-center gap-2 min-[1440px]:left-5 min-[1440px]:top-5">
         <Badge variant="brand">Lumark Preview</Badge>
-        <span className="rounded-full border border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-surface-elevated)/0.72)] px-3 py-1 text-[11px] font-semibold text-[hsl(var(--color-text-tertiary))] shadow-[var(--shadow-xs)]">
+        <span className="hidden rounded-full border border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-surface-elevated)/0.72)] px-3 py-1 text-[11px] font-semibold text-[hsl(var(--color-text-tertiary))] shadow-[var(--shadow-xs)] min-[1440px]:inline-flex">
           CSS overlay
         </span>
         <span className="hidden rounded-full border border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-surface-elevated)/0.72)] px-3 py-1 text-[11px] font-semibold text-[hsl(var(--color-text-tertiary))] shadow-[var(--shadow-xs)] min-[1360px]:inline-flex">
@@ -99,11 +99,11 @@ export const PreviewCanvas: React.FC = () => {
         </span>
       </div>
 
-      <div className="absolute right-5 top-5 flex items-center gap-1 rounded-full border border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-surface-elevated)/0.72)] p-1 shadow-[var(--shadow-xs)]">
+      <div className="absolute right-4 top-4 flex items-center gap-1 rounded-full border border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-surface-elevated)/0.72)] p-1 shadow-[var(--shadow-xs)] min-[1440px]:right-5 min-[1440px]:top-5">
         {["Fit", "100%"].map((label) => (
           <span
             key={label}
-            className="rounded-full px-2.5 py-1 text-[11px] font-semibold text-[hsl(var(--color-text-tertiary))]"
+            className="rounded-full px-2 py-1 text-[11px] font-semibold text-[hsl(var(--color-text-tertiary))] min-[1440px]:px-2.5"
           >
             {label}
           </span>
@@ -113,7 +113,7 @@ export const PreviewCanvas: React.FC = () => {
         </span>
       </div>
 
-      <div className="section-card max-h-full max-w-full p-3 shadow-[var(--shadow-xl)]">
+      <div className="section-card max-h-full max-w-full p-2.5 shadow-[var(--shadow-lg)] min-[1440px]:p-3">
         <div className="relative inline-block max-h-full max-w-full overflow-hidden rounded-[var(--radius-md)] border border-[hsl(var(--color-border-subtle))] checkerboard">
           {/* Image */}
           <img

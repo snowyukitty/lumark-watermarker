@@ -11,11 +11,11 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
   ({ label, description, error, className, id, ...props }, ref) => {
     const inputId = id ?? label?.toLowerCase().replace(/\s/g, "-");
     return (
-      <div className="flex flex-col gap-1.5">
+      <div className="flex min-w-0 flex-col gap-1.5">
         {label && (
           <label
             htmlFor={inputId}
-            className="text-xs font-semibold text-[hsl(var(--color-text-secondary))]"
+            className="min-w-0 truncate text-xs font-semibold text-[hsl(var(--color-text-secondary))]"
           >
             {label}
           </label>
@@ -24,7 +24,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           ref={ref}
           id={inputId}
           className={cn(
-            "h-9 w-full rounded-[var(--radius-md)] px-3 text-sm",
+            "h-9 w-full min-w-0 rounded-[var(--radius-md)] px-3 text-sm",
             "field-base text-[hsl(var(--color-text))]",
             "placeholder:text-[hsl(var(--color-text-tertiary))]",
             "transition-all duration-[var(--transition-fast)]",
@@ -38,7 +38,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           {...props}
         />
         {description && !error && (
-          <p className="caption">
+          <p className="caption break-words">
             {description}
           </p>
         )}

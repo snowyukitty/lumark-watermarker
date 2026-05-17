@@ -11,27 +11,27 @@ export const VisibleWatermarkPanel: React.FC = () => {
   const setConfig = useLumarkStore((s) => s.setVisibleConfig);
 
   return (
-    <div className="flex flex-col gap-4 p-4">
-      <div className="section-card p-4">
+    <div className="flex min-w-0 flex-col gap-3 p-3.5 min-[1440px]:gap-4 min-[1440px]:p-4">
+      <div className="section-card min-w-0 p-3.5 min-[1440px]:p-4">
         <div className="mb-3">
           <p className="panel-heading">Text</p>
           <p className="meta-text mt-1">
-            Visible copy stays separate from hidden watermark text.
+            Separate from hidden watermark text.
           </p>
         </div>
         <Textarea
-          label="Watermark Text"
+          label="Visible Mark"
           placeholder="Enter watermark text..."
           value={config.visibleMarkText}
           onChange={(e) => setConfig({ visibleMarkText: e.target.value })}
-          description="Rendered as the visible CSS preview overlay in Milestone A."
+          description="CSS preview overlay only."
         />
       </div>
 
-      <div className="section-card flex flex-col gap-4 p-4">
+      <div className="section-card flex min-w-0 flex-col gap-3.5 p-3.5 min-[1440px]:gap-4 min-[1440px]:p-4">
         <div>
           <p className="panel-heading">Style</p>
-          <p className="meta-text mt-1">Preview styling for the visible overlay.</p>
+          <p className="meta-text mt-1">Preview styling for the overlay.</p>
         </div>
 
         <Slider
@@ -47,7 +47,7 @@ export const VisibleWatermarkPanel: React.FC = () => {
           <label className="field-label">
             Color
           </label>
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             <input
               type="color"
               value={config.color}
@@ -58,7 +58,7 @@ export const VisibleWatermarkPanel: React.FC = () => {
               type="text"
               value={config.color}
               onChange={(e) => setConfig({ color: e.target.value })}
-              className="field-base h-9 flex-1 rounded-[var(--radius-md)] px-3 text-xs font-mono text-[hsl(var(--color-text))] transition-all focus:border-[hsl(var(--color-border-focus))] focus:outline-none focus:ring-4 focus:ring-[hsl(var(--color-brand)/0.12)]"
+              className="field-base h-9 min-w-0 flex-1 rounded-[var(--radius-md)] px-3 text-xs font-mono text-[hsl(var(--color-text))] transition-all focus:border-[hsl(var(--color-border-focus))] focus:outline-none focus:ring-4 focus:ring-[hsl(var(--color-brand)/0.12)]"
             />
           </div>
         </div>
@@ -81,14 +81,14 @@ export const VisibleWatermarkPanel: React.FC = () => {
           onChange={(v) => setConfig({ rotation: v })}
         />
         <p className="meta-text -mt-2">
-          Preview-only in v0.1. Export rotation coming in a future update.
+          Preview-only in v0.1.
         </p>
       </div>
 
-      <div className="section-card flex flex-col gap-4 p-4">
+      <div className="section-card flex min-w-0 flex-col gap-3.5 p-3.5 min-[1440px]:gap-4 min-[1440px]:p-4">
         <div>
           <p className="panel-heading">Placement</p>
-          <p className="meta-text mt-1">Nine-grid position and image-edge spacing.</p>
+          <p className="meta-text mt-1">Nine-grid placement and margin.</p>
         </div>
         <PositionGrid
           value={config.position}
@@ -105,7 +105,7 @@ export const VisibleWatermarkPanel: React.FC = () => {
         />
       </div>
 
-      <div className="section-card p-4">
+      <div className="section-card min-w-0 p-3.5 min-[1440px]:p-4">
         <div className="mb-3 flex items-center justify-between gap-3">
           <p className="panel-heading">Advanced</p>
           <Badge>Coming Soon</Badge>

@@ -26,6 +26,7 @@ export const Tabs: React.FC<TabsProps> = ({
         "flex items-center gap-1 p-1",
         "rounded-[var(--radius-md)] border border-[hsl(var(--color-border-subtle))]",
         "bg-[hsl(var(--color-surface-muted)/0.72)] shadow-[var(--shadow-inset)]",
+        "min-w-0 overflow-hidden",
         className
       )}
     >
@@ -35,7 +36,7 @@ export const Tabs: React.FC<TabsProps> = ({
           onClick={() => onChange(item.id)}
           className={cn(
             "flex min-w-0 flex-1 items-center justify-center gap-1.5",
-            "h-8 rounded-[var(--radius-sm)] px-2.5 text-xs font-semibold",
+            "h-8 rounded-[var(--radius-sm)] px-2 text-xs font-semibold min-[1440px]:px-2.5",
             "transition-all duration-[var(--transition-fast)]",
             "cursor-pointer",
             activeId === item.id

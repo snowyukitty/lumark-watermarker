@@ -28,12 +28,12 @@ export const Switch: React.FC<SwitchProps> = ({
     >
       <div className="flex min-w-0 flex-col gap-0.5">
         {label && (
-          <span className="text-sm font-semibold text-[hsl(var(--color-text))]">
+          <span className="break-words text-sm font-semibold leading-snug text-[hsl(var(--color-text))]">
             {label}
           </span>
         )}
         {description && (
-          <span className="text-xs leading-relaxed text-[hsl(var(--color-text-secondary))]">
+          <span className="break-words text-xs leading-relaxed text-[hsl(var(--color-text-secondary))]">
             {description}
           </span>
         )}

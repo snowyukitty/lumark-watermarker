@@ -15,7 +15,7 @@ export const Badge: React.FC<BadgeProps> = ({
   return (
     <span
       className={cn(
-        "inline-flex max-w-full items-center px-2 py-1 text-[11px] font-semibold",
+        "inline-flex max-w-full min-w-0 items-center px-2 py-1 text-[11px] font-semibold",
         "rounded-full leading-none border",
         variant === "default" &&
           "border-[hsl(var(--color-border-subtle))] bg-[hsl(var(--color-surface-muted)/0.74)] text-[hsl(var(--color-text-secondary))]",
@@ -32,7 +32,7 @@ export const Badge: React.FC<BadgeProps> = ({
         className
       )}
     >
-      {children}
+      <span className="min-w-0 truncate">{children}</span>
     </span>
   );
 };

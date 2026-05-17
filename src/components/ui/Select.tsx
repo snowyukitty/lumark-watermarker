@@ -26,9 +26,9 @@ export const Select: React.FC<SelectProps> = ({
   className,
 }) => {
   return (
-    <div className={cn("flex flex-col gap-1.5", className)}>
+    <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
       {label && (
-        <label className="text-xs font-semibold text-[hsl(var(--color-text-secondary))]">
+        <label className="min-w-0 truncate text-xs font-semibold text-[hsl(var(--color-text-secondary))]">
           {label}
         </label>
       )}
