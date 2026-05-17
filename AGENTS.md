@@ -53,3 +53,12 @@ As of 2026-05-17:
 - `pnpm install --frozen-lockfile` passes.
 - `pnpm build` passes.
 - `cargo check` in `src-tauri` passes.
+
+## UI Ownership / Visual Design Handoff
+
+- Codex should no longer attempt broad visual/UI redesign for Lumark unless explicitly requested.
+- Claude Code / Claude Sonnet is preferred for UI and product design work.
+- Codex is preferred for later Milestone B engineering work: Rust visible export, tests, CI, packaging, and build/release hardening.
+- UI branches created by Codex are reference material only.
+- Do not merge UI redesign branches without human visual approval.
+- Before UI work, read `docs/claude-ui-redesign-brief.md` and `docs/ui-redesign-history.md`.

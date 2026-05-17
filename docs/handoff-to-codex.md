@@ -325,6 +325,45 @@ Date: 2026-05-17
 
 Milestone B and C were not started. No real visible export, real invisible watermarking, EXIF preservation, or Rust image processing was added.
 
+## UI Handoff To Claude Code
+
+Date: 2026-05-17
+
+### Current Decision
+
+The current UI is not visually accepted. Codex should stop broad visual redesign work for Lumark for now.
+
+The UI branches are useful references, but they are not approved product direction. Do not merge UI redesign branches without human visual approval.
+
+### Claude Handoff
+
+Claude Code / Claude Sonnet should own the next UI redesign pass.
+
+Primary brief:
+
+- `docs/claude-ui-redesign-brief.md`
+
+Supporting history:
+
+- `docs/ui-redesign-history.md`
+- `docs/ui-audit-a7.md`
+- `docs/ui-v2-layout-redesign.md`
+- `docs/ui-v3-product-flow.md`
+- `docs/screenshots/`
+
+### Milestone B Gate
+
+Do not proceed to Milestone B until a human approves either:
+
+- Keep the current UI and implement export, or
+- Claude completes a UI redesign that is accepted for Milestone B engineering.
+
+After UI approval, Codex's next engineering task is Milestone B: real Rust visible watermark export, tests, and export wiring.
+
+### Boundary
+
+Milestone B and C are still not started. No real visible export, real invisible watermarking, EXIF preservation, or Rust image processing should be added during UI handoff preparation.
+
 ## Exact Next Steps For Milestone B
 
 1. Add real Rust visible watermark export commands using `imageproc` and `ab_glyph`.
