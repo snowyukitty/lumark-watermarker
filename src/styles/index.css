@@ -379,7 +379,7 @@ body {
   gap: var(--app-gap);
 }
 
-.app-grid-workspace {
+.app-grid-editor {
   grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--inspector-width);
   grid-template-rows: minmax(0, 1fr) var(--taskbar-height);
   grid-template-areas:
@@ -387,12 +387,11 @@ body {
     "taskbar taskbar taskbar";
 }
 
-.app-grid-main {
+.app-grid-page {
   grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) var(--taskbar-height);
+  grid-template-rows: minmax(0, 1fr);
   grid-template-areas:
-    "sidebar main"
-    "taskbar taskbar";
+    "sidebar main";
 }
 
 .area-sidebar {
@@ -537,6 +536,18 @@ body {
   display: none;
 }
 
+.empty-workbench-card {
+  background:
+    linear-gradient(180deg, hsl(var(--color-surface-elevated) / 0.82), hsl(var(--color-surface) / 0.58));
+}
+
+.empty-workbench-card::before {
+  content: "";
+  display: block;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, hsl(var(--color-brand) / 0.32), transparent);
+}
+
 @media (max-width: 1366px) {
   :root {
     --app-padding: 10px;
@@ -602,7 +613,8 @@ body {
 }
 
 @media (max-width: 1100px) {
-  .workspace-helper-grid {
+  .workspace-helper-grid,
+  .empty-helper-grid {
     grid-template-columns: 1fr;
   }
 }

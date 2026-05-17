@@ -23,7 +23,11 @@ const FILENAME_OPTIONS = [
   { value: "original_suffix", label: "{original}_{suffix}" },
 ];
 
-export const ExportPanel: React.FC = () => {
+interface ExportPanelProps {
+  showIntro?: boolean;
+}
+
+export const ExportPanel: React.FC<ExportPanelProps> = ({ showIntro = true }) => {
   const config = useLumarkStore((s) => s.exportConfig);
   const setConfig = useLumarkStore((s) => s.setExportConfig);
   const invisibleEnabled = useLumarkStore((s) => s.invisibleConfig.enabled);
@@ -44,24 +48,25 @@ export const ExportPanel: React.FC = () => {
 
   return (
     <div className="flex min-w-0 flex-col gap-3 p-3.5 min-[1440px]:gap-4 min-[1440px]:p-4">
-      <div className="section-card flex min-w-0 items-start gap-3 p-3.5 min-[1440px]:p-4">
-        <div className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-md)] bg-[hsl(var(--color-brand-subtle))] text-[hsl(var(--color-brand))]">
-          <LockKeyhole size={16} />
-        </div>
-        <div className="min-w-0">
-          <div className="mb-2 flex flex-wrap items-center gap-2">
-            <p className="panel-heading">Export engine pending</p>
-            <Badge>Milestone B</Badge>
+      {showIntro && (
+        <div className="section-card flex min-w-0 items-start gap-3 p-3.5 min-[1440px]:p-4">
+          <div className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-md)] bg-[hsl(var(--color-brand-subtle))] text-[hsl(var(--color-brand))]">
+            <LockKeyhole size={16} />
           </div>
-          <p className="text-sm font-semibold leading-snug text-[hsl(var(--color-text))]">
-            Real export is intentionally disabled
-          </p>
-          <p className="caption mt-1 break-words">
-            UI V2 only redesigns the product layout. Visible watermark
-            rendering still starts in Milestone B.
-          </p>
+          <div className="min-w-0">
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <p className="panel-heading">Export engine pending</p>
+              <Badge>Milestone B</Badge>
+            </div>
+            <p className="text-sm font-semibold leading-snug text-[hsl(var(--color-text))]">
+              Real export is intentionally disabled
+            </p>
+            <p className="caption mt-1 break-words">
+              Configure the future export flow without claiming processing works.
+            </p>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Output folder */}
       <div className="section-card flex min-w-0 flex-col gap-2 p-3.5 min-[1440px]:p-4">

@@ -161,7 +161,7 @@ export const SettingsPanel: React.FC = () => {
             <p className="truncate">Light & Mark - built with Tauri v2, React, and Rust</p>
           </div>
         </div>
-        <Badge>UI V2</Badge>
+        <Badge>UI V3</Badge>
       </div>
     </div>
   );

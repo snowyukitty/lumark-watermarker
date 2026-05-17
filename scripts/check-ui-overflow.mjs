@@ -12,6 +12,7 @@ const debugPort = Number(process.env.CHROME_DEBUG_PORT ?? 9433);
 const pnpm = "pnpm";
 const screenshotDir = process.env.LUMARK_SCREENSHOT_DIR;
 const forceTheme = process.env.LUMARK_FORCE_THEME;
+const screenshotSet = process.env.LUMARK_SCREENSHOT_SET;
 
 const viewports = [
   { width: 1280, height: 800 },
@@ -208,15 +209,39 @@ async function evaluateOverflow(cdp, viewport, screen) {
 }
 
 async function captureViewportScreenshot(cdp, viewport, screenName) {
-  if (!screenshotDir || screenName !== "workspace-visible") return;
+  if (!screenshotDir) return;
+
+  let filename;
+  if (screenshotSet === "ui-v3") {
+    if (screenName === "workspace-visible") {
+      filename = `ui-v3-empty-${viewport.width}x${viewport.height}.png`;
+    } else if (
+      screenName === "presets" &&
+      viewport.width === 1280 &&
+      viewport.height === 800
+    ) {
+      filename = "ui-v3-presets-1280x800.png";
+    } else if (
+      screenName === "settings" &&
+      viewport.width === 1280 &&
+      viewport.height === 800
+    ) {
+      filename = "ui-v3-settings-1280x800.png";
+    } else {
+      return;
+    }
+  } else {
+    if (screenName !== "workspace-visible") return;
+    const themePart = forceTheme ? `-${forceTheme}` : "";
+    filename = `ui-v2-${viewport.width}x${viewport.height}${themePart}.png`;
+  }
+
   mkdirSync(screenshotDir, { recursive: true });
   const shot = await cdp.send("Page.captureScreenshot", {
     format: "png",
     captureBeyondViewport: false,
   });
-  const themePart = forceTheme ? `-${forceTheme}` : "";
-  const filename = join(screenshotDir, `ui-v2-${viewport.width}x${viewport.height}${themePart}.png`);
-  writeFileSync(filename, Buffer.from(shot.data, "base64"));
+  writeFileSync(join(screenshotDir, filename), Buffer.from(shot.data, "base64"));
 }
 
 async function stopChild(child) {

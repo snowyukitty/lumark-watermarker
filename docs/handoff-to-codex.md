@@ -263,6 +263,68 @@ Date: 2026-05-17
 
 Milestone B and C were not started. No real visible export, real invisible watermarking, EXIF preservation, or Rust image processing was added.
 
+## UI V3 Product Flow Redesign
+
+Date: 2026-05-17
+
+### What Changed
+
+- Created `docs/ui-v3-product-flow.md` to document the state-based product flow.
+- Split the workspace into separate empty and editor states.
+- Added `EmptyWorkbench`, a dedicated start screen for the no-image state.
+- Added `useImageImport` so file picking and native Tauri drag/drop can be shared without keeping editor controls visible.
+- Changed `AppShell` routing so the right inspector only renders when `sidebarPanel === "workspace"` and images are loaded.
+- Changed `AppShell` routing so the bottom taskbar only renders when `sidebarPanel === "workspace"` and images are loaded.
+- Kept Presets, Output, and Settings as full main pages with no right inspector.
+- Added `OutputPage` so output configuration is a full page instead of a cramped placeholder or inspector-only surface.
+- Updated the screenshot checker to generate UI V3 screenshots with `LUMARK_SCREENSHOT_SET=ui-v3`.
+- Updated Settings metadata from UI V2 to UI V3.
+
+### Files Changed
+
+- `docs/ui-v3-product-flow.md`
+- `docs/handoff-to-codex.md`
+- `docs/screenshots/ui-v3-empty-1280x800.png`
+- `docs/screenshots/ui-v3-empty-1440x900.png`
+- `docs/screenshots/ui-v3-presets-1280x800.png`
+- `docs/screenshots/ui-v3-settings-1280x800.png`
+- `scripts/check-ui-overflow.mjs`
+- `src/styles/index.css`
+- `src/components/layout/AppShell.tsx`
+- `src/components/editor/EmptyWorkbench.tsx`
+- `src/components/editor/Workspace.tsx`
+- `src/components/editor/useImageImport.ts`
+- `src/components/export/ExportPanel.tsx`
+- `src/components/export/OutputPage.tsx`
+- `src/components/settings/SettingsPanel.tsx`
+
+### Validation Commands
+
+- `pnpm build`
+- `cargo check` from `src-tauri`
+- `pnpm check:ui-overflow`
+- `pnpm check:ui-overflow` with `LUMARK_SCREENSHOT_SET=ui-v3` and `LUMARK_SCREENSHOT_DIR=docs/screenshots`
+- `git diff --check`
+- Controlled `pnpm tauri dev` smoke run
+
+### Screenshots Created
+
+- `docs/screenshots/ui-v3-empty-1280x800.png`
+- `docs/screenshots/ui-v3-empty-1440x900.png`
+- `docs/screenshots/ui-v3-presets-1280x800.png`
+- `docs/screenshots/ui-v3-settings-1280x800.png`
+
+### Remaining Rough Spots
+
+- Loaded editor screenshot review still needs real local image files.
+- The inspector still scrolls vertically in editor mode at 1280x800.
+- Export configuration remains disabled and honest until Milestone B.
+- Invisible watermark controls remain configuration-only until Milestone C.
+
+### Milestone Boundary
+
+Milestone B and C were not started. No real visible export, real invisible watermarking, EXIF preservation, or Rust image processing was added.
+
 ## Exact Next Steps For Milestone B
 
 1. Add real Rust visible watermark export commands using `imageproc` and `ab_glyph`.
