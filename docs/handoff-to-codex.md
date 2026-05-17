@@ -685,3 +685,50 @@ Milestone B and C are still not started. No real visible export, real invisible 
 7. Add batch processing with per-image success/error results.
 8. Add focused tests for all 9 positions and output format behavior.
 9. Keep invisible watermark work out of Milestone B unless explicitly approved.
+
+## v0.1 Preview-Alpha Freeze
+
+Date: 2026-05-18
+
+### Status
+
+Lumark is now at a meaningful v0.1 preview-alpha freeze point.
+Milestone A, Milestone B, and Milestone B.2 are shipped. Milestone C is
+still not started.
+
+The canonical freeze snapshot is:
+
+- `docs/v0.1-preview-alpha-freeze.md`
+
+The paste-ready future-session prompt is:
+
+- `docs/wake-up-prompt.md`
+
+### Current Branch / Freeze Target
+
+- Branch: `ui-v3-product-flow`
+- Intended freeze tag: `v0.1-preview-alpha`
+- Latest pre-freeze commit: `e5c3115` (`docs: UX review of loaded-editor state + product roadmap`)
+
+### What changed in the freeze docs pass
+
+- Updated `AGENTS.md` from Milestone-A-era guidance to the actual
+  v0.1 preview-alpha state.
+- Updated `README.md` so the GitHub landing page reflects real visible
+  export, the cached preview pipeline, honest limitations, validation,
+  and the next UX roadmap.
+- Added `docs/v0.1-preview-alpha-freeze.md` as the single-page project
+  state snapshot.
+- Added `docs/wake-up-prompt.md` so future Claude Code / Codex sessions
+  can resume without relying on chat history.
+
+### Recommended Next Step
+
+Default to a small B.3 UX refinement pass:
+
+1. Compact thumbnail strip.
+2. Presets-page onboarding/documentation.
+3. Real preset preview thumbnails.
+
+Avoid another broad UI redesign unless there is explicit human visual
+direction. Keep Milestone C planning separate from B.3 polish work.
