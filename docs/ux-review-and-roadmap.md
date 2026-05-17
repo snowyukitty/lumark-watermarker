@@ -1,0 +1,381 @@
+# Lumark UX Review & Roadmap
+
+Date: 2026-05-18
+Audit only. No code changes were made in this pass.
+
+Two recent real-Tauri-window screenshots prompted this review:
+
+1. Editor with one PNG loaded — the central preview canvas works
+   correctly, but the **left image strip thumbnail is visually too
+   dominant** and the filename gets cut mid-word.
+2. Presets page — the layout is clean but **almost nothing teaches the
+   user what each preset does, what categories mean, or how tokens
+   actually behave**. New users land here with no path to confidence.
+
+This document captures what we found, what comparable open-source and
+desktop watermark tools do better, and a prioritized roadmap so the
+next engineering sprint has clear direction.
+
+---
+
+## 1. Findings from the real Tauri window
+
+### 1.1 Image strip thumbnail is too large
+
+**Symptom (from screenshot 1):**
+
+The left image strip is ~208 px wide. A single thumbnail tile fills
+nearly the entire visible scroll area. The yellow character image
+appears to extend past where it should, and the filename
+`ChatGPT Image May 17, 2026, 09_17_31 AM.png` truncates at
+`...09_1...` — losing both the time-of-day suffix and the extension.
+
+**Why it happens:**
+
+`src/components/editor/Workspace.tsx` and the `.thumb-tile` CSS in
+`src/styles/index.css` render a 4:3 card-style thumb at 100% strip
+width:
+
+```css
+.thumb-tile {
+  aspect-ratio: 4 / 3;
+  width: 100%;
+  ...
+}
+```
+
+At a 208 px strip, that yields a ~180 × 135 px tile — fine for one
+or two images, but the tile + filename block ends up ~200 px tall.
+After 4 images you're already scrolling. The list reads as "a gallery
+of giant cards", not "a quick switcher for the editor".
+
+The character also looks "cut" because `object-cover` crops the long
+edges of a 1254×1254 square image when forced into a 4:3 box. The
+user's reading is "the image is too big, it's not fully shown" — which
+is exactly what `object-cover` does by design.
+
+**Two compounding issues:**
+
+- The tile is too large for a quick switcher.
+- `object-cover` hides parts of every image. For a watermarking tool
+  where the user needs to identify *which* photo is which, that
+  matters.
+
+### 1.2 Presets page lacks teaching
+
+**Symptom (from screenshot 2):**
+
+The Presets page shows:
+
+- A two-sentence intro.
+- A token input row (Purpose / Platform / Name / Handle / ID / Date).
+- Five categories, each preset is a single row: chevron · name · the
+  first line of the rendered visible template (e.g. `僅供 {purpose}
+  使用`).
+
+**What's missing:**
+
+- **What is a "preset"?** Nothing explains the model: a preset is a
+  named pair of templates (visible + hidden) plus default style.
+- **What is a "token"?** Tokens appear as raw `{purpose}` in the
+  preview when the user hasn't filled them in. There is no
+  explanation of *how* a token gets substituted, *when* it gets
+  substituted, or *what happens* if a required token is empty.
+- **What does each category mean?** "Verification / Protection /
+  Social / Custom" appear as headings with no description.
+- **What does Apply actually do?** It silently updates the visible
+  watermark text and the hidden mark text in the workspace. No
+  feedback beyond a brief "Applied" pill. The user has no idea where
+  to look for the result if they're still on the Presets page.
+- **What does each preset produce?** The expanded preview is text-only.
+  The user has to switch to the workspace, find an image, switch
+  categories, click apply, switch back, look at the canvas… to see
+  what the preset *looks like*.
+- **No example image.** Comparable tools always show a sample
+  watermark applied to a generic image for each preset/style.
+
+### 1.3 Other gaps spotted in passing
+
+- **Filename truncation everywhere.** The strip filename cuts mid-word
+  with a hard ellipsis. Could be a two-line clamp + size below, or
+  tooltip-on-hover with full name.
+- **Inspector has no "what this does" copy.** Visible mark sections
+  are labelled (Text / Style / Placement) but offer no guidance on
+  recommended ranges (e.g. opacity 25–40% is the polite range, font
+  size depends on image dimensions).
+- **No drag-to-position in the canvas.** The 9-grid + margin slider is
+  precise but indirect. Most tools let the user grab the watermark
+  and drop it where it should sit.
+- **No image watermark.** Only text. The brief is text-first, but
+  identity verification and portfolio protection users routinely want
+  a logo/signature PNG overlay.
+- **No tile/repeat mode.** Diagonal repeated watermark is the most
+  common "anti-screenshot" pattern for sensitive documents — exactly
+  the verification use case our presets target.
+- **Rotation is preview-only.** Already documented honestly, but it's
+  surprising for users who set a -25° tilt and find the export
+  upright. A "Preview-only" badge next to the slider would help.
+- **No keyboard shortcuts.** Cmd+O / Cmd+E / Cmd+1..4 for the four
+  sidebar pages are zero-cost to implement and define a real desktop
+  app.
+- **No "recent files".** Closing and reopening Lumark forgets every
+  loaded image. The store has the data shape; persisting to disk +
+  showing 8 thumbnails on the empty state would be a big win.
+
+---
+
+## 2. Competitive analysis — what good watermark tools do
+
+We surveyed eight tools across desktop, web, mobile, and CLI:
+
+| Tool | License | Best at |
+|---|---|---|
+| **PhotoBulk** | Commercial (Mac App Store) | Drag-and-drop bulk, live preview that updates per-thumbnail, polished native UI |
+| **uMark** | Commercial cross-platform | Template gallery with real previews, drag-to-position, profile save/load |
+| **Visual Watermark** | Commercial web + desktop | Real preview thumbnails per template, tile/diagonal patterns, slick onboarding |
+| **iWatermark+** | Commercial cross-platform | Multi-watermark stacking (logo + text), QR codes, signature mode |
+| **ImageMagick** `composite` | Apache 2.0 | Pure-CLI watermarking with `-gravity NorthWest…SouthEast` (mirrors our 9-grid), `-tile`, EXIF, every format |
+| **digiKam** | GPL | Batch queue with metadata-aware filenames, drag-position, font browser, multi-image overlay |
+| **darktable** | GPL | Lua-scriptable watermark module, vector SVG overlays, per-export profile |
+| **watermark-image** crate (Rust) | MIT | Pure-Rust composite with PNG overlay support — useful reference for our Milestone B+ direction |
+
+### 2.1 Cross-cutting patterns we should adopt
+
+1. **Real preview thumbnails on the Presets gallery.** Every commercial
+   tool renders each preset onto a small generic sample image (often
+   a 200×140 placeholder) so the user can browse styles visually
+   before reading any text. This is the single biggest learning gap
+   in our Presets page.
+
+2. **Drag-to-position on the canvas.** uMark, PhotoBulk, Visual
+   Watermark, digiKam — all of them. The 9-grid stays as a snap
+   target. Margin becomes a fine-tune after the user has dragged.
+
+3. **Image watermark (PNG/SVG logo).** Especially important for the
+   "Portfolio Protection" preset, which currently outputs `© {name}
+   2026` text. Real portfolio protection is a logo, not a copyright
+   line.
+
+4. **Tile / repeat / diagonal mode.** ImageMagick's `-tile` and
+   Watermarkly's "diagonal repeated text" feature. This is the
+   strongest "anti-screenshot" pattern for the ID Verification preset.
+
+5. **Live thumbnail updates.** PhotoBulk re-renders every thumbnail in
+   the strip whenever the user edits the watermark, so the user can
+   spot-check the result on every image without clicking through them.
+   We already have a Rust render pipeline; doing this in batch on a
+   background thread is feasible.
+
+6. **Per-image overrides.** uMark and digiKam let the user adjust the
+   watermark per image when the batch defaults don't fit (e.g. a
+   landscape needs bottom-right placement, a portrait needs
+   bottom-center). Our model already keeps `visibleConfig` global —
+   we'd need a per-image override map.
+
+7. **Watermark profiles / save & load JSON.** All commercial tools.
+   Power users build a profile per client / per project and reload it
+   for every shoot.
+
+8. **EXIF-aware naming and rotation.** digiKam's killer feature: name
+   files after `{date_taken}`, auto-rotate by EXIF orientation. We
+   already have the `{date}` token; adding `{date_taken}` and
+   `{camera}` would land cleanly once Milestone B+ EXIF work happens.
+
+9. **Drag a folder onto the empty state to recursively scan.** All
+   batch tools. We already accept drag-drop of files; folder
+   recursion is a one-liner in `useImageImport`.
+
+10. **CLI mode.** ImageMagick is the gold standard. Lumark already has
+    the engine layered cleanly enough that a `lumark watermark
+    --input X --preset Y --out Z` CLI is a thin wrapper around
+    `engine::visible::render` + `engine::export::encode_to_path`.
+
+### 2.2 What we already do as well or better
+
+- **Local-first / no cloud / no login** — better than every commercial
+  tool except darktable and digiKam.
+- **Honest disabled states** — PhotoBulk and iWatermark+ both have
+  features in their UI that silently no-op; Lumark refuses to fake
+  success.
+- **Restraint of visual chrome** — none of the surveyed tools match
+  Claude Studio v3's quiet, ink-led visual language. Most are
+  noisy / commercial-feeling. This is a real differentiator.
+- **CJK support out of the box** (once the Noto Sans TC font is
+  dropped in). ImageMagick needs `--enable-freetype` and a font path;
+  most commercial tools default to a Latin-only font and require
+  digging through settings.
+
+---
+
+## 3. Prioritized roadmap
+
+Numbered by sprint, not by ticket — each item is sized so an engineer
+can pick it up cold.
+
+### 3.A — Next sprint (B.3, "make-it-feel-finished")
+
+**A1. Compact thumbnail strip (P0).**
+Replace the 4:3 cover-cropped card with a horizontal row:
+60×60 square thumb (object-contain so the whole image shows), then
+filename (2-line clamp) + dimensions + size to the right. Tooltip on
+hover shows full filename. Visually similar to Finder's column view.
+Drop strip width to ~240 px so the thumb has room.
+
+**A2. Presets page documentation pass (P0).**
+Add to the top of `PresetList`:
+- A "How presets work" section: 3 short paragraphs explaining
+  preset = (visible template, hidden template, style defaults); token
+  substitution; what Apply does and where to see the result.
+- A category description under each `Verification / Protection /
+  Social / Custom` header (one sentence each).
+- A "Tokens" explainer card above the token-values inputs: "Fill the
+  fields you need. Empty fields stay as `{purpose}` literals so you
+  can spot missing values."
+- After Apply, navigate to the Workspace automatically (or show a
+  big toast linking there).
+
+**A3. Real preset preview thumbnails (P0).**
+Reuse the engine to render each preset onto a 240×160 generic sample
+PNG once at startup (cached in `$APPCACHE/preset-previews/`). Display
+the cached PNG on each preset card. This is the single biggest UX
+improvement available.
+
+**A4. Filename clamp + tooltip (P1).**
+Two-line clamp on filenames; full name in `title` attribute. Apply
+in Workspace, Output, and preview footer.
+
+**A5. "Preview-only" badge next to Rotation slider (P1).**
+Reuse the `Badge` component. Wording: "preview-only · upright on
+export". Honest, costs nothing, removes a surprise.
+
+**A6. Keyboard shortcuts (P1).**
+Cmd+O = Browse, Cmd+E = Export (when eligible), Cmd+1/2/3/4 = sidebar
+panels, Cmd+, = Settings. Document in a footer help affordance.
+
+### 3.B — Sprint after (B.4 / C-runway)
+
+**B1. Drag-to-position watermark in the canvas (P1).**
+Hit-test the watermark text bounds, allow drag with snap-to 9-grid.
+Margin slider becomes "fine tune" after drag releases. Critical for
+making the editor feel like a real creator tool.
+
+**B2. Recent files in the empty state (P1).**
+Persist the last ~20 loaded paths in a JSON next to settings (LocalApp
+data). Render up to 8 thumbnails on the empty workbench. Click to
+re-open. Tauri's `app_data_dir` already in scope.
+
+**B3. Watermark profiles save/load (P2).**
+Serialize `(visibleConfig + invisibleConfig + exportConfig +
+tokenValues)` to a JSON file. Two new commands: `save_profile`,
+`load_profile`. List recent profiles on a small Settings panel.
+
+**B4. Folder drag = recursive scan (P2).**
+Currently we drop *files*. Drop a folder and walk it for supported
+extensions. Frontend changes only; the existing `load_images`
+handles the rest.
+
+**B5. Live thumbnail re-render on watermark change (P2).**
+Background thread re-renders each thumbnail every ~300 ms after the
+user stops typing/sliding. Lets the user spot-check the watermark
+across the batch without clicking through. Could be expensive on
+large batches — gate behind a setting.
+
+### 3.C — After Milestone C (and the EXIF / WebP work)
+
+**C1. Image watermark (PNG / SVG logo) (P0 for portfolio users).**
+New `VisibleConfig.logoPath?` + a placement that allows mixing text
++ image. Engine needs a `composite_logo` step. UI: an image picker
+in the Style section.
+
+**C2. Tile / repeat mode (P1 for verification users).**
+Diagonal repeated watermark for sensitive documents. Engine renders
+the text once into a tile, then tiles it across the canvas with the
+chosen angle. UI: a single switch + spacing slider.
+
+**C3. Multi-watermark stack (P2).**
+Logo + text + tile all at once. Requires a list-of-watermarks
+abstraction in `VisibleConfig`. Major refactor; only worth it after
+C1 + C2 ship.
+
+**C4. Per-image overrides (P2).**
+A `Map<imagePath, Partial<VisibleConfig>>` override layer. The
+strip needs a small "edited" pill. The inspector switches to
+override mode when an image with overrides is selected.
+
+**C5. CLI mode (P2 for power users).**
+`lumark watermark --input <path|folder> --preset <id> --tokens
+purpose=X,date=Y --out <folder>`. The engine is already split
+correctly; this is a thin `clap`-based binary.
+
+**C6. EXIF-aware filename tokens (P2, after EXIF work).**
+`{date_taken}`, `{camera}`, `{lens}`. Requires reading EXIF in
+Rust (`kamadak-exif` crate). Naturally drops in once Milestone B's
+EXIF preservation is implemented.
+
+### 3.D — Quality-of-life backlog (no sprint pin)
+
+- Color picker eyedropper from the preview canvas.
+- "Golden ratio" snap targets in addition to the 9-grid.
+- Snap-to-corner of detected text/face areas (later, post-CV work).
+- Multi-select in the thumbnail strip (process subset, not all).
+- Filename token preview on the Output page (already partially done;
+  add `{purpose}` etc. for cases where presets emit dynamic
+  filenames).
+- Export a watermarked PDF (single-page) for legal docs.
+- Live preview of font-weight changes (currently fixed at 700 in
+  the renderer).
+
+---
+
+## 4. Open questions for the maintainer
+
+1. **Are we OK adding image-watermark support before Milestone C?**
+   The brief says "visible text watermark" for B; logo watermark is
+   a natural B.5 / B.6, but it's scope creep if you'd rather invest
+   in C first.
+
+2. **Per-image overrides vs single global config.**
+   The current model is "one watermark for the whole batch". Some
+   users will want per-image adjustments. We can keep the single
+   global config and let per-image overrides be a power-user opt-in,
+   or we can model every image as having its own config from day
+   one. Worth deciding before B.3 lands.
+
+3. **CLI mode priority.**
+   A CLI binary opens up scripting (CI watermark pipelines) and
+   matches ImageMagick's reach. But it doubles the test surface.
+   Park it or schedule it?
+
+4. **Where do we draw the line vs becoming "Lightroom Lite"?**
+   Drag-to-position + image watermark + tile + per-image overrides
+   is most of what Lightroom's Watermark Editor does. Lumark could
+   be (a) a focused, opinionated watermark tool that stays small,
+   or (b) a Lightroom-Lite that grows steadily. The product brief
+   suggests (a). Worth confirming.
+
+---
+
+## 5. What this review does **not** propose
+
+- Adding cloud upload. Out of scope, against product rules.
+- Adding accounts / telemetry / analytics. Same.
+- Storing full-resolution base64 in Zustand. Same.
+- Starting Milestone C (invisible watermark) work. Same.
+- Faking any feature. Same.
+
+All proposals above are local, honest, and reversible.
+
+---
+
+## 6. Pointers
+
+- `docs/handoff-to-codex.md` — the canonical engineering handoff.
+- `docs/ui-redesign-history.md` — Claude Studio v1 → v3 history.
+- `docs/manual-qa-image-preview.md` — manual checklist for the
+  loaded-editor state.
+- `docs/claude-ui-redesign-brief.md` — original product UI brief.
+- `AGENTS.md` — milestone scope rules.
+
+The next agent picking this up should read sections 3.A first
+(immediate wins) and section 4 (open questions) before scoping any
+work.

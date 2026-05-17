@@ -617,6 +617,34 @@ not exercise the Tauri asset protocol.
 - The original `image.path` field is still what the visible-export
   pipeline opens.
 
+## UX review & roadmap (2026-05-18, audit-only)
+
+See **`docs/ux-review-and-roadmap.md`** for a full audit of the
+loaded-editor state from real Tauri screenshots, a survey of eight
+comparable watermark tools (PhotoBulk / uMark / Visual Watermark /
+iWatermark+ / ImageMagick / digiKam / darktable / watermark-image
+Rust crate), and a prioritized 3-sprint roadmap.
+
+Headline items the next sprint should pick up first (all P0):
+
+- **Compact thumbnail strip.** Current 4:3 cover-cropped tiles read
+  as oversized gallery cards. Switch to a row layout with a 60×60
+  contain-fit thumb so 10+ images fit without scrolling. Filename
+  gets a 2-line clamp + full-name tooltip.
+- **Presets page documentation pass.** The page assumes the user
+  already knows what a preset / token / category is. Add a "How
+  presets work" intro, a one-line description per category, a tokens
+  explainer, and auto-navigate to Workspace after Apply.
+- **Real preset preview thumbnails.** Render each preset onto a
+  generic sample image once at startup, cache in
+  `$APPCACHE/preset-previews/`, show the cached PNG on each preset
+  card. Single biggest learning gap closed.
+
+Sections 3.B and 3.C of the roadmap cover drag-to-position, image
+watermark, tile/repeat mode, recent files, profiles, CLI mode, and
+EXIF-aware filename tokens — all sized so a single engineer can pick
+up one ticket cold.
+
 ### Claude Handoff
 
 Claude Code / Claude Sonnet should own the next UI redesign pass.
