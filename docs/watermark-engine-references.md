@@ -176,3 +176,103 @@ whole image is visible.
 - `docs/v0.1-preview-alpha-freeze.md` — state-of-project snapshot.
   This fix is a small bug-fix on top of the freeze tag, on the same
   branch. The `v0.1-preview-alpha` tag stays at `df8a502`.
+
+## B.3c — the underlying weight mismatch
+
+After B.3a (size parity) and B.3b (rotation + colour shadow), the
+user tested again and reported the export still looked different
+from the preview: same colour, same position, similar rotation,
+but visibly **thinner / lighter**. They flagged that "there may be
+a very important underlying reason".
+
+There was, and it took three attempts to find it.
+
+### Root cause
+
+The CSS preview overlay sets `font-weight: 700`. The browser reads
+the Inter Variable font, interpolates its `wght` variation axis to
+position 700, and renders Inter Bold outlines.
+
+The Rust export engine loads the same Inter Variable file through
+`ab_glyph`, but `ab_glyph` has **no API to set variation axis
+coordinates** — confirmed against the `Font` trait docs
+(<https://docs.rs/ab_glyph/latest/ab_glyph/trait.Font.html>). A
+variable font in ab_glyph renders at the file's *default* axis
+values. For Inter Variable, the default `wght` is 400 — Inter
+Regular.
+
+So:
+
+- Preview: Inter Bold outlines.
+- Export: Inter Regular outlines.
+
+Same font file, different glyphs. Stroke widths differ by ~50 %.
+That's the gap the user kept seeing. No amount of size or shadow
+adjustment was going to fix it because the issue was the glyph
+outlines themselves.
+
+### The fix in B.3c — synthetic bold via clean-alpha buffer
+
+Two parts that work together:
+
+1. **Synthetic bold.** Each line is drawn twice into a temporary
+   buffer — once at `(x, 0)` and once at `(x + 1, 0)`. The +1-px
+   horizontal offset thickens every vertical stroke by one pixel.
+   Inter Bold has roughly one extra pixel of stroke weight at
+   typical export sizes, so the visual match is close.
+
+2. **Clean alpha via buffer approach.** Drawing the same glyph
+   twice on the canvas at the user's opacity would create alpha
+   pileup in overlap regions — the exact bug from B.3a's shadow
+   pass. Instead, the renderer:
+
+   - Allocates a transparent RGBA buffer the size of the text
+     bounding box plus 1 px for the bold offset.
+   - Draws both passes into the buffer with the user's colour at
+     **full alpha 255**. Where strokes overlap, alpha caps at 255
+     (no pileup).
+   - Multiplies every non-zero alpha by `user_alpha / 255` so the
+     entire buffer carries exactly the user's chosen opacity, no
+     more, no less.
+   - Composites the buffer onto the canvas, or rotates it first
+     when `rotation != 0` and then composites at the upright
+     text's centre.
+
+   A new unit test
+   (`render_bold_buffer_preserves_user_opacity`) verifies the
+   buffer's max alpha equals exactly `user_alpha` and never
+   exceeds it.
+
+The buffer-based render also unified the rotation and non-rotation
+paths — both now go through the same `render_bold_text_buffer()`
+helper.
+
+### Honest limitation that remains
+
+Synthetic bold is *not* pixel-identical to Inter Bold. Real bold
+glyphs have different proportions, slightly wider letterforms, and
+distinct curves on letters like `a` `g` `e`. The +1-px offset only
+thickens existing strokes, so the export reads "bolder than
+regular" but the letterforms are still Inter Regular's. For a
+true pixel-match the project needs to **bundle a static
+`Inter-Bold.ttf`** alongside the variable font and have the engine
+load the bold file when rendering bold text. That's the cleanest
+fix and is on the roadmap.
+
+### Process lesson — round two
+
+This took three iterations (B.3a, B.3b, B.3c) because I kept
+adjusting *consequences* of the weight gap — size scaling, shadow
+behaviour, rotation — without ever investigating the **glyph
+shapes themselves**. The user repeatedly said "the output looks
+different" and I kept assuming size or colour or rotation. The
+question I should have asked on iteration one was: *are the
+preview and export rendering the same glyph outlines?* They
+weren't. Looking at `ab_glyph`'s Font trait for an axis-setting
+method (and finding none) takes about ten minutes; doing it on
+attempt one would have saved three round-trips.
+
+The general lesson is: when a visual gap persists across multiple
+fix attempts, stop adjusting the *adjacent* knobs and check the
+foundation. Different glyph outlines is a foundation problem; size
+is a knob.

@@ -186,51 +186,56 @@ pub fn render(
         effective_margin,
     );
 
-    let mut rgba = parse_hex_color(&config.color);
+    let color = parse_hex_color(&config.color);
     let opacity_clamped = config.opacity.min(100);
-    rgba.0[3] = ((opacity_clamped as f32 / 100.0) * 255.0).round() as u8;
+    let user_alpha = ((opacity_clamped as f32 / 100.0) * 255.0).round() as u8;
 
-    // Fast path: no rotation. Draw straight onto the canvas — saves an
-    // allocation per image and avoids interpolation blur.
-    let needs_rotation = config.rotation.abs() > 0.05;
-    if !needs_rotation {
-        draw_lines_onto(
-            &mut canvas,
-            font,
-            scale,
-            rgba,
-            &config.visible_mark_text,
-            line_h,
-            origin_x,
-            origin_y,
-            text_w,
-            config.position,
-        );
-        return Ok(canvas);
-    }
-
-    // Rotation path: render text into a transparent square buffer,
-    // rotate around its centre, composite at the upright text's centre.
-    let buf_side = rotation_buffer_side(text_w, text_h);
-    let mut buffer = RgbaImage::from_pixel(buf_side, buf_side, Rgba([0, 0, 0, 0]));
-    let buf_origin_x = (buf_side as i32 - text_w as i32) / 2;
-    let buf_origin_y = (buf_side as i32 - text_h as i32) / 2;
-    draw_lines_onto(
-        &mut buffer,
+    // Build a transparent text buffer with SOLID-ALPHA color so the
+    // synthetic-bold double-draw saturates to 255 in overlap regions
+    // (no alpha pileup). Apply the user's opacity uniformly after.
+    //
+    // Why synthetic bold at all: the CSS preview uses
+    // `font-weight: 700` which the browser interpolates from Inter
+    // Variable's wght axis. ab_glyph cannot set variation axes on a
+    // variable font (verified against docs), so the Rust engine
+    // renders the default wght (400, regular). Without compensation
+    // the export reads visibly thinner than the preview, which the
+    // user reported. We approximate bold by drawing each glyph twice
+    // shifted by +1 px horizontally — strokes thicken by ~1 px,
+    // matching Inter Bold's ~1.5× stroke weight closely enough.
+    //
+    // The proper fix (post-v0.1) is to bundle a static Inter-Bold.ttf
+    // alongside the variable font. See docs/watermark-engine-references.md.
+    let text_buf = render_bold_text_buffer(
         font,
         scale,
-        rgba,
+        Rgba([color.0[0], color.0[1], color.0[2], 255]),
+        user_alpha,
         &config.visible_mark_text,
         line_h,
-        buf_origin_x,
-        buf_origin_y,
         text_w,
+        text_h,
         config.position,
     );
 
+    let needs_rotation = config.rotation.abs() > 0.05;
+    if !needs_rotation {
+        overlay(&mut canvas, &text_buf, origin_x as i64, origin_y as i64);
+        return Ok(canvas);
+    }
+
+    // Rotation path: re-buffer into a square big enough to hold the
+    // rotated content, rotate around its centre, composite at the
+    // upright text's centre (mirrors CSS transform-origin 50% 50%).
+    let rot_side = rotation_buffer_side(text_buf.width(), text_buf.height());
+    let mut rot_buf = RgbaImage::from_pixel(rot_side, rot_side, Rgba([0, 0, 0, 0]));
+    let dst_x = ((rot_side as i32 - text_buf.width() as i32) / 2) as i64;
+    let dst_y = ((rot_side as i32 - text_buf.height() as i32) / 2) as i64;
+    overlay(&mut rot_buf, &text_buf, dst_x, dst_y);
+
     let radians = config.rotation.to_radians();
     let rotated = rotate_about_center(
-        &buffer,
+        &rot_buf,
         radians,
         Interpolation::Bilinear,
         Rgba([0, 0, 0, 0]),
@@ -238,11 +243,52 @@ pub fn render(
 
     let text_centre_x = origin_x + text_w as i32 / 2;
     let text_centre_y = origin_y + text_h as i32 / 2;
-    let dst_x = (text_centre_x - rotated.width() as i32 / 2) as i64;
-    let dst_y = (text_centre_y - rotated.height() as i32 / 2) as i64;
-    overlay(&mut canvas, &rotated, dst_x, dst_y);
+    let comp_x = (text_centre_x - rotated.width() as i32 / 2) as i64;
+    let comp_y = (text_centre_y - rotated.height() as i32 / 2) as i64;
+    overlay(&mut canvas, &rotated, comp_x, comp_y);
 
     Ok(canvas)
+}
+
+/// Build a transparent RGBA buffer containing the watermark text drawn
+/// with synthetic-bold weight at exactly `user_alpha` opacity.
+///
+/// The buffer's width is `text_w + 2` so the +1-px offset bold pass has
+/// somewhere to land without clipping at the right edge.
+fn render_bold_text_buffer(
+    font: &FontVec,
+    scale: PxScale,
+    color_solid: Rgba<u8>,
+    user_alpha: u8,
+    text: &str,
+    line_h: u32,
+    text_w: u32,
+    text_h: u32,
+    position: WatermarkPosition,
+) -> RgbaImage {
+    let buf_w = text_w + 2;
+    let buf_h = text_h;
+    let mut buf = RgbaImage::from_pixel(buf_w, buf_h, Rgba([0, 0, 0, 0]));
+
+    // First pass at origin (0, 0); second pass offset +1 px horizontal.
+    // Inside the buffer the source colour is fully opaque so overlap
+    // pixels just stay at 255 — no compound alpha bug.
+    draw_lines_onto(&mut buf, font, scale, color_solid, text, line_h, 0, 0, text_w, position);
+    draw_lines_onto(&mut buf, font, scale, color_solid, text, line_h, 1, 0, text_w, position);
+
+    // Apply the user's opacity uniformly. The buffer now carries exactly
+    // the alpha the user asked for, on every pixel — no pileup, no
+    // colour drift.
+    if user_alpha < 255 {
+        for px in buf.pixels_mut() {
+            if px.0[3] > 0 {
+                let scaled = (px.0[3] as u32 * user_alpha as u32) / 255;
+                px.0[3] = scaled as u8;
+            }
+        }
+    }
+
+    buf
 }
 
 fn draw_lines_onto(
@@ -437,6 +483,32 @@ mod tests {
     fn rotation_buffer_side_fits_diagonal() {
         let side = rotation_buffer_side(100, 40);
         assert!(side >= 108, "got {side}");
+    }
+
+    #[test]
+    fn render_bold_buffer_preserves_user_opacity() {
+        // Synthetic bold must NOT amplify the user's chosen opacity.
+        // The buffer approach guarantees this: the buffer is drawn at
+        // solid alpha, then alpha is scaled to user_alpha once.
+        let font = crate::engine::fonts::Fonts::load().unwrap().latin;
+        let buf = render_bold_text_buffer(
+            &font,
+            PxScale { x: 40.0, y: 40.0 },
+            Rgba([255, 0, 0, 255]),
+            128, // user_alpha = 50 %
+            "test",
+            40,
+            // measure_block would give text_w/h but we use a generous
+            // upper bound here so the test does not depend on exact
+            // glyph metrics.
+            200,
+            48,
+            WatermarkPosition::TopLeft,
+        );
+        // Find the maximum alpha in the buffer; it must equal user_alpha
+        // (128), proving no pileup pushed any pixel above it.
+        let max_alpha = buf.pixels().map(|p| p.0[3]).max().unwrap_or(0);
+        assert_eq!(max_alpha, 128, "alpha pileup detected: max={max_alpha}");
     }
 
     #[test]
