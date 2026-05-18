@@ -158,6 +158,7 @@ pub fn render(
     source: &DynamicImage,
     config: &VisibleConfig,
     font: &FontVec,
+    bold_font: Option<&FontVec>,
 ) -> Result<RgbaImage, String> {
     let mut canvas: RgbaImage = source.to_rgba8();
 
@@ -175,7 +176,11 @@ pub fn render(
         y: effective_font as f32,
     };
 
-    let (text_w, text_h, line_h) = measure_block(font, scale, &config.visible_mark_text);
+    // If a real bold font was passed in, measure with it so the buffer
+    // matches the actual rendered glyph metrics. Otherwise measure with
+    // the regular (and we'll synthesize bold below).
+    let measure_font: &FontVec = bold_font.unwrap_or(font);
+    let (text_w, text_h, line_h) = measure_block(measure_font, scale, &config.visible_mark_text);
 
     let (origin_x, origin_y) = compute_position(
         img_w,
@@ -190,24 +195,25 @@ pub fn render(
     let opacity_clamped = config.opacity.min(100);
     let user_alpha = ((opacity_clamped as f32 / 100.0) * 255.0).round() as u8;
 
-    // Build a transparent text buffer with SOLID-ALPHA color so the
-    // synthetic-bold double-draw saturates to 255 in overlap regions
-    // (no alpha pileup). Apply the user's opacity uniformly after.
+    // Build a transparent text buffer with SOLID-ALPHA colour so the
+    // optional synthetic-bold double-draw saturates to 255 in overlap
+    // regions (no alpha pileup). Apply the user's opacity uniformly
+    // after.
     //
-    // Why synthetic bold at all: the CSS preview uses
-    // `font-weight: 700` which the browser interpolates from Inter
-    // Variable's wght axis. ab_glyph cannot set variation axes on a
-    // variable font (verified against docs), so the Rust engine
-    // renders the default wght (400, regular). Without compensation
-    // the export reads visibly thinner than the preview, which the
-    // user reported. We approximate bold by drawing each glyph twice
-    // shifted by +1 px horizontally — strokes thicken by ~1 px,
-    // matching Inter Bold's ~1.5× stroke weight closely enough.
+    // Path A: `bold_font` is `Some(...)` — the user has dropped a real
+    // Inter-Bold.ttf into resources/fonts/. Draw the text **once**
+    // with that font, single pass, true bold glyph outlines. Pixel-
+    // accurate match with the CSS preview's `font-weight: 700`.
     //
-    // The proper fix (post-v0.1) is to bundle a static Inter-Bold.ttf
-    // alongside the variable font. See docs/watermark-engine-references.md.
+    // Path B: `bold_font` is `None` — ab_glyph cannot set the wght
+    // axis on Inter Variable, so the only way to approximate bold is
+    // to draw each glyph twice shifted by +1 px horizontally. Strokes
+    // thicken by ~1 px — close to Inter Bold's ~1.5× stroke weight
+    // but the underlying *letterforms* are still Inter Regular's.
+    // Documented honestly in docs/watermark-engine-references.md.
     let text_buf = render_bold_text_buffer(
         font,
+        bold_font,
         scale,
         Rgba([color.0[0], color.0[1], color.0[2], 255]),
         user_alpha,
@@ -257,6 +263,7 @@ pub fn render(
 /// somewhere to land without clipping at the right edge.
 fn render_bold_text_buffer(
     font: &FontVec,
+    bold_font: Option<&FontVec>,
     scale: PxScale,
     color_solid: Rgba<u8>,
     user_alpha: u8,
@@ -267,22 +274,31 @@ fn render_bold_text_buffer(
     position: WatermarkPosition,
 ) -> RgbaImage {
     // Buffer is intentionally a little bigger than the measured text:
-    // +2 px wide for the +1-px bold offset, +20 % tall so glyph
-    // descenders (g, y, p, etc.) don't get clipped at the bottom edge
-    // when `line_h` is approximated as `scale.y`.
+    // +2 px wide for the +1-px synthetic-bold offset, +20 % tall so
+    // glyph descenders (g, y, p, etc.) don't get clipped at the
+    // bottom edge when `line_h` approximates `scale.y`.
     let buf_w = text_w + 2;
     let buf_h = text_h + (text_h / 5).max(4);
     let mut buf = RgbaImage::from_pixel(buf_w, buf_h, Rgba([0, 0, 0, 0]));
 
-    // First pass at origin (0, 0); second pass offset +1 px horizontal.
-    // Inside the buffer the source colour is fully opaque so overlap
-    // pixels just stay at 255 — no compound alpha bug.
-    draw_lines_onto(&mut buf, font, scale, color_solid, text, line_h, 0, 0, text_w, position);
-    draw_lines_onto(&mut buf, font, scale, color_solid, text, line_h, 1, 0, text_w, position);
+    match bold_font {
+        Some(bold) => {
+            // Real bold available — single pass, true bold outlines.
+            // Pixel-accurate match with CSS font-weight: 700.
+            draw_lines_onto(&mut buf, bold, scale, color_solid, text, line_h, 0, 0, text_w, position);
+        }
+        None => {
+            // Fallback: synthetic bold via 2-pass horizontal offset.
+            // The buffer's solid alpha means overlap saturates at 255
+            // — no compound-alpha colour drift.
+            draw_lines_onto(&mut buf, font, scale, color_solid, text, line_h, 0, 0, text_w, position);
+            draw_lines_onto(&mut buf, font, scale, color_solid, text, line_h, 1, 0, text_w, position);
+        }
+    }
 
-    // Apply the user's opacity uniformly. The buffer now carries exactly
-    // the alpha the user asked for, on every pixel — no pileup, no
-    // colour drift.
+    // Apply the user's opacity uniformly. The buffer now carries
+    // exactly the alpha the user asked for, on every pixel — no
+    // pileup, no colour drift.
     if user_alpha < 255 {
         for px in buf.pixels_mut() {
             if px.0[3] > 0 {
@@ -428,7 +444,7 @@ mod tests {
             position: WatermarkPosition::Center,
             margin: 0,
         };
-        let out = render(&img, &cfg, &font).unwrap();
+        let out = render(&img, &cfg, &font, None).unwrap();
         assert_eq!(out.width(), 10);
         assert_eq!(out.height(), 10);
     }
@@ -448,7 +464,7 @@ mod tests {
             position: WatermarkPosition::Center,
             margin: 8,
         };
-        let out = render(&img, &cfg, &font).unwrap();
+        let out = render(&img, &cfg, &font, None).unwrap();
         let mut darkened = false;
         for p in out.pixels() {
             if p.0 != [255, 255, 255, 255] {
@@ -512,7 +528,7 @@ mod tests {
             margin: 24,
         };
 
-        let rendered = render(&img, &cfg, &font)
+        let rendered = render(&img, &cfg, &font, None)
             .expect("render must not fail on a normal config");
         assert_eq!(rendered.width(), 1200);
         assert_eq!(rendered.height(), 800);
@@ -555,6 +571,7 @@ mod tests {
         let font = crate::engine::fonts::Fonts::load().unwrap().latin;
         let buf = render_bold_text_buffer(
             &font,
+            None,
             PxScale { x: 40.0, y: 40.0 },
             Rgba([255, 0, 0, 255]),
             128, // user_alpha = 50 %
@@ -605,12 +622,12 @@ mod tests {
             (max_x.saturating_sub(min_x), max_y.saturating_sub(min_y))
         };
 
-        let upright = render(&img, &cfg, &font).unwrap();
+        let upright = render(&img, &cfg, &font, None).unwrap();
         let (uw, uh) = bbox(&upright);
         assert!(uw > uh, "upright should be wide: w={uw} h={uh}");
 
         cfg.rotation = 90.0;
-        let rotated = render(&img, &cfg, &font).unwrap();
+        let rotated = render(&img, &cfg, &font, None).unwrap();
         let (rw, rh) = bbox(&rotated);
         assert!(rh > rw, "rotated should be tall: w={rw} h={rh}");
     }

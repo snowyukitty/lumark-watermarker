@@ -1,8 +1,21 @@
 /* ============================================================
-   Lumark — Global State (Zustand)
+   Lumark — Global State (Zustand) with persistence
    Stores paths + metadata only. No base64 image data.
+
+   Persistence model:
+   - Settings, watermark configs, token values, and recent files are
+     persisted to localStorage so the user does not have to repick
+     output folder / theme / language / etc on every launch.
+   - The currently-loaded image LIST is *not* persisted (paths can
+     move, source files can be deleted between sessions). Instead we
+     persist a `recentImagePaths` list (last 20) that the empty
+     workbench surfaces as quick-reopen entries.
+   - Transient state (export run progress, drag flags, UI panel, etc)
+     is intentionally not persisted — a fresh launch should start on
+     the workbench, not mid-export.
    ============================================================ */
 import { create } from "zustand";
+import { persist, createJSONStorage } from "zustand/middleware";
 import type {
   ImageItem,
   VisibleWatermarkConfig,
@@ -20,6 +33,12 @@ import type {
 import type { BatchProgress } from "./tauri";
 import { BUILT_IN_PRESETS } from "./presets";
 import { getDefaultTokenValues } from "./tokens";
+
+/** localStorage key. Bump when the persisted shape changes incompatibly. */
+const STORE_KEY = "lumark.store.v1";
+
+/** Max number of recent file paths we keep. */
+const MAX_RECENT = 20;
 
 // --- Default Configs ---
 const defaultVisibleConfig: VisibleWatermarkConfig = {
@@ -85,6 +104,11 @@ interface LumarkStore {
     error?: string
   ) => void;
 
+  // Recent files (persisted list of last opened source paths)
+  recentImagePaths: string[];
+  addRecentImages: (paths: string[]) => void;
+  clearRecentImages: () => void;
+
   // Visible watermark
   visibleConfig: VisibleWatermarkConfig;
   setVisibleConfig: (config: Partial<VisibleWatermarkConfig>) => void;
@@ -109,6 +133,9 @@ interface LumarkStore {
   setTheme: (theme: ThemeMode) => void;
   setLanguage: (language: LanguageCode) => void;
 
+  // Reset all persisted preferences back to defaults
+  resetPreferences: () => void;
+
   // Export run state (Milestone B real export)
   exportRun: ExportRunState;
   startExportRun: (total: number) => void;
@@ -116,7 +143,7 @@ interface LumarkStore {
   finishExportRun: (results: ProcessingResult[], error?: string) => void;
   clearExportRun: () => void;
 
-  // UI State
+  // UI State (transient — not persisted)
   sidebarPanel: SidebarPanel;
   inspectorTab: InspectorTab;
   isDragging: boolean;
@@ -126,152 +153,211 @@ interface LumarkStore {
 }
 
 export interface ExportRunState {
-  /** True between `startExportRun` and `finishExportRun`. */
   active: boolean;
-  /** Latest progress message from Rust, if any. */
   progress: BatchProgress | null;
-  /** Per-image results from the most recent run. */
   results: ProcessingResult[];
-  /** Top-level error (e.g. invoke threw). Per-image errors live on results. */
   error: string | null;
 }
 
-export const useLumarkStore = create<LumarkStore>((set) => ({
-  // --- Images ---
-  images: [],
-  selectedImagePath: null,
+/** State subset that gets persisted to localStorage. Everything else is
+ *  transient (in-memory only) and reset every launch. */
+type PersistedSlice = Pick<
+  LumarkStore,
+  | "settings"
+  | "exportConfig"
+  | "visibleConfig"
+  | "invisibleConfig"
+  | "tokenValues"
+  | "recentImagePaths"
+>;
 
-  addImages: (items) =>
-    set((state) => {
-      // Deduplicate by path
-      const existingPaths = new Set(state.images.map((img) => img.path));
-      const newItems = items.filter((item) => !existingPaths.has(item.path));
-      const merged = [...state.images, ...newItems];
-      return {
-        images: merged,
-        // Auto-select first image if none selected
-        selectedImagePath:
-          state.selectedImagePath ?? merged[0]?.path ?? null,
-      };
-    }),
+export const useLumarkStore = create<LumarkStore>()(
+  persist(
+    (set) => ({
+      // --- Images (transient) ---
+      images: [],
+      selectedImagePath: null,
 
-  removeImage: (path) =>
-    set((state) => {
-      const images = state.images.filter((img) => img.path !== path);
-      return {
-        images,
-        selectedImagePath:
-          state.selectedImagePath === path
-            ? images[0]?.path ?? null
-            : state.selectedImagePath,
-      };
-    }),
+      addImages: (items) =>
+        set((state) => {
+          const existingPaths = new Set(state.images.map((img) => img.path));
+          const newItems = items.filter((item) => !existingPaths.has(item.path));
+          const merged = [...state.images, ...newItems];
 
-  clearImages: () =>
-    set({ images: [], selectedImagePath: null }),
+          // Bump newly-added paths to the head of the recent list (most
+          // recent first), capped at MAX_RECENT.
+          const recent = state.recentImagePaths.slice();
+          for (const item of newItems) {
+            const idx = recent.indexOf(item.path);
+            if (idx >= 0) recent.splice(idx, 1);
+            recent.unshift(item.path);
+          }
+          while (recent.length > MAX_RECENT) recent.pop();
 
-  selectImage: (path) =>
-    set({ selectedImagePath: path }),
+          return {
+            images: merged,
+            selectedImagePath:
+              state.selectedImagePath ?? merged[0]?.path ?? null,
+            recentImagePaths: recent,
+          };
+        }),
 
-  updateImageStatus: (path, status, error) =>
-    set((state) => ({
-      images: state.images.map((img) =>
-        img.path === path ? { ...img, status, error } : img
-      ),
-    })),
+      removeImage: (path) =>
+        set((state) => {
+          const images = state.images.filter((img) => img.path !== path);
+          return {
+            images,
+            selectedImagePath:
+              state.selectedImagePath === path
+                ? images[0]?.path ?? null
+                : state.selectedImagePath,
+          };
+        }),
 
-  // --- Visible Watermark ---
-  visibleConfig: defaultVisibleConfig,
-  setVisibleConfig: (config) =>
-    set((state) => ({
-      visibleConfig: { ...state.visibleConfig, ...config },
-    })),
+      clearImages: () => set({ images: [], selectedImagePath: null }),
 
-  // --- Invisible Watermark ---
-  invisibleConfig: defaultInvisibleConfig,
-  setInvisibleConfig: (config) =>
-    set((state) => ({
-      invisibleConfig: { ...state.invisibleConfig, ...config },
-    })),
+      selectImage: (path) => set({ selectedImagePath: path }),
 
-  // --- Export ---
-  exportConfig: defaultExportConfig,
-  setExportConfig: (config) =>
-    set((state) => ({
-      exportConfig: { ...state.exportConfig, ...config },
-    })),
+      updateImageStatus: (path, status, error) =>
+        set((state) => ({
+          images: state.images.map((img) =>
+            img.path === path ? { ...img, status, error } : img
+          ),
+        })),
 
-  // --- Presets ---
-  presets: BUILT_IN_PRESETS,
-  tokenValues: getDefaultTokenValues(),
-  setTokenValues: (values) =>
-    set((state) => ({
-      tokenValues: { ...state.tokenValues, ...values },
-    })),
-  addCustomPreset: (preset) =>
-    set((state) => ({
-      presets: [...state.presets, preset],
-    })),
+      // --- Recent files (persisted) ---
+      recentImagePaths: [],
+      addRecentImages: (paths) =>
+        set((state) => {
+          const recent = state.recentImagePaths.slice();
+          for (const p of paths) {
+            const idx = recent.indexOf(p);
+            if (idx >= 0) recent.splice(idx, 1);
+            recent.unshift(p);
+          }
+          while (recent.length > MAX_RECENT) recent.pop();
+          return { recentImagePaths: recent };
+        }),
+      clearRecentImages: () => set({ recentImagePaths: [] }),
 
-  // --- Settings ---
-  settings: defaultSettings,
-  setSettings: (settings) =>
-    set((state) => ({
-      settings: { ...state.settings, ...settings },
-    })),
-  setTheme: (theme) =>
-    set((state) => ({
-      settings: { ...state.settings, theme },
-    })),
-  setLanguage: (language) =>
-    set((state) => ({
-      settings: { ...state.settings, language },
-    })),
+      // --- Visible Watermark (persisted) ---
+      visibleConfig: defaultVisibleConfig,
+      setVisibleConfig: (config) =>
+        set((state) => ({
+          visibleConfig: { ...state.visibleConfig, ...config },
+        })),
 
-  // --- Export run ---
-  exportRun: {
-    active: false,
-    progress: null,
-    results: [],
-    error: null,
-  },
-  startExportRun: (total) =>
-    set({
+      // --- Invisible Watermark (persisted) ---
+      invisibleConfig: defaultInvisibleConfig,
+      setInvisibleConfig: (config) =>
+        set((state) => ({
+          invisibleConfig: { ...state.invisibleConfig, ...config },
+        })),
+
+      // --- Export config (persisted) ---
+      exportConfig: defaultExportConfig,
+      setExportConfig: (config) =>
+        set((state) => ({
+          exportConfig: { ...state.exportConfig, ...config },
+        })),
+
+      // --- Presets (built-ins are static; custom presets persist via
+      //     localStorage separately in src/lib/tauri.ts) ---
+      presets: BUILT_IN_PRESETS,
+      tokenValues: getDefaultTokenValues(),
+      setTokenValues: (values) =>
+        set((state) => ({
+          tokenValues: { ...state.tokenValues, ...values },
+        })),
+      addCustomPreset: (preset) =>
+        set((state) => ({
+          presets: [...state.presets, preset],
+        })),
+
+      // --- Settings (persisted) ---
+      settings: defaultSettings,
+      setSettings: (settings) =>
+        set((state) => ({
+          settings: { ...state.settings, ...settings },
+        })),
+      setTheme: (theme) =>
+        set((state) => ({
+          settings: { ...state.settings, theme },
+        })),
+      setLanguage: (language) =>
+        set((state) => ({
+          settings: { ...state.settings, language },
+        })),
+
+      resetPreferences: () =>
+        set({
+          settings: { ...defaultSettings, language: detectLanguage() },
+          exportConfig: defaultExportConfig,
+          visibleConfig: defaultVisibleConfig,
+          invisibleConfig: defaultInvisibleConfig,
+          tokenValues: getDefaultTokenValues(),
+          recentImagePaths: [],
+        }),
+
+      // --- Export run state (transient) ---
       exportRun: {
-        active: true,
-        progress: {
-          current: 0,
-          total,
-          lastPath: "",
-          lastOk: true,
-        },
+        active: false,
+        progress: null,
         results: [],
         error: null,
       },
-    }),
-  updateExportProgress: (progress) =>
-    set((state) => ({
-      exportRun: { ...state.exportRun, progress },
-    })),
-  finishExportRun: (results, error) =>
-    set((state) => ({
-      exportRun: {
-        active: false,
-        progress: state.exportRun.progress,
-        results,
-        error: error ?? null,
-      },
-    })),
-  clearExportRun: () =>
-    set({
-      exportRun: { active: false, progress: null, results: [], error: null },
-    }),
+      startExportRun: (total) =>
+        set({
+          exportRun: {
+            active: true,
+            progress: {
+              current: 0,
+              total,
+              lastPath: "",
+              lastOk: true,
+            },
+            results: [],
+            error: null,
+          },
+        }),
+      updateExportProgress: (progress) =>
+        set((state) => ({
+          exportRun: { ...state.exportRun, progress },
+        })),
+      finishExportRun: (results, error) =>
+        set((state) => ({
+          exportRun: {
+            active: false,
+            progress: state.exportRun.progress,
+            results,
+            error: error ?? null,
+          },
+        })),
+      clearExportRun: () =>
+        set({
+          exportRun: { active: false, progress: null, results: [], error: null },
+        }),
 
-  // --- UI ---
-  sidebarPanel: "workspace",
-  inspectorTab: "visible",
-  isDragging: false,
-  setSidebarPanel: (panel) => set({ sidebarPanel: panel }),
-  setInspectorTab: (tab) => set({ inspectorTab: tab }),
-  setDragging: (dragging) => set({ isDragging: dragging }),
-}));
+      // --- UI (transient) ---
+      sidebarPanel: "workspace",
+      inspectorTab: "visible",
+      isDragging: false,
+      setSidebarPanel: (panel) => set({ sidebarPanel: panel }),
+      setInspectorTab: (tab) => set({ inspectorTab: tab }),
+      setDragging: (dragging) => set({ isDragging: dragging }),
+    }),
+    {
+      name: STORE_KEY,
+      storage: createJSONStorage(() => localStorage),
+      version: 1,
+      partialize: (state): PersistedSlice => ({
+        settings: state.settings,
+        exportConfig: state.exportConfig,
+        visibleConfig: state.visibleConfig,
+        invisibleConfig: state.invisibleConfig,
+        tokenValues: state.tokenValues,
+        recentImagePaths: state.recentImagePaths,
+      }),
+    }
+  )
+);

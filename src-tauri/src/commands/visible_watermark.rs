@@ -94,8 +94,11 @@ pub fn apply_visible_watermark(
         );
     }
 
-    // Render.
-    let rendered = match render(&source, &visible_config, font) {
+    // Render. Pass the optional real-bold font so the export matches
+    // the CSS preview's font-weight: 700 pixel-for-pixel when the
+    // user has dropped Inter-Bold.ttf into resources/fonts/.
+    let bold_font = fonts.bold_font_for(&visible_config.visible_mark_text);
+    let rendered = match render(&source, &visible_config, font, bold_font) {
         Ok(img) => img,
         Err(e) => return ProcessingResult::fail(&image_path, e),
     };

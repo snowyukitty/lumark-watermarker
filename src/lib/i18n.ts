@@ -25,6 +25,9 @@ const en: Dict = {
   "empty.browse": "Browse files",
   "empty.preset": "Choose preset",
   "empty.dragHint": "…or drag images anywhere into this window",
+  "empty.recent": "Recent",
+  "empty.clearRecent": "Clear recent files",
+  "empty.reopenAll": "Reopen recent {n}",
 
   // Workspace strip
   "workspace.images": "Images",
@@ -190,6 +193,12 @@ const en: Dict = {
     "Shown early. Stays off until the implementation is real.",
   "settings.invisibleLabel": "Invisible watermark processing",
   "settings.invisibleHint": "Real embed/extract arrives with Milestone C.",
+  "settings.reset": "Reset preferences",
+  "settings.resetHint":
+    "Clears theme, language, output folder, watermark config, tokens, and recent files. Cannot be undone.",
+  "settings.resetAction": "Reset to defaults",
+  "settings.resetConfirm":
+    "Reset all Lumark preferences to defaults? This clears your output folder, theme, language, watermark settings, tokens, and recent files. This cannot be undone.",
   "settings.aboutTagline": "Local desktop watermark studio",
 };
 
@@ -210,6 +219,9 @@ const ja: Dict = {
   "empty.browse": "ファイルを選択",
   "empty.preset": "プリセットを選ぶ",
   "empty.dragHint": "…またはウィンドウの任意の場所に画像をドラッグ",
+  "empty.recent": "最近使ったファイル",
+  "empty.clearRecent": "履歴をクリア",
+  "empty.reopenAll": "最近の {n} 件を再オープン",
 
   // Workspace strip
   "workspace.images": "画像",
@@ -381,6 +393,12 @@ const ja: Dict = {
   "settings.invisibleLabel": "非表示透かしの処理",
   "settings.invisibleHint":
     "実際の埋め込み/抽出は Milestone C で提供予定です。",
+  "settings.reset": "設定をリセット",
+  "settings.resetHint":
+    "テーマ、言語、出力フォルダ、透かし設定、トークン、最近のファイルをすべて消去します。元に戻せません。",
+  "settings.resetAction": "既定値にリセット",
+  "settings.resetConfirm":
+    "Lumark のすべての設定を既定値に戻しますか?出力フォルダ、テーマ、言語、透かし設定、トークン、最近のファイルがすべて消去されます。この操作は元に戻せません。",
   "settings.aboutTagline": "ローカル・デスクトップ透かしスタジオ",
 };
 
@@ -401,6 +419,9 @@ const zhTW: Dict = {
   "empty.browse": "瀏覽檔案",
   "empty.preset": "選擇範本",
   "empty.dragHint": "…或者直接把圖片拖到視窗任何地方",
+  "empty.recent": "最近使用",
+  "empty.clearRecent": "清除最近紀錄",
+  "empty.reopenAll": "重新開啟最近 {n} 個",
 
   // Workspace strip
   "workspace.images": "圖片",
@@ -565,6 +586,12 @@ const zhTW: Dict = {
     "預先展示,但會等到實作完成才開啟。",
   "settings.invisibleLabel": "隱藏浮水印處理",
   "settings.invisibleHint": "真正的嵌入/擷取將在 Milestone C 提供。",
+  "settings.reset": "重設偏好",
+  "settings.resetHint":
+    "清除主題、語言、輸出資料夾、浮水印設定、Token 及最近檔案。無法復原。",
+  "settings.resetAction": "回復預設值",
+  "settings.resetConfirm":
+    "確定要將 Lumark 所有偏好重設為預設值嗎?輸出資料夾、主題、語言、浮水印設定、Token、最近檔案都會被清除。此操作無法復原。",
   "settings.aboutTagline": "本機桌面浮水印工作室",
 };
 
@@ -585,6 +612,9 @@ const zhCN: Dict = {
   "empty.browse": "浏览文件",
   "empty.preset": "选择模板",
   "empty.dragHint": "…或者直接把图片拖到窗口任何位置",
+  "empty.recent": "最近使用",
+  "empty.clearRecent": "清除最近记录",
+  "empty.reopenAll": "重新打开最近 {n} 个",
 
   // Workspace strip
   "workspace.images": "图片",
@@ -750,6 +780,12 @@ const zhCN: Dict = {
     "提前展示,但会等到实现完成才开启。",
   "settings.invisibleLabel": "隐藏水印处理",
   "settings.invisibleHint": "真正的嵌入/提取将在 Milestone C 提供。",
+  "settings.reset": "重置偏好",
+  "settings.resetHint":
+    "清除主题、语言、输出文件夹、水印设置、Token 及最近文件。无法撤销。",
+  "settings.resetAction": "恢复默认值",
+  "settings.resetConfirm":
+    "确定要将 Lumark 所有偏好重置为默认值吗?输出文件夹、主题、语言、水印设置、Token、最近文件都会被清除。此操作无法撤销。",
   "settings.aboutTagline": "本地桌面水印工作室",
 };
 

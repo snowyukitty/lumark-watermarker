@@ -153,7 +153,7 @@ fn run_batch(
         }
     };
 
-    // Resolve font for this text once.
+    // Resolve regular + optional bold font for this text once.
     let font = match fonts.font_for(&visible_config.visible_mark_text) {
         Ok(f) => f,
         Err(e) => {
@@ -161,6 +161,16 @@ fn run_batch(
             return fail_all(&image_paths, &e);
         }
     };
+    let bold_font = fonts.bold_font_for(&visible_config.visible_mark_text);
+    log_line(&format!(
+        "fonts: regular={}, bold={}",
+        "Inter (variable, regular axis)",
+        if bold_font.is_some() {
+            "Inter-Bold.ttf (real)"
+        } else {
+            "synthetic (2-pass offset)"
+        },
+    ));
 
     for (i, image_path) in image_paths.iter().enumerate() {
         log_line(&format!("[{}/{}] processing: {image_path}", i + 1, total));
@@ -169,6 +179,7 @@ fn run_batch(
             &visible_config,
             &export_config,
             font,
+            bold_font,
         );
         if result.success {
             log_line(&format!(
@@ -209,6 +220,7 @@ fn process_one(
     visible_config: &VisibleConfig,
     export_config: &ExportConfig,
     font: &ab_glyph::FontVec,
+    bold_font: Option<&ab_glyph::FontVec>,
 ) -> ProcessingResult {
     let source = match image::open(image_path) {
         Ok(img) => img,
@@ -221,7 +233,7 @@ fn process_one(
             };
         }
     };
-    let rendered = match render(&source, visible_config, font) {
+    let rendered = match render(&source, visible_config, font, bold_font) {
         Ok(img) => img,
         Err(e) => {
             return ProcessingResult {
@@ -322,6 +334,7 @@ mod tests {
             &visible_cfg,
             &export_cfg,
             &font,
+            None,
         );
 
         assert!(result.success, "process_one failed: {:?}", result.error);
@@ -364,6 +377,7 @@ mod tests {
                 filename_custom: String::new(),
             },
             &font,
+            None,
         );
 
         assert!(!result.success);
@@ -408,6 +422,7 @@ mod tests {
                 &visible_cfg,
                 &export_cfg,
                 &font,
+                None,
             );
             assert!(r.success, "format {fmt:?} failed: {:?}", r.error);
             assert!(std::path::Path::new(&r.output_path).exists());

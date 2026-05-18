@@ -13,6 +13,7 @@ export const SettingsPanel: React.FC = () => {
   const setLanguage = useLumarkStore((s) => s.setLanguage);
   const setSettings = useLumarkStore((s) => s.setSettings);
   const setExportConfig = useLumarkStore((s) => s.setExportConfig);
+  const resetPreferences = useLumarkStore((s) => s.resetPreferences);
   const t = useT();
 
   const THEME_OPTIONS: {
@@ -191,6 +192,32 @@ export const SettingsPanel: React.FC = () => {
                 onChange={() => {}}
               />
             </div>
+          </div>
+        </div>
+
+        {/* Reset preferences */}
+        <div className="pg-row">
+          <div className="min-w-0 max-w-[240px]">
+            <h2 className="t-h2">{t("settings.reset")}</h2>
+            <p className="t-meta mt-1 text-[12px]">
+              {t("settings.resetHint")}
+            </p>
+          </div>
+          <div className="flex min-w-0 flex-1 items-center justify-end">
+            <button
+              type="button"
+              onClick={() => {
+                if (
+                  typeof window !== "undefined" &&
+                  window.confirm(t("settings.resetConfirm"))
+                ) {
+                  resetPreferences();
+                }
+              }}
+              className="rounded-[var(--r-3)] border border-[hsl(var(--color-hairline))] bg-[hsl(var(--color-surface))] px-3.5 py-1.5 text-[12px] font-medium text-[hsl(var(--color-text-2))] transition-colors hover:border-[hsl(var(--color-danger)/0.4)] hover:bg-[hsl(var(--color-danger-tint))] hover:text-[hsl(var(--color-danger))]"
+            >
+              {t("settings.resetAction")}
+            </button>
           </div>
         </div>
       </div>

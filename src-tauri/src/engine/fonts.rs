@@ -1,27 +1,29 @@
 //! Font loader for the visible watermark engine.
 //!
 //! Strategy:
-//! - Inter (Latin / variable) is **embedded at compile time** from the
-//!   frontend `public/fonts/` directory so the build is self-contained.
-//! - Noto Sans TC (CJK) is **optional at runtime**. The engine looks for
-//!   it under a few well-known paths relative to the executable / project.
-//!   When it is missing, exporting Latin text still works; exporting any
-//!   non-ASCII text returns a clear error to the caller (no fake glyphs,
-//!   no tofu boxes pretending to be Chinese).
+//! - Inter Variable (Latin / regular) is **embedded at compile time**
+//!   from the frontend `public/fonts/` directory so the build is
+//!   self-contained.
+//! - **Inter Bold (static)** is loaded at runtime if the user drops
+//!   `Inter-Bold.ttf` into `src-tauri/resources/fonts/`. When present
+//!   the renderer uses it directly for pixel-accurate bold output.
+//!   When absent the renderer falls back to "synthetic bold" by
+//!   drawing each line twice with a 1-px horizontal offset; the
+//!   limitation is honestly documented in
+//!   `docs/watermark-engine-references.md`.
+//! - Noto Sans TC (CJK) is **optional at runtime** the same way.
+//!   When missing, exporting Latin text still works; exporting any
+//!   non-ASCII text returns a clear error to the caller (no tofu).
 //!
-//! Why `ab_glyph` instead of `rusttype`:
-//! - imageproc has migrated to ab_glyph; rusttype is unmaintained.
-//! - ab_glyph supports OpenType + CJK glyph indexing cleanly.
+//! Why this matters: `ab_glyph` cannot set the `wght` axis on a
+//! variable font, so the embedded Inter Variable always renders as
+//! Regular regardless of what we want. The only paths to a real bold
+//! glyph outline are (a) ship a static bold file or (b) swap to a
+//! font library that supports variation axes. (a) is cheaper.
 
 use ab_glyph::FontVec;
 use std::path::PathBuf;
 
-/// Inter regular (Latin). Always available because the file ships in the
-/// repo at `public/fonts/Inter-VariableFont_opsz,wght.ttf`.
-///
-/// `include_bytes!` resolves the path at *compile time* relative to this
-/// source file; the variable font also covers the basic Latin Extended,
-/// punctuation, and most symbols Lumark presets use.
 const INTER_BYTES: &[u8] =
     include_bytes!("../../../public/fonts/Inter-VariableFont_opsz,wght.ttf");
 
@@ -32,9 +34,15 @@ const CJK_FONT_FILENAMES: &[&str] = &[
     "NotoSansCJKtc-Regular.otf",
 ];
 
-/// Resolve the font directory. `cargo test` runs from `src-tauri/`, while
-/// the Tauri-bundled app may run from somewhere else entirely. The
-/// runtime caller (`load_fonts`) walks each of these in order.
+/// Filenames Lumark will try for the optional Latin Bold font, in
+/// order. Drop any of these into `src-tauri/resources/fonts/` to
+/// upgrade the export from synthetic-bold to true-bold rendering.
+const LATIN_BOLD_FILENAMES: &[&str] = &[
+    "Inter-Bold.ttf",
+    "Inter-Bold.otf",
+    "InterBold.ttf",
+];
+
 fn candidate_font_dirs() -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = vec![
         PathBuf::from("resources/fonts"),
@@ -57,23 +65,51 @@ fn candidate_font_dirs() -> Vec<PathBuf> {
     out
 }
 
-/// A pair of fonts available to the renderer.
+/// Walk every candidate font directory, try each filename in order,
+/// return the first successfully-parsed font.
+fn try_load_optional_font(filenames: &[&str]) -> Option<FontVec> {
+    for dir in candidate_font_dirs() {
+        for name in filenames {
+            let path = dir.join(name);
+            if !path.exists() {
+                continue;
+            }
+            if let Ok(bytes) = std::fs::read(&path) {
+                if let Ok(font) = FontVec::try_from_vec(bytes) {
+                    return Some(font);
+                }
+            }
+        }
+    }
+    None
+}
+
+/// All fonts the renderer can draw from. `latin` is guaranteed
+/// present (compile-time embed); everything else is best-effort.
 pub struct Fonts {
-    /// Inter — always present.
+    /// Inter Variable, always present. ab_glyph renders this at the
+    /// file's default wght axis (= regular).
     pub latin: FontVec,
-    /// Optional CJK font. `None` means the user has not bundled one yet.
+    /// Inter Bold static, optionally dropped in by the user. When
+    /// present the renderer uses it directly. When absent the
+    /// renderer falls back to synthetic bold.
+    pub latin_bold: Option<FontVec>,
+    /// Noto Sans TC, optionally dropped in.
     pub cjk: Option<FontVec>,
-    /// If the CJK font *was* attempted but failed (file present but
-    /// couldn't be parsed), this carries the reason so the export command
-    /// can return an honest error.
+    /// If the CJK font was attempted but failed to parse, this
+    /// carries the reason so the export command can surface it
+    /// instead of generically saying "missing".
     pub cjk_error: Option<String>,
 }
 
 impl Fonts {
-    /// Load fonts on demand. Inter is always returned. CJK is best-effort.
+    /// Load fonts on demand. Inter Variable is always returned.
+    /// Inter Bold + Noto Sans TC are best-effort.
     pub fn load() -> Result<Self, String> {
         let latin = FontVec::try_from_vec(INTER_BYTES.to_vec())
             .map_err(|e| format!("Bundled Inter font is invalid: {e}"))?;
+
+        let latin_bold = try_load_optional_font(LATIN_BOLD_FILENAMES);
 
         let mut cjk: Option<FontVec> = None;
         let mut cjk_error: Option<String> = None;
@@ -110,19 +146,22 @@ impl Fonts {
             }
         }
 
-        Ok(Self { latin, cjk, cjk_error })
+        Ok(Self {
+            latin,
+            latin_bold,
+            cjk,
+            cjk_error,
+        })
     }
 
     /// Returns true if `text` contains any character that requires a
-    /// CJK-aware font. Anything outside the basic Latin/punctuation range
-    /// is considered "CJK-or-other" — this is intentionally generous; the
-    /// failure mode (returning an error) is safer than silent tofu.
+    /// CJK-aware font.
     pub fn text_needs_cjk(text: &str) -> bool {
         text.chars().any(|c| (c as u32) > 0x024F && !c.is_ascii_whitespace())
     }
 
-    /// Pick the best font for the given text. Returns an error if CJK is
-    /// needed but not available — callers must surface this to the user.
+    /// Pick the best **regular** font for the given text. Returns an
+    /// error if CJK is needed but no CJK font is available.
     pub fn font_for<'a>(&'a self, text: &str) -> Result<&'a FontVec, String> {
         if Self::text_needs_cjk(text) {
             self.cjk.as_ref().ok_or_else(|| {
@@ -139,6 +178,20 @@ impl Fonts {
             Ok(&self.latin)
         }
     }
+
+    /// Pick the best **bold** font for the given text. `None` means
+    /// no real bold is available — caller should synthesize bold from
+    /// the regular font (see `engine::visible::render`).
+    ///
+    /// CJK bold is not yet wired (would need `NotoSansTC-Bold.otf`);
+    /// CJK text always falls back to synthetic bold over CJK regular.
+    pub fn bold_font_for<'a>(&'a self, text: &str) -> Option<&'a FontVec> {
+        if Self::text_needs_cjk(text) {
+            None
+        } else {
+            self.latin_bold.as_ref()
+        }
+    }
 }
 
 #[cfg(test)]
@@ -148,7 +201,6 @@ mod tests {
     #[test]
     fn inter_loads() {
         let fonts = Fonts::load().expect("inter must load");
-        // Inter must always succeed.
         let _ = &fonts.latin;
     }
 
@@ -165,6 +217,7 @@ mod tests {
     fn ascii_uses_latin_even_without_cjk() {
         let fonts = Fonts {
             latin: FontVec::try_from_vec(INTER_BYTES.to_vec()).unwrap(),
+            latin_bold: None,
             cjk: None,
             cjk_error: None,
         };
@@ -175,11 +228,37 @@ mod tests {
     fn cjk_without_font_errors_cleanly() {
         let fonts = Fonts {
             latin: FontVec::try_from_vec(INTER_BYTES.to_vec()).unwrap(),
+            latin_bold: None,
             cjk: None,
             cjk_error: Some("test missing".to_string()),
         };
         let err = fonts.font_for("僅供使用").unwrap_err();
         assert!(err.contains("NotoSansTC"));
         assert!(err.contains("test missing"));
+    }
+
+    #[test]
+    fn bold_font_for_ascii_when_no_bold_bundled_returns_none() {
+        let fonts = Fonts {
+            latin: FontVec::try_from_vec(INTER_BYTES.to_vec()).unwrap(),
+            latin_bold: None,
+            cjk: None,
+            cjk_error: None,
+        };
+        assert!(fonts.bold_font_for("Hello").is_none());
+    }
+
+    #[test]
+    fn bold_font_for_cjk_is_always_none_today() {
+        let fonts = Fonts {
+            latin: FontVec::try_from_vec(INTER_BYTES.to_vec()).unwrap(),
+            latin_bold: Some(FontVec::try_from_vec(INTER_BYTES.to_vec()).unwrap()),
+            cjk: None,
+            cjk_error: None,
+        };
+        // Even with a Latin bold file present, CJK text doesn't get a
+        // bold font — synthetic bold over CJK regular is the
+        // documented behaviour until NotoSansTC-Bold support lands.
+        assert!(fonts.bold_font_for("僅供").is_none());
     }
 }

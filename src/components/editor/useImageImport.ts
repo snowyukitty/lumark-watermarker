@@ -65,5 +65,29 @@ export function useImageImport(enableDrop = false) {
     }
   }, [addImages]);
 
-  return { openFiles };
+  /**
+   * Reopen a set of paths from the persisted Recent list. Returns the
+   * paths that failed to load so the caller can prune them from the
+   * persisted list (file deleted / moved since last session).
+   */
+  const reopenPaths = useCallback(
+    async (paths: string[]): Promise<string[]> => {
+      const supported = paths.filter(isSupportedImage);
+      if (supported.length === 0) return paths;
+      try {
+        const items = await loadImages(supported);
+        addImages(items);
+        // load_images silently skips files it can't open; the items
+        // it returns are the ones that succeeded.
+        const loaded = new Set(items.map((it) => it.path));
+        return paths.filter((p) => !loaded.has(p));
+      } catch (err) {
+        console.error("Failed to reopen recent images:", err);
+        return paths;
+      }
+    },
+    [addImages]
+  );
+
+  return { openFiles, reopenPaths };
 }
