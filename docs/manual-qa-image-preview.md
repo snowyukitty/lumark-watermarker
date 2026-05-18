@@ -52,6 +52,29 @@ After B.2:
 | 11 | DevTools → Network tab during a fresh image load | Two requests to `http://asset.localhost/...` (the cached JPGs). No `file:///` URLs. No 403. | ☐ |
 | 12 | DevTools → Console after the fix | No `Refused to load the image` CSP errors. No `Failed to load resource: net::ERR_ACCESS_DENIED`. | ☐ |
 
+## Export-and-look (REQUIRED for engine / preview / asset-protocol changes)
+
+The above 12 items verify image *loading* and *layout*. They do NOT
+verify that the exported file matches the preview. The headless
+`pnpm check:ui-overflow` cannot do this either. The only way to catch
+the class of bug we shipped in B.3a (colour distortion and lost
+rotation) is to open the file with your eyes.
+
+| # | Test | Expected | Pass? |
+|---|------|----------|-------|
+| E1 | Pick a colourful image. Set visible text. Move the **Rotation** slider to -30°. Watch the preview. | Preview text rotates -30°. | ☐ |
+| E2 | Export. Open the exported PNG. | Exported text is rotated -30° to match the preview. | ☐ |
+| E3 | Set **Color** to a light grey (e.g. `#978282`) and **Opacity** to 19 %. Watch the preview. | Preview text is faint and grey. | ☐ |
+| E4 | Export. Open the exported file. | Exported text is the same faint grey — not black, not noticeably darker than the preview. | ☐ |
+| E5 | Set **Font size** to 80 and **Position** to bottom-right with **Margin** 24. Watch the preview. | Preview text sits in the bottom-right corner with ~24-px slider margin (scaled to image). | ☐ |
+| E6 | Export. Open the exported file. | Exported text occupies the same relative position and the same relative size as the preview. | ☐ |
+| E7 | Click the **Open folder** button on the Output page after export succeeds. | OS file manager opens to the destination folder. On Windows the file may be selected. | ☐ |
+
+If any of E1–E6 fail, the preview-and-export contract has regressed
+and the change should NOT be marked done. The contract lives in
+`src-tauri/src/engine/visible.rs` (top-of-file comment) and is
+mirrored in `src/components/editor/PreviewCanvas.tsx`.
+
 ## Where the cache lives
 
 | OS | Path |
