@@ -96,7 +96,10 @@ export const PreviewCanvas: React.FC = () => {
       overflowWrap: "break-word",
       pointerEvents: "none",
       userSelect: "none",
-      textShadow: `${Math.max(1, effectiveFontPx / 32)}px ${Math.max(1, effectiveFontPx / 32)}px ${Math.max(2, effectiveFontPx / 16)}px rgba(0,0,0,0.42)`,
+      // No text-shadow: the Rust export does not add one, and a
+      // semi-transparent black shadow at low foreground opacity drags
+      // the visible colour toward black. Keep both sides plain so they
+      // match pixel-for-pixel.
     };
   }, [
     config.color,

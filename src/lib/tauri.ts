@@ -51,6 +51,15 @@ export async function openFolderDialog(): Promise<string | null> {
 }
 
 /**
+ * Reveal a path in the OS file manager. For files, the parent folder
+ * is opened with the file highlighted (Windows / macOS) or just the
+ * parent folder (Linux, which has no "reveal file" semantic).
+ */
+export async function revealInOs(path: string): Promise<void> {
+  return invoke<void>("reveal_in_os", { path });
+}
+
+/**
  * Apply visible watermark to a single image and write the result.
  * Milestone B: real Rust call.
  */

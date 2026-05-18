@@ -96,7 +96,7 @@ export const Workspace: React.FC = () => {
                   onClick={() => selectImage(img.path)}
                   title={img.name}
                   className={cn(
-                    "group relative flex w-full min-w-0 items-center gap-2.5 rounded-[var(--r-3)] px-2 py-1.5 text-left transition-colors",
+                    "group relative flex w-full min-w-0 items-start gap-2.5 rounded-[var(--r-3)] px-2 py-2 pr-7 text-left transition-colors",
                     active
                       ? "bg-[hsl(var(--color-surface))] shadow-[var(--depth-1)]"
                       : "hover:bg-[hsl(var(--color-surface-hover))]"
@@ -113,8 +113,12 @@ export const Workspace: React.FC = () => {
                   </div>
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <p
-                      className="min-w-0 truncate text-left text-[12px] font-medium text-[hsl(var(--color-text))]"
+                      className="min-w-0 text-left text-[12px] font-medium leading-[1.35] text-[hsl(var(--color-text))]"
                       style={{
+                        display: "-webkit-box",
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: "vertical",
+                        overflow: "hidden",
                         wordBreak: "break-all",
                       }}
                     >
@@ -124,17 +128,19 @@ export const Workspace: React.FC = () => {
                       {img.width}×{img.height} · {formatFileSize(img.size)}
                     </p>
                   </div>
-                  <button
-                    type="button"
+                  {/* Absolute so it never reserves space; appears on hover. */}
+                  <span
+                    role="button"
+                    aria-label={t("workspace.remove")}
+                    title={t("workspace.remove")}
                     onClick={(e) => {
                       e.stopPropagation();
                       removeImage(img.path);
                     }}
-                    title={t("workspace.remove")}
-                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[var(--r-2)] text-[hsl(var(--color-text-3))] opacity-0 transition-all hover:bg-[hsl(var(--color-danger-tint))] hover:text-[hsl(var(--color-danger))] group-hover:opacity-100"
+                    className="absolute right-1.5 top-1.5 flex h-5 w-5 cursor-pointer items-center justify-center rounded-[var(--r-2)] bg-[hsl(var(--color-surface)/0.9)] text-[hsl(var(--color-text-3))] opacity-0 backdrop-blur-sm transition-opacity hover:text-[hsl(var(--color-danger))] group-hover:opacity-100"
                   >
                     <X size={11} />
-                  </button>
+                  </span>
                 </button>
               </li>
             );

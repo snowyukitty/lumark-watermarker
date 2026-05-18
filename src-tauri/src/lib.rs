@@ -1,7 +1,7 @@
 mod commands;
 pub mod engine;
 
-use commands::{batch, images, visible_watermark};
+use commands::{batch, images, reveal, visible_watermark};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -11,6 +11,7 @@ pub fn run() {
             images::load_images,
             visible_watermark::apply_visible_watermark,
             batch::process_batch,
+            reveal::reveal_in_os,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Lumark");

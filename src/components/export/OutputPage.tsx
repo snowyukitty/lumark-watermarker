@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo } from "react";
 import { useLumarkStore } from "../../lib/store";
-import { openFolderDialog } from "../../lib/tauri";
+import { openFolderDialog, revealInOs } from "../../lib/tauri";
 import { useExport } from "../../lib/useExport";
 import { Select } from "../ui/Select";
 import { Slider } from "../ui/Slider";
@@ -10,7 +10,13 @@ import { Button } from "../ui/Button";
 import { useT } from "../../lib/i18n";
 import { cn } from "../../lib/utils";
 import type { OutputFormat, FilenameRule } from "../../lib/types";
-import { AlertTriangle, Check, FolderOpen, Loader2 } from "lucide-react";
+import {
+  AlertTriangle,
+  Check,
+  ExternalLink,
+  FolderOpen,
+  Loader2,
+} from "lucide-react";
 
 const FILENAME_OPTIONS = [
   { value: "original_lumark", label: "{original}_lumark" },
@@ -108,7 +114,7 @@ export const OutputPage: React.FC = () => {
           </div>
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <div className="field-surface flex h-9 flex-1 items-center rounded-[var(--r-3)] px-3 text-[13px] text-[hsl(var(--color-text))]">
-              <span className="truncate">
+              <span className="truncate" title={config.outputDir || ""}>
                 {config.outputDir || (
                   <span className="text-[hsl(var(--color-text-4))]">
                     {t("output.notSelected")}
@@ -116,6 +122,20 @@ export const OutputPage: React.FC = () => {
                 )}
               </span>
             </div>
+            {config.outputDir && (
+              <Button
+                variant="secondary"
+                size="md"
+                title={t("export.openFolder")}
+                onClick={() => {
+                  revealInOs(config.outputDir).catch((e) =>
+                    console.error("reveal failed:", e)
+                  );
+                }}
+              >
+                <ExternalLink size={13} />
+              </Button>
+            )}
             <Button variant="secondary" size="md" onClick={handlePickFolder}>
               <FolderOpen size={13} />
               {t("output.choose")}
@@ -354,10 +374,24 @@ export const OutputPage: React.FC = () => {
               )}
             </ul>
             {hasResults && !exporting && (
-              <div className="mt-3 flex items-center gap-2">
+              <div className="mt-3 flex flex-wrap items-center gap-2">
                 <Button variant="ghost" size="sm" onClick={clearExportRun}>
                   {t("export.clearResults")}
                 </Button>
+                {okCount > 0 && config.outputDir && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      revealInOs(config.outputDir).catch((e) =>
+                        console.error("reveal failed:", e)
+                      );
+                    }}
+                  >
+                    <ExternalLink size={11} />
+                    {t("export.openFolder")}
+                  </Button>
+                )}
                 {eligibility.ok && (
                   <Button variant="secondary" size="sm" onClick={startExport}>
                     {t("export.runAgain")}
