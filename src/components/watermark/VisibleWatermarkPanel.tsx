@@ -31,7 +31,6 @@ export const VisibleWatermarkPanel: React.FC = () => {
             value={config.fontSize}
             min={12}
             max={120}
-            unit="px"
             onChange={(v) => setConfig({ fontSize: v })}
           />
 
@@ -98,7 +97,6 @@ export const VisibleWatermarkPanel: React.FC = () => {
               value={config.margin}
               min={0}
               max={100}
-              unit="px"
               onChange={(v) => setConfig({ margin: v })}
             />
           </div>

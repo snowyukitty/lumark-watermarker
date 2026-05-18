@@ -1,10 +1,24 @@
-import React, { useMemo, useState, useEffect } from "react";
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { useLumarkStore } from "../../lib/store";
 import type { WatermarkPosition } from "../../lib/types";
 import { formatFileSize } from "../../lib/utils";
 import { useT } from "../../lib/i18n";
 import { ImageOff, ImageIcon } from "lucide-react";
+
+/**
+ * Reference short-edge length used to scale font_size / margin slider
+ * values consistently across the CSS preview and the Rust export
+ * engine. MUST match `REFERENCE_EDGE` in
+ * `src-tauri/src/engine/visible.rs` — keep both in sync.
+ */
+const REFERENCE_EDGE = 1000;
 
 function positionToStyle(
   position: WatermarkPosition,
@@ -30,22 +44,47 @@ export const PreviewCanvas: React.FC = () => {
   const config = useLumarkStore((s) => s.visibleConfig);
   const t = useT();
   const [loadError, setLoadError] = useState(false);
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  const [displaySize, setDisplaySize] = useState({ w: 0, h: 0 });
 
   const selectedImage = useMemo(
     () => images.find((img) => img.path === selectedPath),
     [images, selectedPath]
   );
 
-  // Reset the error flag whenever the user switches images.
   useEffect(() => {
     setLoadError(false);
   }, [selectedImage?.previewPath, selectedImage?.path]);
 
+  // Track the displayed image's actual on-screen size so the overlay can
+  // scale by it. This is the missing piece that made the preview and the
+  // export drift apart — the engine scales by the image's short edge in
+  // image pixels, so the preview must scale by the *displayed* short
+  // edge in CSS pixels.
+  useLayoutEffect(() => {
+    const el = imgRef.current;
+    if (!el) return;
+    const measure = () =>
+      setDisplaySize({ w: el.clientWidth, h: el.clientHeight });
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [selectedImage?.previewPath]);
+
+  // Effective px = slider × (display short edge / REFERENCE_EDGE).
+  const displayShortEdge = Math.min(displaySize.w, displaySize.h);
+  const scaleFactor = displayShortEdge > 0
+    ? displayShortEdge / REFERENCE_EDGE
+    : 0;
+  const effectiveFontPx = Math.max(1, config.fontSize * scaleFactor);
+  const effectiveMarginPx = Math.max(0, config.margin * scaleFactor);
+
   const watermarkStyle = useMemo((): React.CSSProperties => {
-    const pos = positionToStyle(config.position, config.margin);
+    const pos = positionToStyle(config.position, effectiveMarginPx);
     return {
       ...pos,
-      fontSize: `${config.fontSize}px`,
+      fontSize: `${effectiveFontPx}px`,
       color: config.color,
       opacity: config.opacity / 100,
       transform: `${pos.transform ?? ""} rotate(${config.rotation}deg)`.trim(),
@@ -53,13 +92,20 @@ export const PreviewCanvas: React.FC = () => {
       textAlign: "center",
       fontWeight: 700,
       lineHeight: 1.2,
-      maxWidth: `calc(100% - ${Math.max(config.margin * 2, 24)}px)`,
+      maxWidth: `calc(100% - ${Math.max(effectiveMarginPx * 2, 24)}px)`,
       overflowWrap: "break-word",
       pointerEvents: "none",
       userSelect: "none",
-      textShadow: "0 1px 4px rgba(0,0,0,0.32)",
+      textShadow: `${Math.max(1, effectiveFontPx / 32)}px ${Math.max(1, effectiveFontPx / 32)}px ${Math.max(2, effectiveFontPx / 16)}px rgba(0,0,0,0.42)`,
     };
-  }, [config]);
+  }, [
+    config.color,
+    config.opacity,
+    config.position,
+    config.rotation,
+    effectiveFontPx,
+    effectiveMarginPx,
+  ]);
 
   if (!selectedImage) {
     return (
@@ -72,11 +118,6 @@ export const PreviewCanvas: React.FC = () => {
     );
   }
 
-  // The webview can only load files inside the asset-protocol scope
-  // ($APPCACHE/**). The Rust load_images command writes a JPG preview
-  // into that cache and reports its absolute path back as previewPath.
-  // If that path is missing for any reason, fall back to a graceful
-  // error state (never a broken-image icon).
   const previewSrc = selectedImage.previewPath
     ? convertFileSrc(selectedImage.previewPath)
     : null;
@@ -101,13 +142,14 @@ export const PreviewCanvas: React.FC = () => {
           <div className="relative inline-block max-h-full max-w-full overflow-hidden rounded-[var(--r-4)] bg-[hsl(var(--color-surface))] shadow-[var(--depth-3)]">
             <div className="relative checkerboard">
               <img
+                ref={imgRef}
                 src={previewSrc}
                 alt={selectedImage.name}
                 className="block max-h-[calc(100vh-180px)] max-w-full object-contain"
                 draggable={false}
                 onError={() => setLoadError(true)}
               />
-              {config.visibleMarkText && (
+              {config.visibleMarkText && scaleFactor > 0 && (
                 <div style={watermarkStyle}>{config.visibleMarkText}</div>
               )}
             </div>

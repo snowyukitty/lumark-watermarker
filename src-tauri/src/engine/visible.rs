@@ -17,6 +17,27 @@ use image::{DynamicImage, Rgba, RgbaImage};
 use imageproc::drawing::{draw_text_mut, text_size};
 use serde::{Deserialize, Serialize};
 
+/// The reference short-edge length the slider's font-size / margin values
+/// are anchored to. Picking 1000 means: a `font_size: 32` looks like
+/// 32 px on a 1000 × N image, 64 px on a 2000 × N image, 16 px on a
+/// 500 × N image — and matches what the user saw in the CSS preview.
+///
+/// This is the universal pattern across ImageMagick
+/// (`%[fx:min(w,h)*N/100]`), Lightroom's Proportional Size slider, and
+/// Pillow watermark recipes. Without it the export looks completely
+/// different from the preview, which a user reported as "the output
+/// image style is completely different from what was displayed".
+pub const REFERENCE_EDGE: f32 = 1000.0;
+
+/// Scale a slider value (font_size / margin) by the image's shorter edge
+/// against `REFERENCE_EDGE`. Returns at least 1 so a degenerate input
+/// can't make text disappear entirely.
+fn scale_to_image(slider: u32, image_w: u32, image_h: u32) -> u32 {
+    let short = image_w.min(image_h) as f32;
+    let scaled = (slider as f32) * (short / REFERENCE_EDGE);
+    scaled.round().max(1.0) as u32
+}
+
 /// Nine-grid placement, matching the frontend `WatermarkPosition` type.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -157,9 +178,19 @@ pub fn render(
 
     let (img_w, img_h) = (canvas.width(), canvas.height());
 
+    // Reinterpret the slider values as "reference-1000 px" so a 32 picked
+    // on the preview maps to 32 px on a 1000-px-short-edge image and
+    // scales up/down for larger/smaller sources. Without this the export
+    // would render at literal absolute pixels and look wildly different
+    // from what the user saw in the CSS overlay.
+    let effective_font = scale_to_image(config.font_size, img_w, img_h);
+    let effective_margin = scale_to_image(config.margin, img_w, img_h);
+    // Shadow offset scales the same way so it stays visible at all sizes.
+    let shadow_offset = (effective_font as f32 / 32.0).round().max(1.0) as i32;
+
     let scale = PxScale {
-        x: config.font_size as f32,
-        y: config.font_size as f32,
+        x: effective_font as f32,
+        y: effective_font as f32,
     };
 
     let (text_w, text_h, line_h) = measure_block(font, scale, &config.visible_mark_text);
@@ -170,13 +201,18 @@ pub fn render(
         text_w,
         text_h,
         config.position,
-        config.margin,
+        effective_margin,
     );
 
     // Apply opacity to the colour alpha channel. Opacity is 0–100.
     let mut rgba = parse_hex_color(&config.color);
     let opacity_clamped = config.opacity.min(100);
     rgba.0[3] = ((opacity_clamped as f32 / 100.0) * 255.0).round() as u8;
+
+    // Soft drop shadow matches the CSS preview's text-shadow so the
+    // exported file reads the same against busy / light backgrounds.
+    let shadow_alpha = ((opacity_clamped as f32 / 100.0) * 110.0).round() as u8;
+    let shadow_rgba = Rgba([0, 0, 0, shadow_alpha]);
 
     // Draw each line on its own row.
     for (i, line) in config.visible_mark_text.split('\n').enumerate() {
@@ -203,6 +239,17 @@ pub fn render(
             _ => origin_x,
         };
 
+        // Shadow pass first.
+        draw_text_mut(
+            &mut canvas,
+            shadow_rgba,
+            line_x + shadow_offset,
+            line_y + shadow_offset,
+            scale,
+            font,
+            line,
+        );
+        // Foreground pass on top.
         draw_text_mut(&mut canvas, rgba, line_x, line_y, scale, font, line);
     }
 
@@ -316,8 +363,10 @@ mod tests {
     #[test]
     fn render_ascii_changes_pixels() {
         let font = crate::engine::fonts::Fonts::load().unwrap().latin;
+        // Realistic image size: short edge 800 → font scales 32 → 26 px
+        // which is large enough to leave visible glyphs.
         let img = DynamicImage::ImageRgba8(RgbaImage::from_pixel(
-            200, 80, Rgba([255, 255, 255, 255]),
+            1200, 800, Rgba([255, 255, 255, 255]),
         ));
         let cfg = VisibleConfig {
             visible_mark_text: "Lumark".to_string(),
@@ -329,7 +378,6 @@ mod tests {
             margin: 8,
         };
         let out = render(&img, &cfg, &font).unwrap();
-        // At least one pixel must no longer be pure white.
         let mut darkened = false;
         for p in out.pixels() {
             if p.0 != [255, 255, 255, 255] {
@@ -338,5 +386,35 @@ mod tests {
             }
         }
         assert!(darkened, "expected glyphs to leave dark pixels");
+    }
+
+    #[test]
+    fn scale_to_image_matches_reference_at_1000px() {
+        // At the reference dimension, slider value == effective px.
+        assert_eq!(scale_to_image(32, 1000, 1000), 32);
+        assert_eq!(scale_to_image(32, 1500, 1000), 32); // short edge is 1000
+    }
+
+    #[test]
+    fn scale_to_image_scales_up_for_larger_images() {
+        // 2000-px short edge → 2x the slider value.
+        assert_eq!(scale_to_image(32, 2000, 2400), 64);
+        // 4000-px short edge → 4x.
+        assert_eq!(scale_to_image(20, 4000, 6000), 80);
+    }
+
+    #[test]
+    fn scale_to_image_scales_down_for_smaller_images() {
+        // 500-px short edge → half the slider value.
+        assert_eq!(scale_to_image(32, 500, 800), 16);
+    }
+
+    #[test]
+    fn scale_to_image_never_collapses_to_zero() {
+        // A tiny image must still render *something* rather than skip
+        // rendering silently.
+        assert_eq!(scale_to_image(32, 50, 50), 2);
+        assert_eq!(scale_to_image(1, 100, 100), 1);
+        assert_eq!(scale_to_image(0, 100, 100), 1);
     }
 }
