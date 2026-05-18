@@ -105,8 +105,17 @@ const en: Dict = {
   "presets.title": "A vocabulary for watermarks",
   "presets.body":
     "Each preset fills the visible mark and hidden mark together, using your local token values.",
+  "presets.howItWorksTitle": "How presets work",
+  "presets.how1":
+    "A preset pairs a visible mark template with a hidden mark template, plus suggested style defaults.",
+  "presets.how2":
+    "Apply fills the templates with your token values and copies the style into your workspace.",
+  "presets.how3":
+    "After Apply, Lumark opens the Workspace so you can review the result on your image.",
   "presets.tokenValues": "Token values",
   "presets.tokenHint": "Stored on this device",
+  "presets.tokensExplainer":
+    "Fill the fields you'll use. Empty tokens stay as literal {purpose} placeholders in the preview, so you can spot missing values before applying.",
   "presets.apply": "Apply",
   "presets.applied": "Applied",
   "presets.visible": "Visible",
@@ -118,6 +127,14 @@ const en: Dict = {
   "presets.cat.protection": "Protection",
   "presets.cat.social": "Social",
   "presets.cat.custom": "Custom",
+  "presets.cat.verificationDesc":
+    "Stamps for identity checks, contracts, banking, and visa workflows. Large, high-opacity, centered.",
+  "presets.cat.protectionDesc":
+    "Quiet copyright marks for portfolios and creator work.",
+  "presets.cat.socialDesc":
+    "Lightweight handle marks for social posts.",
+  "presets.cat.customDesc":
+    "Custom presets you save yourself (a Save-as-preset UI lands later).",
 
   // Token field labels
   "token.purpose": "Purpose",
@@ -299,8 +316,17 @@ const ja: Dict = {
   "presets.title": "透かしのための語彙集",
   "presets.body":
     "各プリセットは、ローカルに保存された Token 値を使って、表示透かしと非表示透かしを同時に埋めます。",
+  "presets.howItWorksTitle": "プリセットの仕組み",
+  "presets.how1":
+    "プリセットは「表示透かしのテンプレート」と「非表示透かしのテンプレート」、それに推奨スタイルの組み合わせです。",
+  "presets.how2":
+    "「適用」を押すと、Token の値がテンプレートに差し込まれ、スタイルがワークスペースにコピーされます。",
+  "presets.how3":
+    "適用後は自動的にワークスペースが開き、画像上で結果を確認できます。",
   "presets.tokenValues": "Token の値",
   "presets.tokenHint": "この端末に保存されます",
+  "presets.tokensExplainer":
+    "必要な項目だけ入力してください。未入力の Token はプレビュー上で {purpose} のような原文のまま表示されるため、抜け漏れに気付きやすくなります。",
   "presets.apply": "適用",
   "presets.applied": "適用済み",
   "presets.visible": "表示",
@@ -312,6 +338,14 @@ const ja: Dict = {
   "presets.cat.protection": "作品保護",
   "presets.cat.social": "SNS 投稿",
   "presets.cat.custom": "カスタム",
+  "presets.cat.verificationDesc":
+    "本人確認、契約書、口座開設、ビザ申請などの用途。大きく・高不透明度・中央配置。",
+  "presets.cat.protectionDesc":
+    "ポートフォリオやクリエイター向けの控えめな著作権表示。",
+  "presets.cat.socialDesc":
+    "SNS 投稿向けの軽いハンドル表記。",
+  "presets.cat.customDesc":
+    "あなたが保存したカスタムプリセット(保存 UI は後日対応予定)。",
 
   // Token field labels
   "token.purpose": "用途",
@@ -498,8 +532,17 @@ const zhTW: Dict = {
   "presets.title": "為浮水印準備的範本語言",
   "presets.body":
     "每個範本會用你在本機輸入的 Token,同時填入可見浮水印與隱藏浮水印。",
+  "presets.howItWorksTitle": "預設範本怎麼運作",
+  "presets.how1":
+    "每個範本由「可見浮水印模板」與「隱藏浮水印模板」搭配建議的樣式組成。",
+  "presets.how2":
+    "套用時,Token 值會填入模板,樣式則複製到你的工作區。",
+  "presets.how3":
+    "套用後 Lumark 會自動切到工作區,讓你在圖片上檢視結果。",
   "presets.tokenValues": "Token 值",
   "presets.tokenHint": "保存在這部裝置上",
+  "presets.tokensExplainer":
+    "只填你會用到的欄位。沒填的 Token 在預覽中會以 {purpose} 等原樣顯示,方便檢查是否遺漏。",
   "presets.apply": "套用",
   "presets.applied": "已套用",
   "presets.visible": "可見",
@@ -511,6 +554,14 @@ const zhTW: Dict = {
   "presets.cat.protection": "作品保護",
   "presets.cat.social": "社群媒體",
   "presets.cat.custom": "自訂",
+  "presets.cat.verificationDesc":
+    "用於身份驗證、合約、開戶與簽證等流程。字級較大、不透明度高、置中。",
+  "presets.cat.protectionDesc":
+    "適合作品集與創作者使用的低調著作權標示。",
+  "presets.cat.socialDesc":
+    "社群貼文常見的輕量帳號標示。",
+  "presets.cat.customDesc":
+    "你自己保存的自訂範本(保存 UI 將於後續版本提供)。",
 
   // Token field labels
   "token.purpose": "用途",
@@ -691,8 +742,17 @@ const zhCN: Dict = {
   "presets.title": "为水印准备的模板语言",
   "presets.body":
     "每个模板都会用你在本地输入的 Token,同时填入可见水印与隐藏水印。",
+  "presets.howItWorksTitle": "预设模板如何运作",
+  "presets.how1":
+    "每个模板由「可见水印模板」与「隐藏水印模板」搭配建议的样式组成。",
+  "presets.how2":
+    "应用时,Token 值会填入模板,样式则复制到你的工作区。",
+  "presets.how3":
+    "应用后 Lumark 会自动切换到工作区,让你在图片上查看结果。",
   "presets.tokenValues": "Token 值",
   "presets.tokenHint": "保存在这台设备上",
+  "presets.tokensExplainer":
+    "只填你会用到的字段。未填的 Token 在预览中会以 {purpose} 等原样显示,方便检查是否遗漏。",
   "presets.apply": "应用",
   "presets.applied": "已应用",
   "presets.visible": "可见",
@@ -704,6 +764,14 @@ const zhCN: Dict = {
   "presets.cat.protection": "作品保护",
   "presets.cat.social": "社交媒体",
   "presets.cat.custom": "自定义",
+  "presets.cat.verificationDesc":
+    "用于身份验证、合约、开户和签证等流程。字号较大、不透明度高、居中。",
+  "presets.cat.protectionDesc":
+    "适合作品集与创作者使用的低调版权标示。",
+  "presets.cat.socialDesc":
+    "社交平台贴文常见的轻量账号标示。",
+  "presets.cat.customDesc":
+    "你自己保存的自定义模板(保存 UI 将于后续版本提供)。",
 
   // Token field labels
   "token.purpose": "用途",

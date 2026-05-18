@@ -212,41 +212,37 @@ We surveyed eight tools across desktop, web, mobile, and CLI:
 Numbered by sprint, not by ticket — each item is sized so an engineer
 can pick it up cold.
 
-### 3.A — Next sprint (B.3, "make-it-feel-finished")
+### 3.A — Next sprint (B.3+, "make-it-feel-finished")
 
-**A1. Compact thumbnail strip (P0).**
-Replace the 4:3 cover-cropped card with a horizontal row:
-60×60 square thumb (object-contain so the whole image shows), then
-filename (2-line clamp) + dimensions + size to the right. Tooltip on
-hover shows full filename. Visually similar to Finder's column view.
-Drop strip width to ~240 px so the thumb has room.
+**A1. Compact thumbnail strip (P0). — ✅ Shipped in B.3a/b.**
+The 4:3 cover-cropped card was replaced with a 48×48 `object-contain`
+row + 2-line filename clamp + `title` tooltip in
+`src/components/editor/Workspace.tsx`. Reads as a quick switcher
+rather than a gallery of cards.
 
-**A2. Presets page documentation pass (P0).**
-Add to the top of `PresetList`:
-- A "How presets work" section: 3 short paragraphs explaining
-  preset = (visible template, hidden template, style defaults); token
-  substitution; what Apply does and where to see the result.
-- A category description under each `Verification / Protection /
-  Social / Custom` header (one sentence each).
-- A "Tokens" explainer card above the token-values inputs: "Fill the
-  fields you need. Empty fields stay as `{purpose}` literals so you
-  can spot missing values."
-- After Apply, navigate to the Workspace automatically (or show a
-  big toast linking there).
+**A2. Presets page documentation pass (P0). — ✅ Shipped in B.5
+(2026-05-19).** Added a "How presets work" 3-step ordered list,
+a token explainer above the token-values grid, and a one-line
+description under each category header in `PresetList.tsx`, with
+parallel copy in en / ja / zh-TW / zh-CN. Apply now auto-navigates
+to the Workspace after a brief "Applied" pill flash.
 
-**A3. Real preset preview thumbnails (P0).**
+**A3. Real preset preview thumbnails (P0). — Next.**
 Reuse the engine to render each preset onto a 240×160 generic sample
 PNG once at startup (cached in `$APPCACHE/preset-previews/`). Display
-the cached PNG on each preset card. This is the single biggest UX
-improvement available.
+the cached PNG on each preset card. This is the single biggest
+remaining UX improvement after A2.
 
-**A4. Filename clamp + tooltip (P1).**
-Two-line clamp on filenames; full name in `title` attribute. Apply
-in Workspace, Output, and preview footer.
+**A4. Filename clamp + tooltip (P1). — ✅ Done in Workspace; pending
+audit elsewhere.** `Workspace.tsx` already 2-line clamps with full
+name in `title`. Output result list and any other filename surface
+should be confirmed before this item is fully closed.
 
-**A5. "Preview-only" badge next to Rotation slider (P1).**
-Reuse the `Badge` component. Wording: "preview-only · upright on
-export". Honest, costs nothing, removes a surprise.
+**A5. "Preview-only" badge next to Rotation slider (P1). — Obsolete.**
+B.3b made rotation real in the export (`rotate_about_center` +
+buffer composite in `engine/visible.rs::render`). The CSS preview
+and the Rust export now match. A "preview-only" badge would
+mislead users.
 
 **A6. Keyboard shortcuts (P1).**
 Cmd+O = Browse, Cmd+E = Export (when eligible), Cmd+1/2/3/4 = sidebar

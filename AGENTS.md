@@ -8,7 +8,8 @@ React, TypeScript, Tailwind CSS v4, Rust, and pnpm.
 **Current status:** v0.1 **preview-alpha** + bug-fix series. Milestone
 A (scaffold), Milestone B (real visible-watermark export), B.2 (image
 preview pipeline), B.3a–e (export visual fidelity and diagnostics),
-and B.4 (persistence + recent files + optional Inter Bold) are
+B.4 (persistence + recent files + optional Inter Bold), and B.5
+(Presets page documentation pass + post-Apply navigation) are
 shipped. Milestone C (invisible watermark embed/extract) is **not
 started** and must not be started without explicit approval.
 
@@ -91,6 +92,18 @@ When resuming work, read in this order:
 - Reset preferences button on Settings.
 - Optional `Inter-Bold.ttf` runtime drop-in for pixel-accurate weight;
   synthetic bold remains the fallback.
+
+### Milestone B.5 — Presets documentation pass
+
+- "How presets work" 3-step ordered list, token explainer above the
+  token-values grid, and a one-line description under each preset
+  category (`PresetList.tsx`).
+- Apply now auto-navigates to the Workspace so the user sees the
+  watermark land on their image rather than guessing whether it
+  worked.
+- All copy translated across en / ja / zh-TW / zh-CN.
+- Roadmap doc refreshed: A1 marked shipped, A5 marked obsolete
+  (B.3b made rotation real on export).
 
 ### Milestone C — Not started
 

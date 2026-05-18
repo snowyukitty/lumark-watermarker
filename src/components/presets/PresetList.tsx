@@ -13,6 +13,7 @@ export const PresetList: React.FC = () => {
   const setTokenValues = useLumarkStore((s) => s.setTokenValues);
   const setVisibleConfig = useLumarkStore((s) => s.setVisibleConfig);
   const setInvisibleConfig = useLumarkStore((s) => s.setInvisibleConfig);
+  const setSidebarPanel = useLumarkStore((s) => s.setSidebarPanel);
   const t = useT();
 
   const [appliedPreset, setAppliedPreset] = useState<string | null>(null);
@@ -40,8 +41,12 @@ export const PresetList: React.FC = () => {
 
       setAppliedPreset(preset.id);
       setTimeout(() => setAppliedPreset(null), 1800);
+      // Brief delay so the user sees the "Applied" pill flash, then
+      // jump to the Workspace so they can see the watermark land on
+      // their image rather than guessing the action took effect.
+      setTimeout(() => setSidebarPanel("workspace"), 420);
     },
-    [tokenValues, setVisibleConfig, setInvisibleConfig]
+    [tokenValues, setVisibleConfig, setInvisibleConfig, setSidebarPanel]
   );
 
   return (
@@ -54,11 +59,28 @@ export const PresetList: React.FC = () => {
         </p>
       </header>
 
+      <section className="mt-8">
+        <h2 className="t-h2 mb-3">{t("presets.howItWorksTitle")}</h2>
+        <ol className="flex max-w-[600px] flex-col gap-2 text-[13px] leading-[1.6] text-[hsl(var(--color-text-2))]">
+          {(["how1", "how2", "how3"] as const).map((key, idx) => (
+            <li key={key} className="flex gap-3">
+              <span className="t-num mt-[3px] shrink-0 text-[11px] text-[hsl(var(--color-text-4))]">
+                {String(idx + 1).padStart(2, "0")}
+              </span>
+              <span>{t(`presets.${key}`)}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
       <section className="mt-10">
         <div className="mb-3 flex items-baseline justify-between gap-3">
           <h2 className="t-h2">{t("presets.tokenValues")}</h2>
           <span className="t-meta text-[11.5px]">{t("presets.tokenHint")}</span>
         </div>
+        <p className="mb-4 max-w-[600px] text-[12.5px] leading-[1.6] text-[hsl(var(--color-text-3))]">
+          {t("presets.tokensExplainer")}
+        </p>
         <div className="grid grid-cols-2 gap-3 min-[760px]:grid-cols-3 min-[1280px]:grid-cols-5">
           {(Object.keys(TOKEN_DEFINITIONS) as TokenField[]).map((field) => (
             <Input
@@ -75,12 +97,15 @@ export const PresetList: React.FC = () => {
       <div className="mt-10 flex flex-col gap-8">
         {Object.entries(grouped).map(([category, categoryPresets]) => (
           <section key={category} className="flex flex-col">
-            <div className="mb-2 flex items-baseline gap-2">
+            <div className="mb-1.5 flex items-baseline gap-2">
               <h3 className="t-h2">{t(`presets.cat.${category}`)}</h3>
               <span className="t-num text-[11.5px] text-[hsl(var(--color-text-4))]">
                 {categoryPresets.length}
               </span>
             </div>
+            <p className="mb-3 max-w-[600px] text-[12px] leading-[1.55] text-[hsl(var(--color-text-3))]">
+              {t(`presets.cat.${category}Desc`)}
+            </p>
 
             <ul className="pg-stack border-t border-[hsl(var(--color-hairline-soft))]">
               {categoryPresets.map((preset) => {
