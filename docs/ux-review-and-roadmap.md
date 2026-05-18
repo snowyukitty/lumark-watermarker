@@ -227,11 +227,17 @@ description under each category header in `PresetList.tsx`, with
 parallel copy in en / ja / zh-TW / zh-CN. Apply now auto-navigates
 to the Workspace after a brief "Applied" pill flash.
 
-**A3. Real preset preview thumbnails (P0). — Next.**
-Reuse the engine to render each preset onto a 240×160 generic sample
-PNG once at startup (cached in `$APPCACHE/preset-previews/`). Display
-the cached PNG on each preset card. This is the single biggest
-remaining UX improvement after A2.
+**A3. Real preset preview thumbnails (P0). — ✅ Shipped in B.6
+(2026-05-19).** New `render_preset_preview` Tauri command
+(`commands/preset_previews.rs`) renders each preset onto a
+deterministic 1000×667 warm-to-cool gradient sample via the existing
+`engine::visible::render`, cached at
+`$APPCACHE/com.lumark.app/preset-previews/<hash>.jpg`. Cache key
+includes a `SAMPLE_VERSION` constant so changing the sample design
+invalidates everything. `PresetList.tsx` shows an 88×48 chip per row
+with loading / ready / "Preview unavailable" states and re-renders
+on debounced token changes. Noto Sans TC TC subset (~ 5.7 MB) was
+bundled at the same time so CJK presets show out of the box.
 
 **A4. Filename clamp + tooltip (P1). — ✅ Done in Workspace; pending
 audit elsewhere.** `Workspace.tsx` already 2-line clamps with full

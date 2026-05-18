@@ -8,10 +8,11 @@ React, TypeScript, Tailwind CSS v4, Rust, and pnpm.
 **Current status:** v0.1 **preview-alpha** + bug-fix series. Milestone
 A (scaffold), Milestone B (real visible-watermark export), B.2 (image
 preview pipeline), B.3a–e (export visual fidelity and diagnostics),
-B.4 (persistence + recent files + optional Inter Bold), and B.5
-(Presets page documentation pass + post-Apply navigation) are
-shipped. Milestone C (invisible watermark embed/extract) is **not
-started** and must not be started without explicit approval.
+B.4 (persistence + recent files + optional Inter Bold), B.5 (Presets
+page documentation pass + post-Apply navigation), and B.6 (real
+preset preview thumbnails + bundled Noto Sans TC) are shipped.
+Milestone C (invisible watermark embed/extract) is **not started**
+and must not be started without explicit approval.
 
 When resuming work, read in this order:
 
@@ -44,10 +45,13 @@ When resuming work, read in this order:
 - The webview only loads files via the Tauri asset protocol scoped to
   `$APPCACHE/**` / `$APPDATA/**` / `$APPLOCALDATA/**`. **Never** feed
   an arbitrary user path into `convertFileSrc`.
-- Inter Variable is embedded at compile time; Noto Sans TC and
-  Inter Bold are **optional** runtime drop-ins in
-  `src-tauri/resources/fonts/`. If a CJK font is missing for CJK
-  text, return a clear error — no tofu.
+- Inter Variable is embedded at compile time. Noto Sans TC is
+  **bundled** in `src-tauri/resources/fonts/NotoSansTC-Regular.otf`
+  (SIL OFL v1.1; see `OFL.txt`); the engine still loads it at
+  runtime so it can be swapped or overridden. Inter Bold remains
+  an **optional** runtime drop-in. If a CJK font is missing or
+  unreadable when CJK text needs to be rendered, return a clear
+  error — no tofu.
 
 ## Milestone Boundaries
 
@@ -105,6 +109,24 @@ When resuming work, read in this order:
 - Roadmap doc refreshed: A1 marked shipped, A5 marked obsolete
   (B.3b made rotation real on export).
 
+### Milestone B.6 — Real preset preview thumbnails + bundled CJK
+
+- New `render_preset_preview` Tauri command (`commands/preset_previews.rs`)
+  renders each preset onto a deterministic 1000×667 warm-to-cool
+  gradient sample via the existing `engine::visible::render`. Cached
+  under `$APPCACHE/com.lumark.app/preset-previews/<hash>.jpg`. Hash
+  mixes the preset id, substituted text, every config field, and a
+  `SAMPLE_VERSION` constant. Cache hits are O(1).
+- `PresetList.tsx` shows an 88×48 preview chip on each row; loading
+  state is a soft pulse, error state shows "Preview unavailable".
+  Re-renders on debounced token changes.
+- **Noto Sans TC is now bundled** at
+  `src-tauri/resources/fonts/NotoSansTC-Regular.otf` (SIL OFL v1.1,
+  TC subset, ≈ 5.7 MB) so all 7 built-in CJK presets show real
+  previews out of the box. `tauri.conf.json` `bundle.resources`
+  ships the font + `OFL.txt` with packaged builds.
+- A3 in `docs/ux-review-and-roadmap.md` marked shipped.
+
 ### Milestone C — Not started
 
 - PNG-only invisible-watermark LSB prototype: embed + extract, CRC,
@@ -119,16 +141,16 @@ pnpm install --frozen-lockfile
 pnpm build                          # frontend prod build
 pnpm tauri dev                      # full app (rebuilds Rust on save)
 cd src-tauri ; cargo check          # type-check the Rust side
-cd src-tauri ; cargo test           # 49 / 49 currently pass
+cd src-tauri ; cargo test           # 58 / 58 currently pass
 pnpm check:ui-overflow              # headless 1280×800 + 1440×900 layout check
 ```
 
-## Verification baseline (as of 2026-05-19)
+## Verification baseline (as of 2026-05-19, after B.6)
 
 - `pnpm install --frozen-lockfile` passes.
 - `pnpm build` passes.
 - `cargo check` (src-tauri) passes.
-- `cargo test` (src-tauri) passes — **49 / 49**.
+- `cargo test` (src-tauri) passes — **58 / 58**.
 - `pnpm check:ui-overflow` clean at 1280×800 and 1440×900.
 - Manual image-preview + export QA: see
   `docs/manual-qa-image-preview.md`. **Required** after any change to

@@ -124,6 +124,20 @@ Cache files are named `<16-hex-hash>.jpg` where the hash mixes the
 canonical source path, the file size and the mtime. Editing the source
 on disk invalidates the cache automatically.
 
+## Preset previews (B.6)
+
+The Presets page now renders a real watermark preview chip per
+preset onto a generic 1000×667 gradient sample. These need a quick
+manual check after any change to the engine, the preset list, the
+sample generator, or `commands/preset_previews.rs`.
+
+| # | Test | Expected | Pass? |
+|---|------|----------|-------|
+| P1 | Open the Presets page on a fresh app (no token values filled in) | Each row shows an 88×48 chip with the preset's watermark rendered on a warm-to-cool gradient. The text uses `{purpose}` / `{name}` literals where tokens are empty. | ☐ |
+| P2 | Type a value into a token field (e.g. Purpose) | Affected previews re-render within ~300 ms; chip flashes to the loading pulse, then updates. | ☐ |
+| P3 | Inspect `%LOCALAPPDATA%\com.lumark.app\preset-previews\` | One `<16-hex>.jpg` per (preset, token-substituted text, config) combo. Editing tokens adds entries; doesn't clobber old ones. | ☐ |
+| P4 | Temporarily rename `src-tauri/resources/fonts/NotoSansTC-Regular.otf` to `.otf.bak` and restart `pnpm tauri dev`, then reload the Presets page | The 6 CJK presets show a "Preview unavailable" chip with the missing-font hint in the tooltip. The 1 Latin preset (Portfolio Protection / Social Post / etc.) still renders. Rename back. | ☐ |
+
 ## What did **not** change
 
 - No cloud upload.

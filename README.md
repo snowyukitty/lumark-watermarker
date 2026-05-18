@@ -70,18 +70,21 @@ the watermark, exporting, settings — read **`docs/usage-guide.md`**.
 See `docs/ux-review-and-roadmap.md` for the prioritised list of next
 steps.
 
-## Optional font drop-ins
+## Fonts
 
-Both are free downloads from Google Fonts. Lumark uses them at
-runtime if present, falls back honestly if absent. Drop them in
-`src-tauri/resources/fonts/` and restart `pnpm tauri dev`.
+Inter Variable (Latin) is embedded at compile time. The
+Traditional-Chinese subset of Noto Sans TC is **bundled** in
+`src-tauri/resources/fonts/NotoSansTC-Regular.otf` under the SIL
+Open Font License v1.1 (see `OFL.txt`) so CJK text renders out of
+the box. One optional runtime drop-in:
 
 | File | What you gain |
 |---|---|
 | `Inter-Bold.ttf` | Pixel-accurate bold weight in the export. Without it the engine uses synthetic bold (2-pass +1-px offset over Inter Regular). |
-| `NotoSansTC-Regular.otf` | CJK rendering (中文 / 日本語 / 한국어). Without it CJK text returns a clear error instead of drawing tofu. |
 
-Download links + drop-in details in
+You can also replace `NotoSansTC-Regular.otf` with a different CJK
+font using the same filename. Drop the file, restart `pnpm tauri
+dev`, done. Download links + override details in
 `src-tauri/resources/fonts/README.md`.
 
 ---

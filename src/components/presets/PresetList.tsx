@@ -1,11 +1,22 @@
-import React, { useCallback, useMemo, useState } from "react";
-import { useLumarkStore } from "../../lib/store";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { convertFileSrc } from "@tauri-apps/api/core";
+import { useLumarkStore, defaultVisibleConfig } from "../../lib/store";
 import { replaceTokens, TOKEN_DEFINITIONS } from "../../lib/tokens";
+import { renderPresetPreview } from "../../lib/tauri";
 import { Input } from "../ui/Input";
 import { useT } from "../../lib/i18n";
 import { cn } from "../../lib/utils";
-import type { WatermarkPreset, TokenField } from "../../lib/types";
+import type {
+  WatermarkPreset,
+  TokenField,
+  VisibleWatermarkConfig,
+} from "../../lib/types";
 import { Check, ChevronDown } from "lucide-react";
+
+type PreviewState =
+  | { kind: "loading" }
+  | { kind: "ready"; path: string }
+  | { kind: "error"; message: string };
 
 export const PresetList: React.FC = () => {
   const presets = useLumarkStore((s) => s.presets);
@@ -18,6 +29,7 @@ export const PresetList: React.FC = () => {
 
   const [appliedPreset, setAppliedPreset] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [previews, setPreviews] = useState<Record<string, PreviewState>>({});
 
   const grouped = useMemo(() => {
     const groups: Record<string, WatermarkPreset[]> = {};
@@ -27,6 +39,64 @@ export const PresetList: React.FC = () => {
     }
     return groups;
   }, [presets]);
+
+  // Render preview thumbnails for every preset whenever the token
+  // values change. Debounced so quick edits don't fire N renders per
+  // keystroke; the Rust cache makes repeat renders cheap, but we
+  // still avoid the round-trip storm.
+  useEffect(() => {
+    const handle = window.setTimeout(() => {
+      let cancelled = false;
+      presets.forEach(async (preset) => {
+        const visibleText = replaceTokens(preset.visibleTemplate, tokenValues);
+        if (!visibleText.trim()) {
+          if (!cancelled) {
+            setPreviews((p) => ({
+              ...p,
+              [preset.id]: {
+                kind: "error",
+                message: "empty-text",
+              },
+            }));
+          }
+          return;
+        }
+        const config: VisibleWatermarkConfig = {
+          ...defaultVisibleConfig,
+          ...(preset.configOverrides ?? {}),
+          visibleMarkText: visibleText,
+        };
+        if (!cancelled) {
+          setPreviews((p) => ({ ...p, [preset.id]: { kind: "loading" } }));
+        }
+        try {
+          const path = await renderPresetPreview({
+            presetId: preset.id,
+            visibleText,
+            config,
+          });
+          if (!cancelled) {
+            setPreviews((p) => ({
+              ...p,
+              [preset.id]: { kind: "ready", path },
+            }));
+          }
+        } catch (e) {
+          if (!cancelled) {
+            const message = e instanceof Error ? e.message : String(e);
+            setPreviews((p) => ({
+              ...p,
+              [preset.id]: { kind: "error", message },
+            }));
+          }
+        }
+      });
+      return () => {
+        cancelled = true;
+      };
+    }, 300);
+    return () => window.clearTimeout(handle);
+  }, [presets, tokenValues]);
 
   const handleApply = useCallback(
     (preset: WatermarkPreset) => {
@@ -121,10 +191,11 @@ export const PresetList: React.FC = () => {
                 );
                 const firstLine =
                   previewVisible.split("\n")[0] || "—";
+                const previewState = previews[preset.id];
 
                 return (
                   <li key={preset.id} className="group">
-                    <div className="flex items-center justify-between gap-6 py-3.5">
+                    <div className="flex items-center justify-between gap-4 py-3.5">
                       <button
                         type="button"
                         onClick={() =>
@@ -146,6 +217,13 @@ export const PresetList: React.FC = () => {
                           {firstLine}
                         </span>
                       </button>
+
+                      <PresetPreviewChip
+                        state={previewState}
+                        altLabel={t("presets.previewAlt")}
+                        loadingLabel={t("presets.previewLoading")}
+                        errorLabel={t("presets.previewUnavailable")}
+                      />
 
                       <button
                         type="button"
@@ -206,5 +284,56 @@ export const PresetList: React.FC = () => {
         {t("presets.footer")}
       </p>
     </div>
+  );
+};
+
+interface PresetPreviewChipProps {
+  state: PreviewState | undefined;
+  altLabel: string;
+  loadingLabel: string;
+  errorLabel: string;
+}
+
+const PresetPreviewChip: React.FC<PresetPreviewChipProps> = ({
+  state,
+  altLabel,
+  loadingLabel,
+  errorLabel,
+}) => {
+  const baseClasses =
+    "relative h-12 w-[88px] shrink-0 overflow-hidden rounded-[var(--r-1)] border border-[hsl(var(--color-hairline-soft))] bg-[hsl(var(--color-surface-2))]";
+
+  if (state?.kind === "ready") {
+    return (
+      <div className={baseClasses}>
+        <img
+          src={convertFileSrc(state.path)}
+          alt={altLabel}
+          className="h-full w-full object-cover"
+          draggable={false}
+        />
+      </div>
+    );
+  }
+
+  if (state?.kind === "error") {
+    return (
+      <div
+        className={cn(
+          baseClasses,
+          "flex items-center justify-center text-center text-[9.5px] leading-tight text-[hsl(var(--color-text-4))]"
+        )}
+        title={errorLabel}
+      >
+        {errorLabel}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={cn(baseClasses, "animate-pulse")}
+      aria-label={loadingLabel}
+    />
   );
 };

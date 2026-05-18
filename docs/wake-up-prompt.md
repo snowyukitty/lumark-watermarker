@@ -21,11 +21,12 @@ CSS v4, Rust, and pnpm.
 The repo is at the v0.1 preview-alpha + bug-fix-and-polish state.
 The freeze tag `v0.1-preview-alpha` is at commit df8a502 (initial
 freeze) and later work is bug-fix-and-polish on top, on branch
-`ui-v3-product-flow`. Latest validation passed:
+`ui-v3-product-flow`. Latest milestone: B.6 (real preset preview
+thumbnails + bundled Noto Sans TC). Latest validation passed:
 
 - pnpm build: pass
 - cargo check (src-tauri): pass
-- cargo test (src-tauri): 49 / 49 pass
+- cargo test (src-tauri): 58 / 58 pass
 - pnpm check:ui-overflow: clean at 1280x800 and 1440x900
 
 Before changing any code, read in this order:
@@ -66,10 +67,12 @@ approval:
 - The webview only loads files through the Tauri asset protocol
   scoped to $APPCACHE / $APPDATA / $APPLOCALDATA. NEVER feed an
   arbitrary user path into convertFileSrc.
-- Inter Variable is embedded at compile time. Inter-Bold.ttf and
-  NotoSansTC-Regular.otf are OPTIONAL runtime drop-ins in
-  src-tauri/resources/fonts/. If a CJK font is needed but missing,
-  return a clear error — never tofu.
+- Inter Variable is embedded at compile time. Noto Sans TC is now
+  BUNDLED at src-tauri/resources/fonts/NotoSansTC-Regular.otf (SIL
+  OFL v1.1, TC subset, ~5.7 MB; see OFL.txt). The engine still loads
+  it at runtime so it can be swapped or overridden. Inter-Bold.ttf
+  remains an OPTIONAL drop-in. If a CJK font is needed but missing
+  or unreadable, return a clear error — never tofu.
 - Do not redesign the UI again. The Claude Studio v3 visual
   direction is accepted. Future UI work is small refinement
   passes only.
@@ -83,14 +86,14 @@ image error. PANIC lines = engine bug worth a fix.
 
 DEFAULT NEXT-STEP OPTIONS:
 
-A. B.5 small UX refinement — pick the top three P0 items from
-   docs/ux-review-and-roadmap.md (Presets-page documentation pass,
-   real preset preview thumbnails, drag-to-position). Low risk,
-   high perceived polish. 1–2 days.
+A. B.7 small UX refinement — the remaining P0/P1 items in
+   docs/ux-review-and-roadmap.md after B.5+B.6: drag-to-position in
+   the canvas, keyboard shortcuts. Low risk, high perceived polish.
+   1–2 days.
 
 B. Release / build hardening — Tauri packaging on Windows and
    macOS, code signing, CI for the validation suite, release notes
-   template.
+   template. Bundle.resources already includes fonts; rest is new.
 
 C. Milestone C planning — invisible watermark LSB embed and
    extract. Requires design first; do NOT start implementation

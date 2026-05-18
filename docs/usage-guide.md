@@ -18,16 +18,23 @@ pnpm tauri build
 The dev server binds to `http://127.0.0.1:1993` (Windows reserves the
 default Tauri port 1420). If you get `EACCES ::1:1420` see the README.
 
-**Optional font drop-ins** — both are free downloads from Google Fonts
-that the engine uses if present:
+**Fonts** — Inter Variable (Latin) is embedded at compile time. The
+TC subset of Noto Sans TC is **bundled** in
+`src-tauri/resources/fonts/NotoSansTC-Regular.otf` under the SIL
+Open Font License v1.1; the engine loads it at runtime and uses it
+for any watermark text containing non-ASCII characters. One optional
+runtime drop-in is also supported:
 
 | File | Where to put it | What you gain |
 |---|---|---|
-| `NotoSansTC-Regular.otf` | `src-tauri/resources/fonts/` | CJK rendering (中文 / 日本語 / 한국어). Without it the engine refuses CJK text with a clear error instead of drawing tofu boxes. |
 | `Inter-Bold.ttf` | `src-tauri/resources/fonts/` | Pixel-accurate bold weight in the export. Without it the engine uses a synthetic-bold approximation (2-pass +1-px offset over Inter Regular). |
 
-Drop the file, restart `pnpm tauri dev` so the Rust side reloads, done.
-See `src-tauri/resources/fonts/README.md` for the download links.
+You can also replace `NotoSansTC-Regular.otf` with a different CJK
+font (same filename); the engine also looks for
+`NotoSansTC-Regular.ttf` and `NotoSansCJKtc-Regular.otf` as fallback
+filenames in that folder. Drop the file, restart `pnpm tauri dev` so
+the Rust side reloads, done. See
+`src-tauri/resources/fonts/README.md` for download links.
 
 ---
 
@@ -125,10 +132,15 @@ Five categories ship:
 - **Protection** — Portfolio Protection: `© {name} {date}`.
 - **Social** — Social Post: `{handle}`.
 
-Each preset has a chevron that expands to show the rendered Visible
-and Hidden previews using your current token values. Empty tokens
-appear as `{purpose}` literals so you can spot what's missing before
-applying.
+Each preset row shows a small **rendered preview chip** of the
+watermark on a generic gradient sample, plus a chevron that expands
+to show the rendered Visible and Hidden previews using your current
+token values. Empty tokens appear as `{purpose}` literals so you can
+spot what's missing before applying. The preview chip uses the same
+Rust render path the real export uses, so what you see is what you
+get on a 1000-px-short-edge image. Preview JPGs are cached under
+`$APPCACHE/com.lumark.app/preset-previews/`; editing tokens
+re-renders affected presets after a short debounce.
 
 ### Applying a preset
 
@@ -238,10 +250,17 @@ engine is using synthetic bold — close, not pixel-identical. Drop in
 Inter Bold (see §1) for a perfect match.
 
 ### "Exported CJK text is missing / shows tofu"
-You don't have `NotoSansTC-Regular.otf` in
-`src-tauri/resources/fonts/`. The engine should refuse to export with
-a clear error message in this case — if you're seeing tofu boxes
-instead, that's a bug worth reporting.
+The bundled `NotoSansTC-Regular.otf` is missing from
+`src-tauri/resources/fonts/` (or has been replaced with an
+unreadable file). The engine should refuse to export with a clear
+error message in this case — if you're seeing tofu boxes instead,
+that's a bug worth reporting.
+
+### "Preset preview chip says 'Preview unavailable'"
+Either the substituted text is empty (fill in the required token
+above), or the engine couldn't render the preview — usually because
+the bundled CJK font is missing or unreadable. The error text in the
+chip tooltip (hover) carries the specific reason.
 
 ### "Lumark forgot my output folder after I quit"
 Possible causes:
@@ -285,7 +304,7 @@ rough effort estimates.
 
 | What | Path |
 |---|---|
-| App cache (thumbnails, previews) | Windows `%LOCALAPPDATA%\com.lumark.app\` / macOS `~/Library/Caches/com.lumark.app/` / Linux `~/.cache/com.lumark.app/` |
+| App cache (thumbnails, previews, preset-previews) | Windows `%LOCALAPPDATA%\com.lumark.app\` / macOS `~/Library/Caches/com.lumark.app/` / Linux `~/.cache/com.lumark.app/` |
 | Persisted settings + recent files | The Tauri webview's `localStorage` (per-app, per-user) |
 | Optional fonts | `src-tauri/resources/fonts/` |
 | Engineering docs | `docs/` |

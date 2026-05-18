@@ -121,6 +121,9 @@ const en: Dict = {
   "presets.visible": "Visible",
   "presets.hidden": "Hidden",
   "presets.tokens": "Tokens",
+  "presets.previewAlt": "Preview",
+  "presets.previewLoading": "Rendering preview…",
+  "presets.previewUnavailable": "Preview unavailable",
   "presets.footer":
     "Presets only fill text — review the result in the workspace before exporting.",
   "presets.cat.verification": "Verification",
@@ -332,6 +335,9 @@ const ja: Dict = {
   "presets.visible": "表示",
   "presets.hidden": "非表示",
   "presets.tokens": "Tokens",
+  "presets.previewAlt": "プレビュー",
+  "presets.previewLoading": "プレビューを生成中…",
+  "presets.previewUnavailable": "プレビューを利用できません",
   "presets.footer":
     "プリセットはテキストを埋めるだけ — 書き出す前にワークスペースで結果を確認してください。",
   "presets.cat.verification": "本人確認",
@@ -548,6 +554,9 @@ const zhTW: Dict = {
   "presets.visible": "可見",
   "presets.hidden": "隱藏",
   "presets.tokens": "Tokens",
+  "presets.previewAlt": "預覽",
+  "presets.previewLoading": "正在生成預覽…",
+  "presets.previewUnavailable": "預覽暫不可用",
   "presets.footer":
     "範本只填入文字 — 匯出前請先在工作區確認結果。",
   "presets.cat.verification": "身份驗證",
@@ -758,6 +767,9 @@ const zhCN: Dict = {
   "presets.visible": "可见",
   "presets.hidden": "隐藏",
   "presets.tokens": "Tokens",
+  "presets.previewAlt": "预览",
+  "presets.previewLoading": "正在生成预览…",
+  "presets.previewUnavailable": "预览暂不可用",
   "presets.footer":
     "模板只填入文字 — 导出前请先在工作区确认结果。",
   "presets.cat.verification": "身份验证",

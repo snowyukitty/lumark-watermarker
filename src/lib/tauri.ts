@@ -100,6 +100,26 @@ export async function processBatch(
   });
 }
 
+/**
+ * Render a small preview JPG for one preset onto a generic gradient
+ * sample. Returns the absolute path to a cached file under
+ * `$APPCACHE/com.lumark.app/preset-previews/`, ready for
+ * `convertFileSrc`. Rejects with a human-readable reason when the
+ * preview can't be produced — most commonly because the substituted
+ * text is empty or needs a CJK font that isn't installed.
+ */
+export interface PresetPreviewRequest {
+  presetId: string;
+  visibleText: string;
+  config: VisibleWatermarkConfig;
+}
+
+export async function renderPresetPreview(
+  request: PresetPreviewRequest
+): Promise<string> {
+  return invoke<string>("render_preset_preview", { request });
+}
+
 // ---- Milestone C stubs (kept honest — no fake success) ----
 
 /**

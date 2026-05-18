@@ -41,7 +41,7 @@ const STORE_KEY = "lumark.store.v1";
 const MAX_RECENT = 20;
 
 // --- Default Configs ---
-const defaultVisibleConfig: VisibleWatermarkConfig = {
+export const defaultVisibleConfig: VisibleWatermarkConfig = {
   visibleMarkText: "",
   fontSize: 32,
   color: "#FF4444",
