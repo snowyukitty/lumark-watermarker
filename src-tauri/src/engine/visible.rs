@@ -266,8 +266,12 @@ fn render_bold_text_buffer(
     text_h: u32,
     position: WatermarkPosition,
 ) -> RgbaImage {
+    // Buffer is intentionally a little bigger than the measured text:
+    // +2 px wide for the +1-px bold offset, +20 % tall so glyph
+    // descenders (g, y, p, etc.) don't get clipped at the bottom edge
+    // when `line_h` is approximated as `scale.y`.
     let buf_w = text_w + 2;
-    let buf_h = text_h;
+    let buf_h = text_h + (text_h / 5).max(4);
     let mut buf = RgbaImage::from_pixel(buf_w, buf_h, Rgba([0, 0, 0, 0]));
 
     // First pass at origin (0, 0); second pass offset +1 px horizontal.
@@ -483,6 +487,64 @@ mod tests {
     fn rotation_buffer_side_fits_diagonal() {
         let side = rotation_buffer_side(100, 40);
         assert!(side >= 108, "got {side}");
+    }
+
+    #[test]
+    fn render_then_encode_produces_a_valid_png_file() {
+        // End-to-end pipeline test: render watermark, then encode to
+        // disk through the export module, then re-open the result.
+        // If any step silently fails, this test catches it.
+        use crate::engine::export::{encode_to_path, OutputFormat};
+
+        let font = crate::engine::fonts::Fonts::load().unwrap().latin;
+        let img = DynamicImage::ImageRgba8(RgbaImage::from_pixel(
+            1200,
+            800,
+            Rgba([220, 220, 220, 255]),
+        ));
+        let cfg = VisibleConfig {
+            visible_mark_text: "hello world".to_string(),
+            font_size: 48,
+            color: "#ff0000".to_string(),
+            opacity: 80,
+            rotation: -20.0,
+            position: WatermarkPosition::Center,
+            margin: 24,
+        };
+
+        let rendered = render(&img, &cfg, &font)
+            .expect("render must not fail on a normal config");
+        assert_eq!(rendered.width(), 1200);
+        assert_eq!(rendered.height(), 800);
+
+        let dir = std::env::temp_dir().join("lumark-pipeline-test");
+        std::fs::create_dir_all(&dir).unwrap();
+        let out = dir.join("watermarked.png");
+        let _ = std::fs::remove_file(&out);
+
+        encode_to_path(&rendered, &out, OutputFormat::Png, 100)
+            .expect("encode_to_path must succeed");
+
+        assert!(out.exists(), "PNG file was not written to {}", out.display());
+        let meta = std::fs::metadata(&out).unwrap();
+        assert!(meta.len() > 100, "output is suspiciously small: {} bytes", meta.len());
+
+        // Re-open to prove it's a valid PNG.
+        let decoded = image::open(&out).expect("output must be a valid image");
+        assert_eq!(decoded.width(), 1200);
+        assert_eq!(decoded.height(), 800);
+
+        // Some pixel somewhere must be red-ish from the watermark.
+        let rgba = decoded.to_rgba8();
+        let mut found_red = false;
+        for p in rgba.pixels() {
+            // Allow some antialiasing toward gray; r should dominate g/b.
+            if p.0[0] > 150 && p.0[1] < 200 && p.0[2] < 200 {
+                found_red = true;
+                break;
+            }
+        }
+        assert!(found_red, "no red watermark pixels found in exported file");
     }
 
     #[test]

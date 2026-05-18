@@ -75,6 +75,43 @@ and the change should NOT be marked done. The contract lives in
 `src-tauri/src/engine/visible.rs` (top-of-file comment) and is
 mirrored in `src/components/editor/PreviewCanvas.tsx`.
 
+## When the export "did nothing"
+
+If you click Export and no file appears in the chosen folder, do the
+following in this order:
+
+1. **Look at the `pnpm tauri dev` terminal.** Every export run now
+   logs lines like:
+
+   ```
+   [lumark] process_batch: 3 image(s), format=Png, out_dir="C:\\out", text="hello"
+   [lumark] [1/3] processing: C:\path\to\src.png
+   [lumark] [1/3] OK: wrote C:\out\src_lumark.png
+   [lumark] process_batch done: 3/3 succeeded
+   ```
+
+   If you see **no `[lumark]` lines at all**, the Rust command was
+   never invoked — that means the frontend never reached `invoke()`.
+   Check the DevTools console for a JavaScript error before
+   `processBatch()` runs.
+
+2. **If you see `[lumark] process_batch ABORT: Output directory does
+   not exist`**, the folder was deleted out from under the app (or
+   the path has a typo). Pick the folder again.
+
+3. **If you see `[lumark] ... FAIL: ...` for every image**, read the
+   error message — it's also displayed in the UI under the Export
+   summary card.
+
+4. **If you see `[lumark] ... OK: wrote ...` but the file isn't
+   really there**, your AV / file system might be quarantining the
+   write. Try a different folder under your home directory.
+
+5. **If you don't see the `[lumark]` logs after a Rust-side change**,
+   your `pnpm tauri dev` is running a stale binary. Stop it
+   (Ctrl-C), run `pnpm tauri dev` again to rebuild the Rust side.
+   `pnpm dev` alone (frontend HMR) does NOT recompile Rust.
+
 ## Where the cache lives
 
 | OS | Path |

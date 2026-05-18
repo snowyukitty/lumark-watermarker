@@ -57,6 +57,16 @@ export function useExport() {
         exportConfig,
         (p) => updateExportProgress(p)
       );
+      // Defensive: if the command returns no results for a non-empty
+      // input batch, that's a silent backend failure — surface it
+      // instead of letting the UI look successful with no output.
+      if (paths.length > 0 && results.length === 0) {
+        finishExportRun(
+          [],
+          "Export command returned no results. Check the tauri dev terminal for [lumark] logs."
+        );
+        return;
+      }
       finishExportRun(results);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
