@@ -1,0 +1,306 @@
+# Lumark — Usage Guide
+
+A local-first, privacy-first desktop watermark tool. Everything in this
+guide is operations you do **in the app**, not engineering — for
+engineering see `handoff-to-codex.md`.
+
+---
+
+## 1. Install & first run
+
+```powershell
+pnpm install --frozen-lockfile
+pnpm tauri dev          # development window (live-reloads frontend; recompiles Rust on save)
+# or for a one-shot production build
+pnpm tauri build
+```
+
+The dev server binds to `http://127.0.0.1:1993` (Windows reserves the
+default Tauri port 1420). If you get `EACCES ::1:1420` see the README.
+
+**Optional font drop-ins** — both are free downloads from Google Fonts
+that the engine uses if present:
+
+| File | Where to put it | What you gain |
+|---|---|---|
+| `NotoSansTC-Regular.otf` | `src-tauri/resources/fonts/` | CJK rendering (中文 / 日本語 / 한국어). Without it the engine refuses CJK text with a clear error instead of drawing tofu boxes. |
+| `Inter-Bold.ttf` | `src-tauri/resources/fonts/` | Pixel-accurate bold weight in the export. Without it the engine uses a synthetic-bold approximation (2-pass +1-px offset over Inter Regular). |
+
+Drop the file, restart `pnpm tauri dev` so the Rust side reloads, done.
+See `src-tauri/resources/fonts/README.md` for the download links.
+
+---
+
+## 2. Load images
+
+Three ways:
+
+1. **Browse files** on the empty workbench — opens the OS file picker
+   (PNG / JPG / WebP).
+2. **Drag and drop** — drop one or more files anywhere into the
+   Lumark window. Works on both the empty workbench and the live
+   editor.
+3. **Recent** — after you've loaded at least one image, the empty
+   workbench shows up to 4 recent-file chips. Click to reopen. The
+   list survives app restarts (capped at 20 files).
+
+When you load images Lumark writes a small thumbnail and a 2000-px
+preview JPG into `$APPCACHE/com.lumark.app/{thumbnails,previews}/`.
+The webview only ever sees those cached files — your full-resolution
+originals stay on disk where you put them and are only opened by Rust
+during export.
+
+---
+
+## 3. Configure the visible watermark
+
+The right-hand inspector has three sections:
+
+### Text
+Type the visible mark. Multi-line is supported (press Enter). The text
+you see here is what gets rendered on every image in the batch. Token
+substitution from presets fills this field automatically — see §5.
+
+### Style
+
+| Slider | What it controls |
+|---|---|
+| **Font size** | Logical size — interpreted as "px at a 1000-px-short-edge image" and scaled to your actual image. A 32 on a 1000-px image renders 32 px; on a 2000-px image it renders 64 px. Same logical size = same visual proportion on every photo. |
+| **Color** | Hex `#RRGGBB`. Click the swatch for a colour picker or type the hex. |
+| **Opacity** | 0–100 %. Applied exactly — no shadow pass, no double-draw, no compound alpha. |
+| **Rotation** | Degrees. Honoured in both the CSS preview and the Rust export. |
+
+### Placement
+
+| Control | What it controls |
+|---|---|
+| **Position** | 9-grid (top-left … bottom-right). Same proportional model as ImageMagick `-gravity` and Lightroom's anchor. |
+| **Margin** | Distance from the edge in the same scaled units as font size — 24 means "24 px at the 1000-px reference". |
+
+### Hidden mark (Beta)
+
+Bottom of the inspector. Configuration-only in v0.1 — typing here
+stores `hiddenMarkText` separately from the visible text, but **no
+embed happens** until Milestone C ships. If you turn this on the
+Output page warns that the hidden text isn't embedded yet.
+
+---
+
+## 4. Live preview
+
+The central canvas renders the watermark via CSS on top of the cached
+preview JPG. Position / size / rotation / colour / opacity all match
+what the Rust export will produce, with two known small gaps:
+
+1. **Bold weight** — the CSS preview uses `font-weight: 700` (true
+   Inter Bold via the variable-font wght axis). The Rust export uses
+   synthetic bold unless you've dropped in `Inter-Bold.ttf` (see §1).
+2. **Antialiasing** — browsers and ab_glyph rasterise glyph edges
+   slightly differently. Visually negligible.
+
+If a preview file fails to load you see a polished "Preview
+unavailable" card instead of a broken-image icon.
+
+---
+
+## 5. Presets and tokens
+
+The **Presets** page is a vocabulary for common watermark scenarios.
+Open it from the sidebar.
+
+### Token values
+
+The fields at the top (Purpose / Platform / Name / Handle / Date) are
+your **local** token store. Type once, reuse across presets. The date
+field auto-fills to today.
+
+### Built-in presets
+
+Five categories ship:
+
+- **Verification** — ID Verification, Platform Only, Contract Review,
+  Bank Account Opening, Visa Application. These render large,
+  high-opacity, centre-positioned warnings: "僅供 {purpose} 使用",
+  "合約審閱用 — 禁止轉載", etc.
+- **Protection** — Portfolio Protection: `© {name} {date}`.
+- **Social** — Social Post: `{handle}`.
+
+Each preset has a chevron that expands to show the rendered Visible
+and Hidden previews using your current token values. Empty tokens
+appear as `{purpose}` literals so you can spot what's missing before
+applying.
+
+### Applying a preset
+
+Click **Apply** on the row. Lumark fills:
+
+- `visibleMarkText` from the preset's `visibleTemplate`
+- `hiddenMarkText` from the preset's `hiddenTemplate`
+- Style defaults (font size, colour, opacity, position) from
+  `configOverrides`
+
+The preset's text and overrides land in your workspace — switch back
+to the Workspace sidebar item to see them applied to the preview.
+
+### Custom presets
+
+There's a `savePreset` / `loadPresets` helper in `src/lib/tauri.ts`
+backed by `localStorage`. v0.1 doesn't expose a UI to create custom
+presets — they exist as a stub for a future "Save as preset" button.
+
+---
+
+## 6. Output configuration
+
+Sidebar → **Output**.
+
+| Section | What to set |
+|---|---|
+| **Destination** | Click **Choose** to pick a folder. After you've picked one, the **↗** button next to it reveals the folder in your OS file manager. |
+| **Format** | PNG (lossless), JPG (quality slider 1–100), WebP (lossless-only in v0.1 — the quality slider is disabled). |
+| **Filename** | Four rules: `{original}_lumark`, `{original}_{date}`, `{prefix}_{original}`, `{original}_{suffix}`. The Example chip shows what your selected rule produces for a sample file. Lumark never overwrites your source — if a filename collision would happen, an `_lumark` suffix is appended defensively. |
+| **Metadata** | EXIF preservation is disabled in v0.1; the toggle is honest about it. |
+
+The bottom card shows a live "Ready when…" summary with the queued
+image count, effective format, and example filename — or a clear
+"missing prerequisite" message (need images / need text / need
+folder).
+
+---
+
+## 7. Export
+
+Three places to start an export:
+
+1. **Big Export button on the Output page** — when eligibility passes.
+2. **Export button in the bottom action bar** — only visible in the
+   editor; reflects the same eligibility.
+3. (No CLI yet.)
+
+While exporting:
+
+- The button shows a spinner and "Exporting…".
+- The action bar shows `current / total` progress live (streamed
+  from Rust via a Tauri Channel).
+- The terminal where you ran `pnpm tauri dev` prints `[lumark]` log
+  lines for every step:
+
+  ```
+  [lumark] process_batch INVOKED: 3 image(s), format=Png, out_dir="…", text="…"
+  [lumark] [1/3] processing: C:\path\to\src.png
+  [lumark] [1/3] OK: wrote C:\out\src_lumark.png
+  [lumark] process_batch DONE: 3/3 succeeded
+  ```
+
+After the run, the Output page shows per-image results (✓ for
+success with the written path; ⚠ with the error message for failures)
+and an **Open folder** button that reveals the destination in the OS
+file manager.
+
+Hidden-mark text, if any, is **not** embedded — the export warns
+about this in a note above the summary card. Embedding lands with
+Milestone C.
+
+---
+
+## 8. Settings
+
+Sidebar → **Settings**. Persisted across restarts in `localStorage`.
+
+| Row | What it does |
+|---|---|
+| **Appearance** | System / Light / Dark theme. |
+| **Language** | English / 日本語 / 繁體中文 / 简体中文. Auto-detected from your OS on first launch. |
+| **Default output format** | What the Output page starts on for new sessions. |
+| **Local-first** | Read-only summary — Lumark never uploads, never logins, never adds telemetry. |
+| **Experimental** | Invisible watermark processing toggle — disabled until Milestone C. |
+| **Reset preferences** | Clears theme, language, output folder, watermark config, tokens, and recent files back to defaults. Asks for confirmation first. |
+
+---
+
+## 9. Troubleshooting
+
+### "Export does nothing"
+Look at the `pnpm tauri dev` terminal for `[lumark]` log lines.
+
+- **No `[lumark]` lines** → the Rust command was never invoked. Open
+  Tauri DevTools (Ctrl-Shift-I) → Console for a JS exception.
+- **`ABORT pre-flight: Output directory …`** → the chosen folder was
+  deleted, renamed, or has no write permission. Pick again.
+- **`FAIL: …`** → per-image error, also visible in the UI Export
+  summary card.
+- **`OK: wrote …` but no file** → antivirus / shadowing. Try a
+  different destination folder (Desktop usually works).
+
+### "Exported text is thinner than the preview"
+You don't have `Inter-Bold.ttf` in `src-tauri/resources/fonts/`. The
+engine is using synthetic bold — close, not pixel-identical. Drop in
+Inter Bold (see §1) for a perfect match.
+
+### "Exported CJK text is missing / shows tofu"
+You don't have `NotoSansTC-Regular.otf` in
+`src-tauri/resources/fonts/`. The engine should refuse to export with
+a clear error message in this case — if you're seeing tofu boxes
+instead, that's a bug worth reporting.
+
+### "Lumark forgot my output folder after I quit"
+Possible causes:
+- You ran the **Reset preferences** button on Settings.
+- Your browser-equivalent `localStorage` for the Tauri webview was
+  cleared.
+- The persisted-store schema bumped (we're on v1; future versions
+  will migrate cleanly).
+
+### "Settings → Language switch doesn't apply everywhere"
+Refresh the window (Ctrl-R). Most strings hot-swap; a handful of
+toast-style fallbacks read at first render and need a remount.
+
+### "The thumbnail in the strip looks wrong"
+Thumbnails come from `$APPCACHE/com.lumark.app/thumbnails/<hash>.jpg`.
+If a thumbnail is stale (you replaced the source file with a totally
+different image at the same path with the same mtime — unusual),
+delete that file from the cache directory and reload.
+
+---
+
+## 10. What v0.1 does **not** do
+
+Honest list — these are roadmap items, not features:
+
+- ❌ Real invisible watermark embed/extract (Milestone C).
+- ❌ EXIF preservation (planned post-B).
+- ❌ Image / logo watermark (text only).
+- ❌ Tile / diagonal repeat mode (single-position only).
+- ❌ Drag-to-position in the canvas (use the 9-grid + margin).
+- ❌ Save / load custom watermark profiles as JSON files.
+- ❌ Command-line interface.
+- ❌ Release installers / signed builds.
+
+See `docs/ux-review-and-roadmap.md` for the prioritized list and
+rough effort estimates.
+
+---
+
+## 11. Where things live
+
+| What | Path |
+|---|---|
+| App cache (thumbnails, previews) | Windows `%LOCALAPPDATA%\com.lumark.app\` / macOS `~/Library/Caches/com.lumark.app/` / Linux `~/.cache/com.lumark.app/` |
+| Persisted settings + recent files | The Tauri webview's `localStorage` (per-app, per-user) |
+| Optional fonts | `src-tauri/resources/fonts/` |
+| Engineering docs | `docs/` |
+| Historical UI iterations | `docs/archive/` |
+
+---
+
+## 12. Resuming work later
+
+If you're picking up this project in a fresh agent session, read in
+this order:
+
+1. `AGENTS.md` — scope, rules, milestone status, dev commands.
+2. `docs/v0.1-preview-alpha-freeze.md` — state-of-project snapshot.
+3. `docs/handoff-to-codex.md` — full engineering handoff log.
+4. `docs/usage-guide.md` — this file.
+5. `docs/ux-review-and-roadmap.md` — what to build next.
+6. `docs/wake-up-prompt.md` — paste-ready brief for a new session.

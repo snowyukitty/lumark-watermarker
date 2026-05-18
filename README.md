@@ -1,51 +1,90 @@
 # Lumark
 
-Lumark = Luma + Mark.
+**Lumark = Luma + Mark.**
 
-Lumark is a local-first, privacy-first desktop watermark tool for
-Windows first and macOS later. It is built with Tauri v2, React,
-TypeScript, Tailwind CSS v4, Rust, and pnpm.
+A local-first, privacy-first desktop watermark tool for Windows
+first and macOS later. Built with Tauri v2, React, TypeScript,
+Tailwind CSS v4, Rust, and pnpm.
 
-## Current Status
+> **v0.1 preview-alpha + bug-fix series.**
+> Visible-watermark export is real and works (PNG / JPG / WebP).
+> Invisible watermark is intentionally not implemented yet.
+> Nothing is uploaded, no account is needed, no telemetry is sent.
 
-**v0.1 — preview-alpha (freeze: 2026-05-18).**
+---
 
-Shipped:
-
-- The full desktop app shell, the Claude Studio v3 UI, and the
-  in-app language toggle (English / 日本語 / 繁體中文 / 简体中文).
-- **Real visible watermark export** (PNG, JPG with quality slider,
-  WebP lossless) — Milestone B.
-- Cached local image preview pipeline backed by the Tauri asset
-  protocol — Milestone B.2.
-
-Not shipped:
-
-- Invisible watermark embed/extract — Milestone C, not started.
-- EXIF preservation — disabled in v0.1.
-- Export rotation — preview-only; the Rust renderer draws upright.
-- Release installers / package flow.
-
-See `docs/v0.1-preview-alpha-freeze.md` for the canonical
-state-of-project snapshot and `docs/wake-up-prompt.md` for the prompt
-to paste when resuming work later.
-
-## Run Locally
+## Try it
 
 ```powershell
 pnpm install --frozen-lockfile
 pnpm tauri dev
 ```
 
-The dev server binds to `http://127.0.0.1:1993`.
+The dev server binds to `http://127.0.0.1:1993` (Windows reserves
+the default Tauri port 1420 in some Hyper-V / WSL configurations).
 
-### Windows dev-server note
+For everyday operation — loading images, picking presets, configuring
+the watermark, exporting, settings — read **`docs/usage-guide.md`**.
 
-If you previously saw `Error: listen EACCES: permission denied ::1:1420`,
-that is Windows reserving ports for Hyper-V / WSL. Lumark binds the Vite
-dev server to IPv4 `127.0.0.1:1993` to avoid the IPv6 / port-reservation
-issue. The reserved ranges can be inspected with
-`netsh interface ipv4 show excludedportrange protocol=tcp`.
+---
+
+## What works
+
+- **Local image loading** — file picker + native drag-and-drop.
+  Cached thumbnail + 2000-px preview JPG live in
+  `$APPCACHE/com.lumark.app/`. Full-resolution originals never reach
+  the webview.
+- **Visible watermark editor** — text, font size (proportional),
+  colour, opacity, rotation, 9-grid position, margin. Multi-line text
+  supported. CSS preview overlay matches the Rust export's geometry
+  pixel-for-pixel via a shared `REFERENCE_EDGE = 1000` model.
+- **Real export to disk** — PNG (lossless), JPG (quality slider),
+  WebP (lossless-only). Batch with per-image progress and per-image
+  result reporting. Honest filename rules, never overwrites the
+  source.
+- **Presets + tokens** — seven built-in templates spanning
+  Verification / Protection / Social, parameterised by
+  `{purpose}` `{platform}` `{name}` `{handle}` `{date}`.
+- **Four-language UI** — English / 日本語 / 繁體中文 / 简体中文,
+  auto-detected from your OS on first launch.
+- **State persistence** — theme, language, output folder, watermark
+  config, tokens, and recent files all survive a restart via
+  `localStorage`. One-click reset on the Settings page.
+- **Reveal-in-OS** — buttons next to the destination and in the
+  export results card open the folder in your platform's file
+  manager.
+- **Honest diagnostics** — every export run logs `[lumark]` lines
+  to the `pnpm tauri dev` terminal. No silent failures.
+
+## What doesn't work yet
+
+- ❌ Real invisible watermark embed / extract (Milestone C).
+- ❌ EXIF preservation.
+- ❌ Image / logo watermark (text only).
+- ❌ Tile / diagonal repeat mode.
+- ❌ Drag-to-position on the canvas.
+- ❌ Save / load custom watermark profiles as JSON.
+- ❌ CLI mode.
+- ❌ Release installers / signed builds.
+
+See `docs/ux-review-and-roadmap.md` for the prioritised list of next
+steps.
+
+## Optional font drop-ins
+
+Both are free downloads from Google Fonts. Lumark uses them at
+runtime if present, falls back honestly if absent. Drop them in
+`src-tauri/resources/fonts/` and restart `pnpm tauri dev`.
+
+| File | What you gain |
+|---|---|
+| `Inter-Bold.ttf` | Pixel-accurate bold weight in the export. Without it the engine uses synthetic bold (2-pass +1-px offset over Inter Regular). |
+| `NotoSansTC-Regular.otf` | CJK rendering (中文 / 日本語 / 한국어). Without it CJK text returns a clear error instead of drawing tofu. |
+
+Download links + drop-in details in
+`src-tauri/resources/fonts/README.md`.
+
+---
 
 ## Validate
 
@@ -56,84 +95,43 @@ cd ..
 pnpm check:ui-overflow
 ```
 
-For the loaded-editor state (which the headless overflow checker cannot
-exercise), follow `docs/manual-qa-image-preview.md` in a real
-`pnpm tauri dev` window.
+Manual QA (loaded-editor + export visual fidelity) lives in
+`docs/manual-qa-image-preview.md` — required after any change to the
+engine, the preview overlay, or the asset protocol.
 
-## What Works
+---
 
-- Tauri desktop app shell.
-- Local image loading and metadata retrieval.
-- Image state stores file paths and metadata — no full-resolution base64
-  in Zustand.
-- Cached preview pipeline:
-  - Rust generates a thumbnail (≤320 px) and a preview (≤2000 px) JPG
-    in `$APPCACHE/com.lumark.app/{thumbnails,previews}/` for every
-    loaded image, keyed by `path + size + mtime` so editing the source
-    on disk invalidates the cache automatically.
-  - The webview only loads those cache files through the Tauri asset
-    protocol — scope is limited to `$APPCACHE/**` (plus `$APPDATA` and
-    `$APPLOCALDATA`). Arbitrary user paths are never exposed to the
-    webview.
-  - Failed previews fall back to a polished "Preview unavailable" card;
-    failed thumbnails fall back to a placeholder icon. No raw
-    broken-image icon ever reaches the user.
-- Visible watermark CSS preview overlay (rotates) plus real Rust export
-  (upright; preview-only rotation is documented honestly).
-- Built-in presets and a token replacement system
-  (`{purpose}`, `{platform}`, `{name}`, `{handle}`, `{date}`).
-- `visibleMarkText` and `hiddenMarkText` are stored independently.
-- Invisible watermark UI is Beta / Experimental and configuration-only.
-- **Milestone B — visible watermark export.**
-  - Rust engine: `imageproc` + `ab_glyph` (not `rusttype`).
-  - PNG export — lossless.
-  - JPG export — quality slider 1–100.
-  - WebP export — lossless-only via the `image` crate (matches UI).
-  - 9-grid position layout (top / center / bottom × left / center /
-    right) with configurable margin.
-  - Multi-line text with per-line horizontal alignment matching the
-    selected anchor.
-  - Batch processing with per-image progress and per-image
-    success/error reporting.
-  - Honest filename rules:
-    `{original}_lumark`, `{original}_{date}`, `{prefix}_{original}`,
-    `{original}_{suffix}`. Never overwrites the source file.
-  - Inter (Latin) is embedded at compile time from `public/fonts/`.
-    CJK rendering works once `NotoSansTC-Regular.otf` is placed in
-    `src-tauri/resources/fonts/` (see that folder's README for the
-    download link). Exporting CJK text without the font returns a
-    clear error instead of producing tofu boxes.
+## Documentation map
 
-## What Does Not Work Yet
+| File | Read when |
+|---|---|
+| `docs/usage-guide.md` | You're using the app. |
+| `docs/v0.1-preview-alpha-freeze.md` | You want a single-page snapshot of project state. |
+| `docs/wake-up-prompt.md` | You're opening a fresh Claude Code / Codex session. |
+| `AGENTS.md` | You're an AI agent picking up this repo. |
+| `docs/handoff-to-codex.md` | You want the full engineering log. |
+| `docs/ux-review-and-roadmap.md` | You want to know what to build next. |
+| `docs/watermark-engine-references.md` | You're touching the visible-watermark engine. |
+| `docs/manual-qa-image-preview.md` | You changed anything in the engine or preview. |
+| `docs/ui-redesign-history.md` | You want the visual direction history. |
+| `docs/archive/` | Historical per-iteration UI design docs. |
 
-- **Invisible watermark embed/extract.** Milestone C, not started.
-  The configuration UI is honest about this; the helpers in
-  `src/lib/tauri.ts` throw a clear "Milestone C" error if called.
-- **EXIF preservation.** Field accepted from the frontend, always
-  treated as `false`.
-- **Export rotation.** The CSS preview rotates, but the Rust export
-  renders text upright. Documented honestly in the source, in this
-  README, and in `docs/handoff-to-codex.md`.
-- **Release installers / package flow.**
+---
 
-## UX Roadmap
+## Project conventions
 
-See `docs/ux-review-and-roadmap.md` for the prioritized list of next
-sprints. The top three (all P0) are:
+- **No fake success states.** Disabled features look disabled and say
+  why.
+- **`visibleMarkText` and `hiddenMarkText` stay separate** — never
+  mixed, never auto-derived from each other.
+- **`imagePath` is the source of truth** — Tauri commands always take
+  paths, never opaque IDs. The webview never sees full-resolution
+  bytes.
+- **The Claude Studio v3 visual direction is accepted.** No more
+  broad redesigns; small refinement passes only.
+- **Tag `v0.1-preview-alpha` (commit `df8a502`)** marks the initial
+  freeze. Everything since is bug-fix-and-polish on top, on branch
+  `ui-v3-product-flow`, currently at commit `8d74452` (+ this docs
+  consolidation commit).
 
-1. Compact thumbnail strip with object-contain fit.
-2. Presets-page documentation pass with category + token explainers.
-3. Real preset preview thumbnails (render each preset onto a sample
-   image once, cache in `$APPCACHE/preset-previews/`).
-
-## Handoff Notes
-
-Before starting any work, read in this order:
-
-1. `AGENTS.md` — scope, rules, milestone status, dev commands.
-2. `docs/v0.1-preview-alpha-freeze.md` — single-page state-of-project.
-3. `docs/handoff-to-codex.md` — engineering handoff log.
-4. `docs/ux-review-and-roadmap.md` — what to build next and why.
-
-`docs/wake-up-prompt.md` is a paste-ready brief for opening a fresh
-Claude Code or Codex session against this repo.
+Local. Honest. Calm.
