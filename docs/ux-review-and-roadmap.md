@@ -250,9 +250,11 @@ buffer composite in `engine/visible.rs::render`). The CSS preview
 and the Rust export now match. A "preview-only" badge would
 mislead users.
 
-**A6. Keyboard shortcuts (P1).**
-Cmd+O = Browse, Cmd+E = Export (when eligible), Cmd+1/2/3/4 = sidebar
-panels, Cmd+, = Settings. Document in a footer help affordance.
+**A6. Keyboard shortcuts (P1). — ✅ Shipped in RC1.**
+Cmd/Ctrl+O = Browse, Cmd/Ctrl+E = Export (when eligible),
+Cmd/Ctrl+1/2/3/4 = sidebar panels, Cmd/Ctrl+, = Settings. Shortcuts
+are documented in `docs/usage-guide.md` and ignored while the user is
+typing in form controls.
 
 ### 3.B — Sprint after (B.4 / C-runway)
 

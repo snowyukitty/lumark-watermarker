@@ -138,7 +138,6 @@ A. B.9 small UX refinement — top open items from
    - B2 recent files with thumbnails on the empty workbench
    - B5 live thumbnail re-render on watermark change (WASM
      makes this cheap; was hard pre-B.8)
-   - keyboard shortcuts (Cmd+E / Cmd+O / Cmd+1..4)
 
 B. Release / build hardening — Tauri packaging on Windows and
    macOS, code signing, CI for `cargo test --workspace` +

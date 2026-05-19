@@ -3,6 +3,9 @@
 Run this checklist for every Windows preview build before sharing an
 installer outside the development machine.
 
+The GitHub Actions CI mirrors the core validation commands, but the
+installer smoke below is still required for each shared Windows build.
+
 ## Build
 
 ```powershell

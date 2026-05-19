@@ -50,7 +50,7 @@ const en: Dict = {
   "inspector.text": "Text",
   "inspector.textPlaceholder": "Type the visible watermark…",
   "inspector.textHint":
-    "Preview overlay only. Hidden mark text stays separate.",
+    "Rendered in preview and export. Hidden mark text stays separate.",
   "inspector.style": "Style",
   "inspector.placement": "Placement",
   "inspector.fontSize": "Font size",
@@ -87,7 +87,7 @@ const en: Dict = {
   "action.exportComing": "Hidden mark embed ships with Milestone C",
   "action.pngForced": "PNG forced",
 
-  // Export flow (Milestone B)
+  // Export flow
   "export.needImages": "Load at least one image to export.",
   "export.needText": "Add visible watermark text first.",
   "export.needFolder": "Pick an output folder first.",
@@ -160,7 +160,7 @@ const en: Dict = {
   "output.kicker": "Output",
   "output.title": "Where files go",
   "output.body":
-    "Configure how Lumark will save watermarked images. Real export ships with Milestone B — until then, settings persist but no file is written.",
+    "Configure how Lumark saves watermarked images. Visible export writes real local files; originals are never overwritten.",
   "output.destination": "Destination",
   "output.destinationHint": "A local folder on this device.",
   "output.notSelected": "Not selected",
@@ -176,10 +176,10 @@ const en: Dict = {
   "output.prefix": "Prefix",
   "output.suffix": "Suffix",
   "output.metadata": "Metadata",
-  "output.metadataHint": "EXIF preservation is planned for after Milestone B.",
+  "output.metadataHint": "EXIF preservation is planned for a later release.",
   "output.exifLabel": "Preserve EXIF",
   "output.exifHint": "Coming soon · disabled in v0.1.",
-  "output.readyTitle": "Ready when Milestone B ships",
+  "output.readyTitle": "Ready to export",
   "output.readyEmpty":
     "Load images in the workspace to see what will be exported.",
   "output.readyQueued":
@@ -274,7 +274,7 @@ const ja: Dict = {
   "inspector.text": "テキスト",
   "inspector.textPlaceholder": "表示する透かし文字を入力…",
   "inspector.textHint":
-    "プレビュー用オーバーレイのみ。非表示透かしのテキストは別管理です。",
+    "プレビューと書き出しの両方に反映されます。非表示透かしのテキストは別管理です。",
   "inspector.style": "スタイル",
   "inspector.placement": "配置",
   "inspector.fontSize": "サイズ",
@@ -384,7 +384,7 @@ const ja: Dict = {
   "output.kicker": "出力",
   "output.title": "ファイルの保存先",
   "output.body":
-    "Lumark が透かし入り画像をどのように保存するかを設定します。実際の書き出しは Milestone B で提供予定 — それまでは設定は保持されますが、ファイルは書き出されません。",
+    "Lumark が透かし入り画像をどのように保存するかを設定します。表示透かしの書き出しはローカルファイルとして保存され、元画像は上書きされません。",
   "output.destination": "保存先",
   "output.destinationHint": "この端末のローカルフォルダ。",
   "output.notSelected": "未選択",
@@ -404,10 +404,10 @@ const ja: Dict = {
   "output.suffix": "サフィックス",
   "output.metadata": "メタデータ",
   "output.metadataHint":
-    "EXIF 保持は Milestone B 以降で対応予定です。",
+    "EXIF 保持は今後のリリースで対応予定です。",
   "output.exifLabel": "EXIF を保持",
   "output.exifHint": "近日対応 · v0.1 では無効。",
-  "output.readyTitle": "Milestone B 公開待ち",
+  "output.readyTitle": "書き出し準備完了",
   "output.readyEmpty":
     "ワークスペースに画像を読み込むと、書き出される内容が表示されます。",
   "output.readyQueued":
@@ -503,7 +503,7 @@ const zhTW: Dict = {
   "inspector.title": "可見浮水印",
   "inspector.text": "文字",
   "inspector.textPlaceholder": "輸入可見浮水印…",
-  "inspector.textHint": "只是預覽圖層,隱藏浮水印文字另外設定。",
+  "inspector.textHint": "會同時套用到預覽與匯出。隱藏浮水印文字另外設定。",
   "inspector.style": "樣式",
   "inspector.placement": "位置",
   "inspector.fontSize": "字級",
@@ -613,7 +613,7 @@ const zhTW: Dict = {
   "output.kicker": "輸出",
   "output.title": "檔案儲存位置",
   "output.body":
-    "設定 Lumark 將如何儲存加上浮水印的圖片。真正的匯出將在 Milestone B 提供 — 在此之前,設定會被保留但不會寫入檔案。",
+    "設定 Lumark 如何儲存加上浮水印的圖片。可見浮水印會寫成真正的本機檔案,且不會覆蓋原圖。",
   "output.destination": "儲存位置",
   "output.destinationHint": "選擇本機的資料夾。",
   "output.notSelected": "尚未選擇",
@@ -629,10 +629,10 @@ const zhTW: Dict = {
   "output.prefix": "前綴",
   "output.suffix": "後綴",
   "output.metadata": "中繼資料",
-  "output.metadataHint": "EXIF 保留將在 Milestone B 之後加入。",
+  "output.metadataHint": "EXIF 保留會在後續版本加入。",
   "output.exifLabel": "保留 EXIF",
   "output.exifHint": "即將推出 · v0.1 暫停。",
-  "output.readyTitle": "等待 Milestone B 上線",
+  "output.readyTitle": "已可匯出",
   "output.readyEmpty":
     "請先在工作區載入圖片,以查看將會匯出的內容。",
   "output.readyQueued":
@@ -726,7 +726,7 @@ const zhCN: Dict = {
   "inspector.title": "可见水印",
   "inspector.text": "文字",
   "inspector.textPlaceholder": "输入可见水印…",
-  "inspector.textHint": "仅为预览图层,隐藏水印文字另行设置。",
+  "inspector.textHint": "会同时应用到预览与导出。隐藏水印文字另行设置。",
   "inspector.style": "样式",
   "inspector.placement": "位置",
   "inspector.fontSize": "字号",
@@ -836,7 +836,7 @@ const zhCN: Dict = {
   "output.kicker": "输出",
   "output.title": "文件保存位置",
   "output.body":
-    "设置 Lumark 如何保存加好水印的图片。真正的导出将在 Milestone B 提供 — 在此之前,设置会被保留但不会写入文件。",
+    "设置 Lumark 如何保存加好水印的图片。可见水印会写成真实的本地文件,且不会覆盖原图。",
   "output.destination": "保存位置",
   "output.destinationHint": "选择本地文件夹。",
   "output.notSelected": "尚未选择",
@@ -852,10 +852,10 @@ const zhCN: Dict = {
   "output.prefix": "前缀",
   "output.suffix": "后缀",
   "output.metadata": "元数据",
-  "output.metadataHint": "EXIF 保留计划在 Milestone B 之后加入。",
+  "output.metadataHint": "EXIF 保留计划在后续版本加入。",
   "output.exifLabel": "保留 EXIF",
   "output.exifHint": "即将推出 · v0.1 暂停。",
-  "output.readyTitle": "等待 Milestone B 上线",
+  "output.readyTitle": "已可导出",
   "output.readyEmpty":
     "请先在工作区载入图片,以查看将会导出的内容。",
   "output.readyQueued":
