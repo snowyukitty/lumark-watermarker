@@ -15,6 +15,7 @@
 //! resolves both at once — same code on both sides, zero IPC,
 //! 60-fps editing achievable.
 
+use ab_glyph::FontVec;
 use image::{DynamicImage, RgbaImage};
 use lumark_engine::fonts::Fonts;
 use lumark_engine::visible::render;
@@ -28,7 +29,8 @@ use wasm_bindgen::prelude::*;
 // in the engine that allocates significant bytes (Inter
 // Variable ≈ 700 KB + NotoSansTC ≈ 5.7 MB after the OFL bundle
 // is decoded). Loading on every render would be wasteful; load
-// once, reuse forever.
+// once, reuse forever. The optional Inter Bold drop-in is injected
+// from the native side once during frontend bootstrap, if present.
 thread_local! {
     static FONTS: RefCell<Option<Fonts>> = RefCell::new(None);
 }
@@ -82,9 +84,8 @@ pub fn render_watermark(
         )));
     }
 
-    let config: VisibleConfig = serde_json::from_str(config_json).map_err(|e| {
-        JsValue::from_str(&format!("Invalid config JSON: {e}"))
-    })?;
+    let config: VisibleConfig = serde_json::from_str(config_json)
+        .map_err(|e| JsValue::from_str(&format!("Invalid config JSON: {e}")))?;
 
     if config.visible_mark_text.trim().is_empty() {
         // No watermark to draw — return the source unchanged.
@@ -106,6 +107,30 @@ pub fn render_watermark(
     .map_err(|e| JsValue::from_str(&e))?;
 
     Ok(rendered.into_raw())
+}
+
+/// Install optional Inter Bold bytes into the WASM font cache.
+///
+/// Native export can discover `Inter-Bold.ttf` from the resources
+/// directory at runtime. WASM has no filesystem, so the frontend asks
+/// Tauri for the same validated bytes once during bootstrap and calls
+/// this function before `init_fonts()`. If the user has not provided a
+/// drop-in, the frontend simply skips this call and both preview/export
+/// use synthetic bold.
+#[wasm_bindgen]
+pub fn set_latin_bold_font(bytes: &[u8]) -> Result<(), JsValue> {
+    let bold = FontVec::try_from_vec(bytes.to_vec())
+        .map_err(|e| JsValue::from_str(&format!("Invalid Inter Bold font: {e}")))?;
+
+    FONTS.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        if slot.is_none() {
+            *slot = Some(Fonts::load().map_err(|e| JsValue::from_str(&e))?);
+        }
+        let fonts = slot.as_mut().expect("Fonts initialised above");
+        fonts.latin_bold = Some(bold);
+        Ok(())
+    })
 }
 
 /// Pre-warm the font cache. Optional but nice — call once on

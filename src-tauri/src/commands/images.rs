@@ -122,10 +122,7 @@ fn render_resized(
 /// later loads those cache files via the asset protocol; the original
 /// path is only ever opened by Rust (export).
 #[tauri::command]
-pub fn load_images(
-    app: AppHandle,
-    paths: Vec<String>,
-) -> Result<Vec<ImageItem>, String> {
+pub fn load_images(app: AppHandle, paths: Vec<String>) -> Result<Vec<ImageItem>, String> {
     let (thumb_dir, preview_dir) = cache_dirs(&app)?;
     let mut items = Vec::new();
 
@@ -288,7 +285,9 @@ mod tests {
         std::fs::write(&out, b"sentinel").unwrap(); // pretend cache hit
 
         let img = image::DynamicImage::ImageRgba8(image::RgbaImage::from_pixel(
-            10, 10, image::Rgba([0, 0, 0, 255]),
+            10,
+            10,
+            image::Rgba([0, 0, 0, 255]),
         ));
         render_resized(&img, &out, 1000).unwrap();
 

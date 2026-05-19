@@ -46,6 +46,26 @@ export function render_watermark(source_rgba, width, height, config_json) {
     wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
     return v3;
 }
+
+/**
+ * Install optional Inter Bold bytes into the WASM font cache.
+ *
+ * Native export can discover `Inter-Bold.ttf` from the resources
+ * directory at runtime. WASM has no filesystem, so the frontend asks
+ * Tauri for the same validated bytes once during bootstrap and calls
+ * this function before `init_fonts()`. If the user has not provided a
+ * drop-in, the frontend simply skips this call and both preview/export
+ * use synthetic bold.
+ * @param {Uint8Array} bytes
+ */
+export function set_latin_bold_font(bytes) {
+    const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.set_latin_bold_font(ptr0, len0);
+    if (ret[1]) {
+        throw takeFromExternrefTable0(ret[0]);
+    }
+}
 function __wbg_get_imports() {
     const import0 = {
         __proto__: null,

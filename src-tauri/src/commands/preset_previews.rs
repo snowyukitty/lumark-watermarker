@@ -6,7 +6,7 @@
 //! the same `engine::visible::render` the export pipeline uses, so
 //! preview parity with the real export is automatic.
 //!
-//! Cached at `$APPCACHE/com.lumark.app/preset-previews/<hash>.jpg`.
+//! Cached at `$APPCACHE/<bundle-id>/preset-previews/<hash>.jpg`.
 //! The hash mixes the preset id, the substituted visible text, every
 //! visible-config field, and `SAMPLE_VERSION` — so changing tokens or
 //! bumping the sample design invalidates entries automatically.
@@ -82,8 +82,7 @@ fn preview_cache_dir(app: &AppHandle) -> Result<PathBuf, String> {
         .app_cache_dir()
         .map_err(|e| format!("Could not resolve app cache dir: {e}"))?;
     let dir = base.join("preset-previews");
-    fs::create_dir_all(&dir)
-        .map_err(|e| format!("Could not create '{}': {e}", dir.display()))?;
+    fs::create_dir_all(&dir).map_err(|e| format!("Could not create '{}': {e}", dir.display()))?;
     Ok(dir)
 }
 
@@ -122,11 +121,7 @@ fn position_discriminant(p: WatermarkPosition) -> u8 {
     }
 }
 
-fn render_to_path(
-    config: &VisibleConfig,
-    fonts: &Fonts,
-    out_path: &Path,
-) -> Result<(), String> {
+fn render_to_path(config: &VisibleConfig, fonts: &Fonts, out_path: &Path) -> Result<(), String> {
     let font = fonts.font_for(&config.visible_mark_text)?;
     let bold_font = fonts.bold_font_for(&config.visible_mark_text);
 
@@ -137,7 +132,12 @@ fn render_to_path(
     // matches what the user would see exported to JPG.
     let rgb = DynamicImage::ImageRgba8(rendered).to_rgb8();
     rgb.save_with_format(out_path, ImageFormat::Jpeg)
-        .map_err(|e| format!("Failed to write preset preview '{}': {e}", out_path.display()))
+        .map_err(|e| {
+            format!(
+                "Failed to write preset preview '{}': {e}",
+                out_path.display()
+            )
+        })
 }
 
 /// Deterministic warm-to-cool diagonal gradient. Soft mid-tones so

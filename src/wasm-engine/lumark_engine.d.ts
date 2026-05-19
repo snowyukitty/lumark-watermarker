@@ -26,12 +26,25 @@ export function init_fonts(): void;
  */
 export function render_watermark(source_rgba: Uint8Array, width: number, height: number, config_json: string): Uint8Array;
 
+/**
+ * Install optional Inter Bold bytes into the WASM font cache.
+ *
+ * Native export can discover `Inter-Bold.ttf` from the resources
+ * directory at runtime. WASM has no filesystem, so the frontend asks
+ * Tauri for the same validated bytes once during bootstrap and calls
+ * this function before `init_fonts()`. If the user has not provided a
+ * drop-in, the frontend simply skips this call and both preview/export
+ * use synthetic bold.
+ */
+export function set_latin_bold_font(bytes: Uint8Array): void;
+
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly init_fonts: () => [number, number];
     readonly render_watermark: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
+    readonly set_latin_bold_font: (a: number, b: number) => [number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __externref_table_dealloc: (a: number) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;

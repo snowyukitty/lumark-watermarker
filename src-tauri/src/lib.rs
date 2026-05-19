@@ -1,6 +1,6 @@
 mod commands;
 
-use commands::{batch, images, live_preview, preset_previews, reveal, visible_watermark};
+use commands::{batch, fonts, images, live_preview, preset_previews, reveal, visible_watermark};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -14,6 +14,7 @@ pub fn run() {
             reveal::reveal_in_os,
             preset_previews::render_preset_preview,
             live_preview::render_live_preview,
+            fonts::load_optional_latin_bold_font,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Lumark");

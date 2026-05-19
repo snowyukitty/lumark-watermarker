@@ -4,26 +4,33 @@
 //! `VisibleConfig`, and a font, and returns a new RGBA image with the
 //! watermark drawn on top. No filesystem, no Tauri, no IPC.
 //!
-//! ## Design contract with the CSS preview
+//! ## Preview/export contract
 //!
-//! The CSS preview overlay and this renderer **must agree pixel-for-pixel
-//! on what the export will look like**. To enforce that:
+//! Since B.8, this renderer is the single source of truth for BOTH the
+//! editor preview and the export path:
+//!
+//! - native Tauri commands call this function for full-resolution export.
+//! - the webview compiles this crate to WASM and calls this function from
+//!   `PreviewCanvas.tsx` for live Canvas2D preview.
+//!
+//! There is no CSS watermark overlay and no second renderer to keep in
+//! sync. The rules below define the output of this renderer so both
+//! targets stay predictable:
 //!
 //! 1. `font_size` and `margin` are *not* absolute pixels — they are
 //!    interpreted as "px at a 1000-px-short-edge reference image" and
-//!    scaled by `scale_to_image()` against the actual image's shorter
-//!    edge. The CSS preview applies the same math against the displayed
-//!    JPG's client size. Same input → visually the same output.
+//!    scaled by `scale_to_image()` against the render buffer's shorter
+//!    edge. The WASM preview renders a clamped lower-resolution buffer;
+//!    export renders the original full-resolution source. Same config,
+//!    same proportional result.
 //!    Cross-stack evidence: ImageMagick's `%[fx:min(w,h)*N/100]`,
 //!    Lightroom's "Proportional" size slider, every PIL watermark recipe.
 //!
-//! 2. `rotation` is honoured by both sides. The CSS preview rotates the
-//!    text element via `transform: rotate(Ndeg)`. This renderer draws
-//!    text into a transparent buffer sized to the upright text's
-//!    diagonal, rotates the buffer around its center, and composites it
-//!    so the buffer's center lands at the upright text's center.
-//!    That gives the same "rotated around the text's own centre,
-//!    overflowing its position cell" behaviour as CSS.
+//! 2. `rotation` draws text into a transparent buffer sized to the
+//!    upright text's diagonal, rotates the buffer around its center, and
+//!    composites it so the buffer's center lands at the upright text's
+//!    center. This preserves the expected "rotated around the text's own
+//!    centre, overflowing its position cell" behaviour.
 //!
 //! 3. **No drop shadow.** A previous version layered a semi-transparent
 //!    black shadow under the foreground for visual richness. At low
@@ -32,47 +39,39 @@
 //!    visible result toward black. The user reported "exported colour
 //!    is wrong" — the shadow was the cause. The fix is to render the
 //!    text exactly once, with exactly the colour and opacity the user
-//!    asked for. The CSS preview's `text-shadow` is also removed so
-//!    both sides match.
+//!    asked for.
 //!
 //! 4. **No word wrap.** Text is split only at literal `\n`. Long
 //!    single-line text that exceeds the image width is rendered as
-//!    one overflowing line — exactly what CSS does with
-//!    `white-space: pre` (and exactly what CSS does NOT do with
-//!    `pre-line` / default wrapping, which is the trap a previous
-//!    version fell into). If the user wants the text to break, they
-//!    type `\n` (Enter) at the break point. The contract is honest:
-//!    you see what you get, including overflow.
+//!    one overflowing line. If the user wants the text to break, they
+//!    type `\n` (Enter) at the break point. The contract is honest: you
+//!    see what you get, including overflow.
 //!
 //! 5. **No position clamping for overflow.** `compute_position`
 //!    returns the raw origin even when the text is wider or taller
 //!    than the image. For centered positions this means the text
-//!    extends past both image edges equally — matching CSS's
-//!    `translate(-50%, -50%)` behaviour. A previous version did
+//!    extends past both image edges equally. A previous version did
 //!    `(x.max(0), y.max(0))` which silently shifted overflowing
 //!    centered text to the left edge, lying to the user about where
 //!    their watermark would actually sit. The rasterizer
-//!    (`draw_text_mut` + `overlay`) clips out-of-bounds pixels
-//!    cleanly, so negative origins are safe to pass through.
+//!    (`draw_text_mut` + `overlay`) clips out-of-bounds pixels cleanly,
+//!    so negative origins are safe to pass through.
 //!
 //! 6. **Line spacing = font height (1.0 multiplier).** Each
 //!    successive line is drawn `scale.y` pixels below the previous
-//!    line's top edge. The CSS preview must set `line-height: 1`
-//!    (NOT the more typographically-natural `1.2`) to match. A
-//!    previous version used `1.2` in CSS, so multi-line text was
-//!    spaced 20 % further apart in the preview than in the export.
-//!    If the line-height multiplier is ever revisited as a design
-//!    choice, change BOTH sides together.
+//!    line's top edge. A previous CSS-overlay preview used `1.2`, so
+//!    multi-line text was spaced 20 % further apart in preview than in
+//!    export. If the multiplier is revisited as a design choice, this
+//!    renderer is the single place to change it.
 //!
 //! 7. **Per-line horizontal alignment matches the chosen anchor.**
 //!    `draw_lines_onto` aligns each line within the text block:
 //!    *Left positions left-align each line to `origin_x`, *Right
 //!    positions right-align each line to `origin_x + text_w`, and
-//!    *Center positions center each line within `text_w`. The CSS
-//!    preview must set `text-align` based on the same position
-//!    (left / right / center). A previous version used
-//!    `text-align: center` uniformly, breaking parity for multi-
-//!    line text with varying line widths at *Left / *Right anchors.
+//!    *Center positions center each line within `text_w`. A previous
+//!    CSS-overlay preview used `text-align: center` uniformly, breaking
+//!    parity for multi-line text with varying line widths at *Left /
+//!    *Right anchors.
 
 use ab_glyph::{FontVec, PxScale};
 use image::imageops::overlay;
@@ -82,8 +81,8 @@ use imageproc::geometric_transformations::{rotate_about_center, Interpolation};
 use serde::{Deserialize, Serialize};
 
 /// The reference short-edge length the slider's font-size / margin values
-/// are anchored to. KEEP IN SYNC with `REFERENCE_EDGE` in
-/// `src/components/editor/PreviewCanvas.tsx`.
+/// are anchored to. The WASM preview calls this same function, so no
+/// frontend duplicate of this constant is needed.
 pub const REFERENCE_EDGE: f32 = 1000.0;
 
 fn scale_to_image(slider: u32, image_w: u32, image_h: u32) -> u32 {
@@ -251,7 +250,7 @@ pub fn render(
     // Path A: `bold_font` is `Some(...)` — the user has dropped a real
     // Inter-Bold.ttf into resources/fonts/. Draw the text **once**
     // with that font, single pass, true bold glyph outlines. Pixel-
-    // accurate match with the CSS preview's `font-weight: 700`.
+    // accurate native export when the optional font is present.
     //
     // Path B: `bold_font` is `None` — ab_glyph cannot set the wght
     // axis on Inter Variable, so the only way to approximate bold is
@@ -332,15 +331,48 @@ fn render_bold_text_buffer(
     match bold_font {
         Some(bold) => {
             // Real bold available — single pass, true bold outlines.
-            // Pixel-accurate match with CSS font-weight: 700.
-            draw_lines_onto(&mut buf, bold, scale, color_solid, text, line_h, 0, 0, text_w, position);
+            // Real bold outlines for native export when available.
+            draw_lines_onto(
+                &mut buf,
+                bold,
+                scale,
+                color_solid,
+                text,
+                line_h,
+                0,
+                0,
+                text_w,
+                position,
+            );
         }
         None => {
             // Fallback: synthetic bold via 2-pass horizontal offset.
             // The buffer's solid alpha means overlap saturates at 255
             // — no compound-alpha colour drift.
-            draw_lines_onto(&mut buf, font, scale, color_solid, text, line_h, 0, 0, text_w, position);
-            draw_lines_onto(&mut buf, font, scale, color_solid, text, line_h, 1, 0, text_w, position);
+            draw_lines_onto(
+                &mut buf,
+                font,
+                scale,
+                color_solid,
+                text,
+                line_h,
+                0,
+                0,
+                text_w,
+                position,
+            );
+            draw_lines_onto(
+                &mut buf,
+                font,
+                scale,
+                color_solid,
+                text,
+                line_h,
+                1,
+                0,
+                text_w,
+                position,
+            );
         }
     }
 
@@ -385,9 +417,7 @@ fn draw_lines_onto(
             }
             WatermarkPosition::TopRight
             | WatermarkPosition::CenterRight
-            | WatermarkPosition::BottomRight => {
-                origin_x + (text_w as i32 - this_line_w as i32)
-            }
+            | WatermarkPosition::BottomRight => origin_x + (text_w as i32 - this_line_w as i32),
             _ => origin_x,
         };
         draw_text_mut(canvas, rgba, line_x, line_y, scale, font, line);
@@ -497,15 +527,20 @@ mod tests {
     #[test]
     fn measure_block_uses_unity_line_height() {
         // Contract rule 6: line spacing = font height (1.0
-        // multiplier). The CSS preview's `line-height: 1` mirrors
-        // this. If anyone bumps this to a typographic 1.2 here
-        // without also bumping CSS, multi-line previews will lie
-        // about export spacing.
+        // multiplier). If anyone bumps this to a typographic 1.2,
+        // both WASM preview and native export will change because
+        // they call this same renderer.
         let font = crate::fonts::Fonts::load().unwrap().latin;
         let scale = PxScale { x: 40.0, y: 40.0 };
         let (_w, total_h, line_h) = measure_block(&font, scale, "A\nB\nC");
-        assert_eq!(line_h, 40, "line_height must equal scale.y, not 1.2x scale.y");
-        assert_eq!(total_h, 120, "3 lines × 40px each = 120 px (no extra leading)");
+        assert_eq!(
+            line_h, 40,
+            "line_height must equal scale.y, not 1.2x scale.y"
+        );
+        assert_eq!(
+            total_h, 120,
+            "3 lines × 40px each = 120 px (no extra leading)"
+        );
     }
 
     #[test]
@@ -656,15 +691,14 @@ mod tests {
         // Same formula — keep matching by NOT clamping.
         let (x, y) = compute_position(100, 100, 200, 50, WatermarkPosition::BottomRight, 10);
         assert_eq!(x, -110); // 100 - 200 - 10
-        assert_eq!(y, 40);   // 100 - 50 - 10
+        assert_eq!(y, 40); // 100 - 50 - 10
     }
 
     #[test]
     fn render_with_empty_text_returns_original() {
         let font = crate::fonts::Fonts::load().unwrap().latin;
-        let img = DynamicImage::ImageRgba8(RgbaImage::from_pixel(
-            10, 10, Rgba([255, 255, 255, 255]),
-        ));
+        let img =
+            DynamicImage::ImageRgba8(RgbaImage::from_pixel(10, 10, Rgba([255, 255, 255, 255])));
         let cfg = VisibleConfig {
             visible_mark_text: "".to_string(),
             font_size: 12,
@@ -682,9 +716,8 @@ mod tests {
     #[test]
     fn render_ascii_changes_pixels() {
         let font = crate::fonts::Fonts::load().unwrap().latin;
-        let img = DynamicImage::ImageRgba8(RgbaImage::from_pixel(
-            1200, 800, Rgba([255, 255, 255, 255]),
-        ));
+        let img =
+            DynamicImage::ImageRgba8(RgbaImage::from_pixel(1200, 800, Rgba([255, 255, 255, 255])));
         let cfg = VisibleConfig {
             visible_mark_text: "Lumark".to_string(),
             font_size: 32,
@@ -743,11 +776,8 @@ mod tests {
         use crate::export::{encode_to_path, OutputFormat};
 
         let font = crate::fonts::Fonts::load().unwrap().latin;
-        let img = DynamicImage::ImageRgba8(RgbaImage::from_pixel(
-            1200,
-            800,
-            Rgba([220, 220, 220, 255]),
-        ));
+        let img =
+            DynamicImage::ImageRgba8(RgbaImage::from_pixel(1200, 800, Rgba([220, 220, 220, 255])));
         let cfg = VisibleConfig {
             visible_mark_text: "hello world".to_string(),
             font_size: 48,
@@ -758,8 +788,8 @@ mod tests {
             margin: 24,
         };
 
-        let rendered = render(&img, &cfg, &font, None)
-            .expect("render must not fail on a normal config");
+        let rendered =
+            render(&img, &cfg, &font, None).expect("render must not fail on a normal config");
         assert_eq!(rendered.width(), 1200);
         assert_eq!(rendered.height(), 800);
 
@@ -771,9 +801,17 @@ mod tests {
         encode_to_path(&rendered, &out, OutputFormat::Png, 100)
             .expect("encode_to_path must succeed");
 
-        assert!(out.exists(), "PNG file was not written to {}", out.display());
+        assert!(
+            out.exists(),
+            "PNG file was not written to {}",
+            out.display()
+        );
         let meta = std::fs::metadata(&out).unwrap();
-        assert!(meta.len() > 100, "output is suspiciously small: {} bytes", meta.len());
+        assert!(
+            meta.len() > 100,
+            "output is suspiciously small: {} bytes",
+            meta.len()
+        );
 
         // Re-open to prove it's a valid PNG.
         let decoded = image::open(&out).expect("output must be a valid image");
@@ -823,9 +861,8 @@ mod tests {
     #[test]
     fn render_with_rotation_changes_pixel_footprint() {
         let font = crate::fonts::Fonts::load().unwrap().latin;
-        let img = DynamicImage::ImageRgba8(RgbaImage::from_pixel(
-            1200, 800, Rgba([255, 255, 255, 255]),
-        ));
+        let img =
+            DynamicImage::ImageRgba8(RgbaImage::from_pixel(1200, 800, Rgba([255, 255, 255, 255])));
         let mut cfg = VisibleConfig {
             visible_mark_text: "lumark".to_string(),
             font_size: 80,

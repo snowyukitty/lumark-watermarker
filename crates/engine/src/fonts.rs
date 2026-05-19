@@ -6,13 +6,13 @@
 //! - **Noto Sans TC** (CJK) is embedded at compile time too —
 //!   the project bundles it under SIL OFL 1.1 (B.6). Always
 //!   present.
-//! - **Inter Bold** (true-bold static) is an *optional native-
-//!   only* runtime drop-in at `src-tauri/resources/fonts/`.
-//!   When present the engine uses it for pixel-accurate bold
-//!   output. When absent it falls back to synthetic bold via
-//!   `engine::visible::render_bold_text_buffer`. WASM builds
-//!   skip this lookup (no fs in browser) and always use
-//!   synthetic bold.
+//! - **Inter Bold** (true-bold static) is an optional runtime
+//!   drop-in at `src-tauri/resources/fonts/`. Native commands
+//!   read it directly. The webview asks native for the same
+//!   validated bytes once at startup and injects them into the
+//!   WASM font cache, so preview and export use the same bold
+//!   path when the drop-in exists. When absent, both fall back
+//!   to synthetic bold via `engine::visible::render_bold_text_buffer`.
 //!
 //! Why this matters: `ab_glyph` cannot set the `wght` axis on a
 //! variable font, so the embedded Inter Variable always renders
@@ -23,22 +23,17 @@
 
 use ab_glyph::FontVec;
 
-const INTER_BYTES: &[u8] =
-    include_bytes!("../../../public/fonts/Inter-VariableFont_opsz,wght.ttf");
+const INTER_BYTES: &[u8] = include_bytes!("../../../public/fonts/Inter-VariableFont_opsz,wght.ttf");
 
 const NOTO_SANS_TC_BYTES: &[u8] =
     include_bytes!("../../../src-tauri/resources/fonts/NotoSansTC-Regular.otf");
 
 /// Filenames Lumark will try for the optional Latin Bold font,
-/// in order. Drop any of these into
-/// `src-tauri/resources/fonts/` to upgrade the export from
-/// synthetic-bold to true-bold rendering. Native only.
+/// in order. Drop any of these into `src-tauri/resources/fonts/`
+/// to upgrade both native export and WASM preview from synthetic-
+/// bold to true-bold rendering.
 #[cfg(not(target_arch = "wasm32"))]
-const LATIN_BOLD_FILENAMES: &[&str] = &[
-    "Inter-Bold.ttf",
-    "Inter-Bold.otf",
-    "InterBold.ttf",
-];
+const LATIN_BOLD_FILENAMES: &[&str] = &["Inter-Bold.ttf", "Inter-Bold.otf", "InterBold.ttf"];
 
 #[cfg(not(target_arch = "wasm32"))]
 fn candidate_font_dirs() -> Vec<std::path::PathBuf> {
@@ -65,20 +60,19 @@ fn candidate_font_dirs() -> Vec<std::path::PathBuf> {
     out
 }
 
-/// Walk every candidate font directory, try each filename in
-/// order, return the first successfully-parsed font. Native
-/// only.
+/// Walk every candidate font directory, try each filename in order,
+/// return the first successfully-parsed font bytes. Native only.
 #[cfg(not(target_arch = "wasm32"))]
-fn try_load_optional_font(filenames: &[&str]) -> Option<FontVec> {
+pub fn load_optional_latin_bold_bytes() -> Option<Vec<u8>> {
     for dir in candidate_font_dirs() {
-        for name in filenames {
+        for name in LATIN_BOLD_FILENAMES {
             let path = dir.join(name);
             if !path.exists() {
                 continue;
             }
             if let Ok(bytes) = std::fs::read(&path) {
-                if let Ok(font) = FontVec::try_from_vec(bytes) {
-                    return Some(font);
+                if FontVec::try_from_vec(bytes.clone()).is_ok() {
+                    return Some(bytes);
                 }
             }
         }
@@ -87,16 +81,14 @@ fn try_load_optional_font(filenames: &[&str]) -> Option<FontVec> {
 }
 
 #[cfg(target_arch = "wasm32")]
-fn try_load_optional_latin_bold() -> Option<FontVec> {
-    // No fs access in the browser; always None. The engine falls
-    // back to synthetic bold (Inter Regular drawn twice with a
-    // 1-px horizontal offset).
+pub fn load_optional_latin_bold_bytes() -> Option<Vec<u8>> {
+    // No fs access in the browser. The Tauri frontend can pass the
+    // same native-loaded bytes into WASM via `set_latin_bold_font`.
     None
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn try_load_optional_latin_bold() -> Option<FontVec> {
-    try_load_optional_font(LATIN_BOLD_FILENAMES)
+    load_optional_latin_bold_bytes().and_then(|bytes| FontVec::try_from_vec(bytes).ok())
 }
 
 /// All fonts the renderer can draw from.
@@ -105,8 +97,9 @@ pub struct Fonts {
     /// ab_glyph renders this at the file's default wght axis
     /// (= regular).
     pub latin: FontVec,
-    /// Inter Bold static — optional drop-in on native, always
-    /// `None` in WASM builds.
+    /// Inter Bold static — optional drop-in. Native loads this from
+    /// disk; WASM receives the same validated bytes from Tauri during
+    /// engine bootstrap when available.
     pub latin_bold: Option<FontVec>,
     /// Noto Sans TC — always present (compile-time embed since
     /// B.6 bundled it under SIL OFL).
@@ -120,7 +113,8 @@ pub struct Fonts {
 impl Fonts {
     /// Load fonts on demand. Inter Variable + Noto Sans TC are
     /// always returned (embedded). Inter Bold is a best-effort
-    /// drop-in on native only.
+    /// drop-in; WASM callers can set it after load through the
+    /// wrapper crate.
     pub fn load() -> Result<Self, String> {
         let latin = FontVec::try_from_vec(INTER_BYTES.to_vec())
             .map_err(|e| format!("Bundled Inter font is invalid: {e}"))?;
@@ -145,7 +139,8 @@ impl Fonts {
     /// Returns true if `text` contains any character that
     /// requires a CJK-aware font.
     pub fn text_needs_cjk(text: &str) -> bool {
-        text.chars().any(|c| (c as u32) > 0x024F && !c.is_ascii_whitespace())
+        text.chars()
+            .any(|c| (c as u32) > 0x024F && !c.is_ascii_whitespace())
     }
 
     /// Pick the best **regular** font for the given text.
@@ -239,6 +234,13 @@ mod tests {
             cjk_error: None,
         };
         assert!(fonts.bold_font_for("Hello").is_none());
+    }
+
+    #[test]
+    fn optional_latin_bold_bytes_are_absent_or_valid_font() {
+        if let Some(bytes) = load_optional_latin_bold_bytes() {
+            FontVec::try_from_vec(bytes).expect("optional Inter Bold bytes must parse");
+        }
     }
 
     #[test]

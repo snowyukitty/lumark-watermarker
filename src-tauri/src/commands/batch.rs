@@ -74,7 +74,12 @@ pub fn process_batch(
         let _ = std::io::stderr().flush();
     }));
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        run_batch(image_paths.clone(), visible_config, export_config, on_progress)
+        run_batch(
+            image_paths.clone(),
+            visible_config,
+            export_config,
+            on_progress,
+        )
     }));
     std::panic::set_hook(original_hook);
 
@@ -166,7 +171,7 @@ fn run_batch(
         "fonts: regular={}, bold={}",
         "Inter (variable, regular axis)",
         if bold_font.is_some() {
-            "Inter-Bold.ttf (real)"
+            "Inter-Bold.ttf (true bold; mirrored into WASM preview)"
         } else {
             "synthetic (2-pass offset)"
         },
@@ -174,13 +179,7 @@ fn run_batch(
 
     for (i, image_path) in image_paths.iter().enumerate() {
         log_line(&format!("[{}/{}] processing: {image_path}", i + 1, total));
-        let result = process_one(
-            image_path,
-            &visible_config,
-            &export_config,
-            font,
-            bold_font,
-        );
+        let result = process_one(image_path, &visible_config, &export_config, font, bold_font);
         if result.success {
             log_line(&format!(
                 "[{}/{}] OK: wrote {}",
@@ -244,21 +243,18 @@ fn process_one(
             };
         }
     };
-    let out_path = match build_output_path(
-        Path::new(image_path),
-        export_config,
-        export_config.format,
-    ) {
-        Ok(p) => p,
-        Err(e) => {
-            return ProcessingResult {
-                source_path: image_path.to_string(),
-                output_path: String::new(),
-                success: false,
-                error: Some(e),
-            };
-        }
-    };
+    let out_path =
+        match build_output_path(Path::new(image_path), export_config, export_config.format) {
+            Ok(p) => p,
+            Err(e) => {
+                return ProcessingResult {
+                    source_path: image_path.to_string(),
+                    output_path: String::new(),
+                    success: false,
+                    error: Some(e),
+                };
+            }
+        };
     if let Err(e) = encode_to_path(
         &rendered,
         &out_path,
@@ -295,9 +291,9 @@ fn fail_all(image_paths: &[String], err: &str) -> Vec<ProcessingResult> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use image::{Rgba, RgbaImage};
     use lumark_engine::export::{FilenameRule, OutputFormat};
     use lumark_engine::visible::WatermarkPosition;
-    use image::{Rgba, RgbaImage};
 
     #[test]
     fn process_one_writes_a_file_end_to_end() {

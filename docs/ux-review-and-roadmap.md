@@ -232,7 +232,7 @@ to the Workspace after a brief "Applied" pill flash.
 (`commands/preset_previews.rs`) renders each preset onto a
 deterministic 1000×667 warm-to-cool gradient sample via the existing
 `engine::visible::render`, cached at
-`$APPCACHE/com.lumark.app/preset-previews/<hash>.jpg`. Cache key
+`$APPCACHE/com.lumark.desktop/preset-previews/<hash>.jpg`. Cache key
 includes a `SAMPLE_VERSION` constant so changing the sample design
 invalidates everything. `PresetList.tsx` shows an 88×48 chip per row
 with loading / ready / "Preview unavailable" states and re-renders

@@ -93,7 +93,7 @@ interface RenderBuffer {
  *
  * `fetch` against Tauri's asset protocol requires the file to
  * be in `assetProtocol.scope`. Cached previews live in
- * `$APPCACHE/com.lumark.app/previews/` which is in scope via
+ * `$APPCACHE/<bundle-id>/previews/` which is in scope via
  * `$APPCACHE/**`.
  */
 async function loadSourceAsRenderBuffer(

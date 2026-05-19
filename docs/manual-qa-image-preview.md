@@ -25,7 +25,7 @@ After B.2:
 
 - `load_images` (Rust) generates a JPG **thumbnail** (max 320 px) and a
   JPG **preview** (max 2000 px) for each picked image and saves them in
-  `$APPCACHE/com.lumark.app/{thumbnails,previews}/<hash>.jpg`.
+  `$APPCACHE/com.lumark.desktop/{thumbnails,previews}/<hash>.jpg`.
 - `tauri.conf.json` enables the asset protocol with scope limited to
   `$APPCACHE/**` plus `$APPDATA/**` / `$APPLOCALDATA/**`.
 - The frontend renders the cached **thumbnail** in the sidebar and the
@@ -45,7 +45,7 @@ After B.2:
 | 4 | Pick a file whose path contains spaces and CJK (e.g. `C:\Users\snowy\Pictures\我的 圖片.png`) | Loads correctly. No 403 / not found. | ☐ |
 | 5 | Drag a file onto the empty workbench instead of using the picker | Same behaviour | ☐ |
 | 6 | Switch between images in the left strip | Canvas updates without flicker; no broken icon | ☐ |
-| 7 | Delete the cache file under `%LOCALAPPDATA%\com.lumark.app\previews\` while the app is open and reload | Canvas shows the *Preview unavailable* card (not a raw broken icon) | ☐ |
+| 7 | Delete the cache file under `%LOCALAPPDATA%\com.lumark.desktop\previews\` while the app is open and reload | Canvas shows the *Preview unavailable* card (not a raw broken icon) | ☐ |
 | 8 | Resize the window down to 1280×800 | Image strip stays ~208 px wide, no horizontal overflow, preview still fits | ☐ |
 | 9 | Resize the window up to 1440×900 | Image strip widens to ~232 px, preview is generous | ☐ |
 | 10 | Open Output, pick an output folder, click **Export** | Real watermarked file written to the chosen folder. Source file untouched. | ☐ |
@@ -116,33 +116,35 @@ following in this order:
 
 | OS | Path |
 |----|------|
-| Windows | `%LOCALAPPDATA%\com.lumark.app\{thumbnails,previews}\` |
-| macOS | `~/Library/Caches/com.lumark.app/{thumbnails,previews}/` |
-| Linux | `~/.cache/com.lumark.app/{thumbnails,previews}/` |
+| Windows | `%LOCALAPPDATA%\com.lumark.desktop\{thumbnails,previews}\` |
+| macOS | `~/Library/Caches/com.lumark.desktop/{thumbnails,previews}/` |
+| Linux | `~/.cache/com.lumark.desktop/{thumbnails,previews}/` |
 
 Cache files are named `<16-hex-hash>.jpg` where the hash mixes the
 canonical source path, the file size and the mtime. Editing the source
 on disk invalidates the cache automatically.
 
-## Live editor preview (B.7.2 single-renderer fast preview)
+## Live editor preview (B.8 WASM engine in webview)
 
-Every preview pixel comes from the Rust engine. There is no CSS
-overlay. The pipeline is heavily optimized so that the single
-render path feels responsive (typical ~110-150 ms keystroke →
-visible) without needing a CSS approximation.
+Every preview pixel comes from the Rust engine compiled to WASM and
+running inside the webview. There is no CSS overlay, no `<img>` swap,
+and no Tauri IPC round-trip for watermark preview renders. The source
+preview JPG is fetched through the asset protocol, decoded with
+`createImageBitmap`, copied into Canvas2D as RGBA, then rendered by
+`render_watermark` from `src/wasm-engine/`.
 
 | # | Test | Expected | Pass? |
 |---|------|----------|-------|
-| L1 | Load any image. Type `CUTE ME~~~~~~~~~`. | Each settled state of the text appears in the canvas within ~150 ms of the last keystroke. No flash, no swap, no two-stage visual — just one swap when the new render lands. | ☐ |
+| L1 | Load any image. Type `CUTE ME~~~~~~~~~`. | The text appears directly on the canvas with no flash, no CSS-to-engine swap, and no two-stage visual. | ☐ |
 | L2 | With the text above visible, set font 97, opacity 100, position center, rotation -25°, color `#FF4444`. | Preview shows a single line `CUTE ME~~~~~~~~~` overflowing the image bounds on both sides at -25°. | ☐ |
 | L3 | Click Export. Open the exported file. | Exported text occupies the **same proportional region and angle** as the preview. Both sides overflow equally. The only visible difference is that the export is at full source resolution (sharper) while the preview is at display resolution; the watermark itself is identical. | ☐ |
-| L4 | Drag the font-size slider from 32 to 120 continuously. | The preview updates after each ~50 ms pause (debounce). Continuous drag → only the latest value is rendered (no piled-up backlog of stale renders). Release → preview catches up within ~150 ms. | ☐ |
+| L4 | Drag the font-size slider from 32 to 120 continuously. | The canvas updates from the latest WASM render without a debounce backlog. Release → preview catches up promptly without visible renderer switching. | ☐ |
 | L5 | Type a multi-line watermark: `LONG LINE`, press Enter, `SHORT`. Switch position to **bottom-right**. | Both lines have their **right edges aligned** (engine's per-line right-align for *Right anchors). Line spacing equals font height. | ☐ |
 | L6 | Switch the same multi-line text to **top-left**. | Both lines have their **left edges aligned**. | ☐ |
 | L7 | Switch to **center**. | Both lines centered relative to each other. | ☐ |
 | L8 | Type any CJK text (e.g. `僅供 測試 使用`). | Preview renders using the bundled Noto Sans TC. If the bundled font is missing, the canvas shows the "Preview unavailable" card with the engine's "needs CJK font" message — no tofu. | ☐ |
-| L9 | Resize the Lumark window so the canvas grows or shrinks. | The preview re-renders at the new display short edge (4-6× faster than rendering at full source resolution). The cache entry from the previous display size is preserved but a new entry is created for the new size; both stay in `LivePreviewState.sources` until evicted (cap 12). | ☐ |
-| L10 | Inspect `%LOCALAPPDATA%\com.lumark.app\live-previews\`. | One `<16-hex>.jpg` per (source preview, source mtime, target_short_edge, visible config) combo. Acceptable accumulation for v0.1. | ☐ |
+| L9 | Resize the Lumark window so the canvas grows or shrinks. | The canvas remains correctly framed. The watermark relationship to the image remains proportional; there is no disk live-preview cache created. | ☐ |
+| L10 | DevTools → Network tab while editing sliders/text. | Asset requests happen when the source preview image loads. Watermark edits do **not** create repeated `live-previews` JPG requests because rendering is in-process WASM. | ☐ |
 
 ## Preset previews (B.6)
 
@@ -155,7 +157,7 @@ sample generator, or `commands/preset_previews.rs`.
 |---|------|----------|-------|
 | P1 | Open the Presets page on a fresh app (no token values filled in) | Each row shows an 88×48 chip with the preset's watermark rendered on a warm-to-cool gradient. The text uses `{purpose}` / `{name}` literals where tokens are empty. | ☐ |
 | P2 | Type a value into a token field (e.g. Purpose) | Affected previews re-render within ~300 ms; chip flashes to the loading pulse, then updates. | ☐ |
-| P3 | Inspect `%LOCALAPPDATA%\com.lumark.app\preset-previews\` | One `<16-hex>.jpg` per (preset, token-substituted text, config) combo. Editing tokens adds entries; doesn't clobber old ones. | ☐ |
+| P3 | Inspect `%LOCALAPPDATA%\com.lumark.desktop\preset-previews\` | One `<16-hex>.jpg` per (preset, token-substituted text, config) combo. Editing tokens adds entries; doesn't clobber old ones. | ☐ |
 | P4 | **Compile-time guard.** Temporarily rename `src-tauri/resources/fonts/NotoSansTC-Regular.otf` to `.otf.bak` and try to run `pnpm tauri dev` (or `cargo check` from `src-tauri/`). | The build fails with `resource path 'resources\fonts\NotoSansTC-Regular.otf' doesn't exist`. This is intentional — `bundle.resources` in `tauri.conf.json` validates resource paths at compile time so a packaged installer can never ship without the bundled font. Rename back to clear the failure. | ☐ |
 | P5 | **Runtime fallback (engine path).** Run `cargo test -p lumark cjk_without_font_errors_cleanly`. | Passes. This verifies the exact error message that bubbles up to the frontend chip when `Fonts::load()` would return `cjk: None` at runtime (which can only happen post-install — e.g. antivirus quarantine of the shipped font). The frontend chip then renders that string in its tooltip. There is no way to trigger this path from a dev tree without also removing the `bundle.resources` entry, because the compile-time guard fires first. | ☐ |
 

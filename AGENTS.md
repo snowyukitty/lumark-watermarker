@@ -82,7 +82,7 @@ When resuming work, read in this order:
 ### Milestone B.2 — Image preview pipeline (`4c44c9f`)
 
 - Cached thumbnail (≤320 px) + preview (≤2000 px) JPGs in
-  `$APPCACHE/com.lumark.app/{thumbnails,previews}/`, keyed by
+  `$APPCACHE/com.lumark.desktop/{thumbnails,previews}/`, keyed by
   `path + size + mtime`.
 - Tauri asset protocol enabled with narrow scope.
 - Frontend uses cached paths, with graceful "Preview unavailable"
@@ -105,8 +105,10 @@ When resuming work, read in this order:
 - Recent files chips on the empty workbench (up to 4 + Reopen recent
   N).
 - Reset preferences button on Settings.
-- Optional `Inter-Bold.ttf` runtime drop-in for pixel-accurate weight;
-  synthetic bold remains the fallback.
+- Optional `Inter-Bold.ttf` runtime drop-in for pixel-accurate Latin
+  weight. Native export loads it directly; the WASM preview receives
+  the same validated bytes once at startup. Synthetic bold remains the
+  fallback when absent.
 
 ### Milestone B.5 — Presets documentation pass
 
@@ -127,7 +129,7 @@ When resuming work, read in this order:
   `src-tauri/src/commands/live_preview.rs` runs the source
   image's cached preview JPG through the same
   `engine::visible::render` the export pipeline uses, then writes
-  the result to `$APPCACHE/com.lumark.app/live-previews/<hash>.jpg`.
+  the result to `$APPCACHE/com.lumark.desktop/live-previews/<hash>.jpg`.
   `PreviewCanvas.tsx` displays it via `<img>` + `convertFileSrc`,
   debounced 300 ms after each `visibleConfig` change. The previous
   render stays visible during the next render — no flash.
@@ -201,7 +203,7 @@ still slow. Replaced by B.7.2.
 - New `render_preset_preview` Tauri command (`commands/preset_previews.rs`)
   renders each preset onto a deterministic 1000×667 warm-to-cool
   gradient sample via the existing `engine::visible::render`. Cached
-  under `$APPCACHE/com.lumark.app/preset-previews/<hash>.jpg`. Hash
+  under `$APPCACHE/com.lumark.desktop/preset-previews/<hash>.jpg`. Hash
   mixes the preset id, substituted text, every config field, and a
   `SAMPLE_VERSION` constant. Cache hits are O(1).
 - `PresetList.tsx` shows an 88×48 preview chip on each row; loading

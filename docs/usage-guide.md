@@ -31,7 +31,7 @@ runtime drop-in is also supported:
 
 | File | Where to put it | What you gain |
 |---|---|---|
-| `Inter-Bold.ttf` | `src-tauri/resources/fonts/` | Pixel-accurate bold weight in the export. Without it the engine uses a synthetic-bold approximation (2-pass +1-px offset over Inter Regular). |
+| `Inter-Bold.ttf` | `src-tauri/resources/fonts/` | Optional true bold for both native export and WASM preview. Without it, both paths use the same synthetic-bold approximation (2-pass +1-px offset over Inter Regular). |
 
 You can also replace `NotoSansTC-Regular.otf` with a different CJK
 font (same filename); the engine also looks for
@@ -56,7 +56,7 @@ Three ways:
    list survives app restarts (capped at 20 files).
 
 When you load images Lumark writes a small thumbnail and a 2000-px
-preview JPG into `$APPCACHE/com.lumark.app/{thumbnails,previews}/`.
+preview JPG into `$APPCACHE/com.lumark.desktop/{thumbnails,previews}/`.
 The webview only ever sees those cached files — your full-resolution
 originals stay on disk where you put them and are only opened by Rust
 during export.
@@ -79,7 +79,7 @@ substitution from presets fills this field automatically — see §5.
 | **Font size** | Logical size — interpreted as "px at a 1000-px-short-edge image" and scaled to your actual image. A 32 on a 1000-px image renders 32 px; on a 2000-px image it renders 64 px. Same logical size = same visual proportion on every photo. |
 | **Color** | Hex `#RRGGBB`. Click the swatch for a colour picker or type the hex. |
 | **Opacity** | 0–100 %. Applied exactly — no shadow pass, no double-draw, no compound alpha. |
-| **Rotation** | Degrees. Honoured in both the CSS preview and the Rust export. |
+| **Rotation** | Degrees. Honoured in both the live preview and the export. |
 
 ### Placement
 
@@ -99,18 +99,19 @@ Output page warns that the hidden text isn't embedded yet.
 
 ## 4. Live preview
 
-The central canvas renders the watermark via CSS on top of the cached
-preview JPG. Position / size / rotation / colour / opacity all match
-what the Rust export will produce, with two known small gaps:
+The central canvas renders the watermark with the same Rust engine used
+by export, compiled to WASM and running inside the webview. The source
+preview JPG is decoded into Canvas2D, clamped to a 1000-px short edge
+for speed, then watermarked in-process. There is no CSS watermark
+overlay and no Tauri IPC round-trip for live editing.
 
-1. **Bold weight** — the CSS preview uses `font-weight: 700` (true
-   Inter Bold via the variable-font wght axis). The Rust export uses
-   synthetic bold unless you've dropped in `Inter-Bold.ttf` (see §1).
-2. **Antialiasing** — browsers and ab_glyph rasterise glyph edges
-   slightly differently. Visually negligible.
+Position, size, rotation, colour, opacity, line spacing and overflow
+behaviour all come from the same renderer as export. The only intended
+difference is resolution: preview is lower-resolution for responsiveness;
+export uses the original source image.
 
-If a preview file fails to load you see a polished "Preview
-unavailable" card instead of a broken-image icon.
+If the preview file or WASM engine fails to load you see a polished
+"Preview unavailable" card instead of a broken-image icon.
 
 ---
 
@@ -143,7 +144,7 @@ token values. Empty tokens appear as `{purpose}` literals so you can
 spot what's missing before applying. The preview chip uses the same
 Rust render path the real export uses, so what you see is what you
 get on a 1000-px-short-edge image. Preview JPGs are cached under
-`$APPCACHE/com.lumark.app/preset-previews/`; editing tokens
+`$APPCACHE/com.lumark.desktop/preset-previews/`; editing tokens
 re-renders affected presets after a short debounce.
 
 ### Applying a preset
@@ -248,10 +249,12 @@ Look at the `pnpm tauri dev` terminal for `[lumark]` log lines.
 - **`OK: wrote …` but no file** → antivirus / shadowing. Try a
   different destination folder (Desktop usually works).
 
-### "Exported text is thinner than the preview"
-You don't have `Inter-Bold.ttf` in `src-tauri/resources/fonts/`. The
-engine is using synthetic bold — close, not pixel-identical. Drop in
-Inter Bold (see §1) for a perfect match.
+### "Exported text weight looks different"
+By default both the WASM preview and native export use the same
+synthetic-bold fallback, so the weight should match. If you add the
+optional `Inter-Bold.ttf` drop-in and restart Lumark, native export
+loads it directly and the preview receives the same validated bytes
+during WASM startup. Both paths then use true Inter Bold together.
 
 ### "Exported CJK text is missing / shows tofu"
 The bundled `NotoSansTC-Regular.otf` is missing from
@@ -279,7 +282,7 @@ Refresh the window (Ctrl-R). Most strings hot-swap; a handful of
 toast-style fallbacks read at first render and need a remount.
 
 ### "The thumbnail in the strip looks wrong"
-Thumbnails come from `$APPCACHE/com.lumark.app/thumbnails/<hash>.jpg`.
+Thumbnails come from `$APPCACHE/com.lumark.desktop/thumbnails/<hash>.jpg`.
 If a thumbnail is stale (you replaced the source file with a totally
 different image at the same path with the same mtime — unusual),
 delete that file from the cache directory and reload.
@@ -297,7 +300,7 @@ Honest list — these are roadmap items, not features:
 - ❌ Drag-to-position in the canvas (use the 9-grid + margin).
 - ❌ Save / load custom watermark profiles as JSON files.
 - ❌ Command-line interface.
-- ❌ Release installers / signed builds.
+- ❌ Signed builds / notarized releases.
 
 See `docs/ux-review-and-roadmap.md` for the prioritized list and
 rough effort estimates.
@@ -308,7 +311,7 @@ rough effort estimates.
 
 | What | Path |
 |---|---|
-| App cache (thumbnails, previews, preset-previews) | Windows `%LOCALAPPDATA%\com.lumark.app\` / macOS `~/Library/Caches/com.lumark.app/` / Linux `~/.cache/com.lumark.app/` |
+| App cache (thumbnails, previews, preset-previews) | Windows `%LOCALAPPDATA%\com.lumark.desktop\` / macOS `~/Library/Caches/com.lumark.desktop/` / Linux `~/.cache/com.lumark.desktop/` |
 | Persisted settings + recent files | The Tauri webview's `localStorage` (per-app, per-user) |
 | Optional fonts | `src-tauri/resources/fonts/` |
 | Engineering docs | `docs/` |

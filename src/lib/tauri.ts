@@ -103,7 +103,7 @@ export async function processBatch(
 /**
  * Render a small preview JPG for one preset onto a generic gradient
  * sample. Returns the absolute path to a cached file under
- * `$APPCACHE/com.lumark.app/preset-previews/`, ready for
+ * `$APPCACHE/<bundle-id>/preset-previews/`, ready for
  * `convertFileSrc`. Rejects with a human-readable reason when the
  * preview can't be produced — most commonly because the substituted
  * text is empty or needs a CJK font that isn't installed.
@@ -121,12 +121,17 @@ export async function renderPresetPreview(
 }
 
 /**
- * Render the editor's live preview through the same Rust engine
- * the export pipeline uses. Takes the source image's cached
- * preview JPG path (already inside the asset-protocol scope) and
- * the current visible watermark config. Returns the path to a
- * cached JPG under `$APPCACHE/com.lumark.app/live-previews/`,
- * ready for `convertFileSrc`.
+ * Legacy B.7 server-side live-preview command. The B.8 editor no
+ * longer calls this for normal interaction; `PreviewCanvas.tsx`
+ * renders in-process through the WASM engine. This wrapper is kept
+ * registered for future tooling that may want a cached server-rendered
+ * JPG.
+ *
+ * Takes the source image's cached preview JPG path (already inside the
+ * asset-protocol scope) and the current visible watermark config.
+ * Returns the path to a cached JPG under
+ * `$APPCACHE/<bundle-id>/live-previews/`, ready for
+ * `convertFileSrc`.
  *
  * Empty visible text short-circuits — the command returns the
  * source `previewPath` unchanged so the user sees the original
@@ -149,6 +154,16 @@ export async function renderLivePreview(
   request: LivePreviewRequest
 ): Promise<string> {
   return invoke<string>("render_live_preview", { request });
+}
+
+/**
+ * Load optional Inter Bold drop-in bytes from the native resources
+ * folder. Used once by the WASM engine bootstrap so the live preview
+ * and native export use the same bold font path when the user provides
+ * `Inter-Bold.ttf`.
+ */
+export async function loadOptionalLatinBoldFont(): Promise<number[] | null> {
+  return invoke<number[] | null>("load_optional_latin_bold_font");
 }
 
 // ---- Milestone C stubs (kept honest — no fake success) ----
@@ -175,7 +190,7 @@ export async function extractInvisibleWatermark(
   throw new Error("Invisible watermark extract arrives in Milestone C.");
 }
 
-/** CSS-overlay preview only — server-rendered preview not used in v0.1. */
+/** Deprecated preview helper; the v0.1 editor uses Canvas2D + WASM. */
 export async function generatePreview(
   _imagePath: string,
   _config: VisibleWatermarkConfig

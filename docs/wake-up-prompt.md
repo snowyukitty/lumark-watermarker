@@ -105,9 +105,11 @@ approval:
   BUNDLED at src-tauri/resources/fonts/NotoSansTC-Regular.otf (SIL
   OFL v1.1, TC subset, ~5.7 MB; see OFL.txt). The engine still
   loads it at runtime so it can be swapped or overridden.
-  Inter-Bold.ttf remains an OPTIONAL drop-in. If a CJK font is
-  needed but missing or unreadable, return a clear error — never
-  tofu.
+  Inter-Bold.ttf remains an OPTIONAL drop-in. Native export loads it
+  directly; the WASM preview receives the same validated bytes once at
+  startup via `load_optional_latin_bold_font`, so true-bold and
+  synthetic-bold paths stay matched. If a CJK font is needed but
+  missing or unreadable, return a clear error — never tofu.
 - Do not redesign the UI again. The Claude Studio v3 visual
   direction is accepted. Future UI work is small refinement
   passes only.

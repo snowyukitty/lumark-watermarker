@@ -101,7 +101,10 @@ pub fn build_output_path(
         .file_stem()
         .and_then(|s| s.to_str())
         .ok_or_else(|| {
-            format!("Source path has no usable filename: {}", source_path.display())
+            format!(
+                "Source path has no usable filename: {}",
+                source_path.display()
+            )
         })?;
 
     // Include hours / minutes / seconds in the {date} stamp so

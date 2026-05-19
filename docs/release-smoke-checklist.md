@@ -1,0 +1,72 @@
+# Lumark Release Smoke Checklist
+
+Run this checklist for every Windows preview build before sharing an
+installer outside the development machine.
+
+## Build
+
+```powershell
+pnpm install --frozen-lockfile
+pnpm wasm:build
+pnpm build
+cargo test --workspace
+pnpm check:ui-overflow
+pnpm tauri build --bundles nsis
+```
+
+Expected artifacts:
+
+| Artifact | Path |
+|---|---|
+| Standalone executable | `target/release/lumark.exe` |
+| Windows installer | `target/release/bundle/nsis/Lumark_0.1.0_x64-setup.exe` |
+
+Record `Get-FileHash -Algorithm SHA256` for both files.
+
+## Binary Smoke
+
+1. Launch `target/release/lumark.exe`.
+2. Confirm the app opens to the empty workbench.
+3. Close the app from the window chrome.
+4. Confirm no `lumark.exe` process remains.
+
+## Installer Smoke
+
+1. Run the NSIS installer.
+2. Launch Lumark from the installed shortcut or install directory.
+3. Confirm first launch opens without asking for network, login, or
+   telemetry permissions.
+4. Uninstall Lumark.
+5. Confirm the unsigned-build status is expected. Windows SmartScreen
+   warnings are expected until code signing is added.
+
+## Functional Smoke
+
+1. Load one PNG, one JPG, and one WebP.
+2. Confirm thumbnails and the canvas preview render through the asset
+   protocol.
+3. Type Latin text and CJK text; both should render in the live preview.
+4. Set rotation to `-25`, opacity to `35`, and position to bottom-right.
+5. Export to PNG and open the output. The exported watermark should
+   match the preview proportionally.
+6. Click Open folder from the Output result card.
+7. Confirm no source file was overwritten.
+
+## Optional Font Parity
+
+If testing an `Inter-Bold.ttf` drop-in:
+
+1. Place `Inter-Bold.ttf` in `src-tauri/resources/fonts/` before launch.
+2. Start Lumark and type Latin watermark text.
+3. Confirm export logs include `Inter-Bold.ttf (true bold; mirrored into WASM preview)`.
+4. Compare preview and export. Both should use true Inter Bold; if the
+   drop-in is absent or invalid, both should fall back to synthetic bold.
+
+## Identity
+
+Current Tauri identifier: `com.lumark.desktop`.
+
+Expected cache root on Windows: `%LOCALAPPDATA%\com.lumark.desktop\`.
+Old preview-alpha dev caches under `%LOCALAPPDATA%\com.lumark.app\` are
+not migrated because cached thumbnails/previews are derived files and
+can be regenerated.

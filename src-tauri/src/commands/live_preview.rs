@@ -1,5 +1,12 @@
-//! Tauri command: render the live editor preview through the
-//! actual export engine — refactored for speed (B.7.2).
+//! Legacy Tauri command: render a server-side preview through the
+//! actual export engine.
+//!
+//! The B.8 editor no longer uses this path for normal live preview.
+//! `src/components/editor/PreviewCanvas.tsx` decodes the cached source
+//! preview into Canvas2D and calls the same engine compiled to WASM,
+//! in-process, with no IPC or disk-rendered preview swap. This command
+//! remains registered for future tooling that may need a cached
+//! server-rendered JPG.
 //!
 //! ## Architecture history
 //!
@@ -12,11 +19,14 @@
 //!   visual swap from CSS overlay to Rust render was perceptible
 //!   ("變來變去"), AND the Rust render itself was still slow on
 //!   settle.
-//! - B.7.2 (this file) removes the CSS overlay entirely and
+//! - B.7.2 (this file's original purpose) removed the CSS overlay and
 //!   makes the Rust pipeline fast enough that no hybrid is
 //!   needed. One renderer = no jank. Cached decode + render at
 //!   display resolution = ~60-100 ms round-trip = perceived
 //!   smooth.
+//! - B.8 superseded this command for the editor by moving the same
+//!   engine into the webview as WASM. That is the current live-preview
+//!   architecture.
 //!
 //! ## Optimizations
 //!
@@ -143,15 +153,13 @@ fn live_preview_cache_dir(app: &AppHandle) -> Result<PathBuf, String> {
         .app_cache_dir()
         .map_err(|e| format!("Could not resolve app cache dir: {e}"))?;
     let dir = base.join("live-previews");
-    fs::create_dir_all(&dir)
-        .map_err(|e| format!("Could not create '{}': {e}", dir.display()))?;
+    fs::create_dir_all(&dir).map_err(|e| format!("Could not create '{}': {e}", dir.display()))?;
     Ok(dir)
 }
 
 fn source_mtime(path: &Path) -> Result<SystemTime, String> {
-    let meta = fs::metadata(path).map_err(|e| {
-        format!("Could not stat source preview '{}': {e}", path.display())
-    })?;
+    let meta = fs::metadata(path)
+        .map_err(|e| format!("Could not stat source preview '{}': {e}", path.display()))?;
     meta.modified()
         .map_err(|e| format!("Could not read mtime of '{}': {e}", path.display()))
 }
@@ -225,12 +233,8 @@ fn get_or_decode_source(
     }
 
     // Slow path: decode + maybe resize.
-    let img = image::open(path).map_err(|e| {
-        format!(
-            "Could not open source preview '{}': {e}",
-            path.display()
-        )
-    })?;
+    let img = image::open(path)
+        .map_err(|e| format!("Could not open source preview '{}': {e}", path.display()))?;
 
     let resized = resize_to_short_edge(img, target_edge);
     let arc = Arc::new(resized);
@@ -282,12 +286,8 @@ fn render_to_path(
     // JPG can't carry alpha — flatten to RGB so the live preview
     // matches what the user would see exported to JPG.
     let rgb = DynamicImage::ImageRgba8(rendered).to_rgb8();
-    rgb.save_with_format(out_path, ImageFormat::Jpeg).map_err(|e| {
-        format!(
-            "Failed to write live preview '{}': {e}",
-            out_path.display()
-        )
-    })
+    rgb.save_with_format(out_path, ImageFormat::Jpeg)
+        .map_err(|e| format!("Failed to write live preview '{}': {e}", out_path.display()))
 }
 
 #[cfg(test)]
@@ -323,11 +323,7 @@ mod tests {
 
     #[test]
     fn resize_downscales_above_target() {
-        let img = DynamicImage::ImageRgba8(RgbaImage::from_pixel(
-            2000,
-            1500,
-            Rgba([0, 0, 0, 255]),
-        ));
+        let img = DynamicImage::ImageRgba8(RgbaImage::from_pixel(2000, 1500, Rgba([0, 0, 0, 255])));
         let resized = resize_to_short_edge(img, 800);
         // Short edge becomes 800; aspect ratio preserved.
         assert_eq!(resized.height(), 800);
@@ -336,11 +332,7 @@ mod tests {
 
     #[test]
     fn resize_leaves_smaller_images_intact() {
-        let img = DynamicImage::ImageRgba8(RgbaImage::from_pixel(
-            300,
-            200,
-            Rgba([0, 0, 0, 255]),
-        ));
+        let img = DynamicImage::ImageRgba8(RgbaImage::from_pixel(300, 200, Rgba([0, 0, 0, 255])));
         let resized = resize_to_short_edge(img, 800);
         assert_eq!(resized.width(), 300);
         assert_eq!(resized.height(), 200);

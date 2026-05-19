@@ -12,7 +12,9 @@
 import init, {
   init_fonts,
   render_watermark,
+  set_latin_bold_font,
 } from "../wasm-engine/lumark_engine.js";
+import { loadOptionalLatinBoldFont } from "./tauri";
 
 let readyPromise: Promise<void> | null = null;
 
@@ -25,6 +27,20 @@ export function ensureEngineReady(): Promise<void> {
   if (readyPromise) return readyPromise;
   readyPromise = (async () => {
     await init();
+    try {
+      const boldBytes = await loadOptionalLatinBoldFont();
+      if (boldBytes && boldBytes.length > 0) {
+        set_latin_bold_font(new Uint8Array(boldBytes));
+      }
+    } catch (e) {
+      // Optional font parity must never block the editor. If the
+      // command is unavailable (plain browser dev) or the drop-in is
+      // invalid, both sides still have the synthetic-bold fallback.
+      console.warn(
+        "[lumark] optional Inter Bold was not loaded for WASM preview",
+        e
+      );
+    }
     init_fonts();
   })();
   return readyPromise;

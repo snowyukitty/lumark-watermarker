@@ -18,13 +18,14 @@ This folder is where Lumark looks for two runtime-loaded fonts:
   also tries `NotoSansTC-Regular.ttf` and `NotoSansCJKtc-Regular.otf`
   as fallback filenames in the same folder.
 
-- **`Inter-Bold.ttf`** *(optional)* — pixel-accurate Latin bold
-  (matches the CSS preview's `font-weight: 700`). Without this file,
-  Lumark falls back to a synthetic-bold approximation (each glyph
-  drawn twice with a 1-px horizontal offset). The fallback is
-  honest, but the *letterforms* are still Inter Regular's; true
-  bold has slightly different proportions, especially on `a`, `g`,
-  `e`.
+- **`Inter-Bold.ttf`** *(optional)* — true Latin bold outlines for both
+  exported files and the live preview. Native export reads the file
+  directly; the WASM preview receives the same validated bytes once at
+  startup. Without this file, both paths use the same synthetic-bold
+  approximation (each glyph drawn twice with a 1-px horizontal offset).
+  The fallback is honest, but the *letterforms* are still Inter
+  Regular's; true bold has slightly different proportions, especially
+  on `a`, `g`, `e`.
 
   Download from <https://fonts.google.com/specimen/Inter> — pick the
   static **Bold** file, rename to `Inter-Bold.ttf`, drop it here.

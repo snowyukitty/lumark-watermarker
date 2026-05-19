@@ -38,12 +38,13 @@ the watermark, exporting, settings — read **`docs/usage-guide.md`**.
 
 - **Local image loading** — file picker + native drag-and-drop.
   Cached thumbnail + 2000-px preview JPG live in
-  `$APPCACHE/com.lumark.app/`. Full-resolution originals never reach
+  `$APPCACHE/com.lumark.desktop/`. Full-resolution originals never reach
   the webview.
 - **Visible watermark editor** — text, font size (proportional),
   colour, opacity, rotation, 9-grid position, margin. Multi-line text
-  supported. CSS preview overlay matches the Rust export's geometry
-  pixel-for-pixel via a shared `REFERENCE_EDGE = 1000` model.
+  supported. The editor preview uses the same Rust engine as export,
+  compiled to WASM and rendered into Canvas2D, so there is no CSS
+  overlay or second renderer to drift from.
 - **Real export to disk** — PNG (lossless), JPG (quality slider),
   WebP (lossless-only). Batch with per-image progress and per-image
   result reporting. Honest filename rules, never overwrites the
@@ -71,7 +72,7 @@ the watermark, exporting, settings — read **`docs/usage-guide.md`**.
 - ❌ Drag-to-position on the canvas.
 - ❌ Save / load custom watermark profiles as JSON.
 - ❌ CLI mode.
-- ❌ Release installers / signed builds.
+- ❌ Signed builds / notarized releases.
 
 See `docs/ux-review-and-roadmap.md` for the prioritised list of next
 steps.
@@ -86,7 +87,7 @@ the box. One optional runtime drop-in:
 
 | File | What you gain |
 |---|---|
-| `Inter-Bold.ttf` | Pixel-accurate bold weight in the export. Without it the engine uses synthetic bold (2-pass +1-px offset over Inter Regular). |
+| `Inter-Bold.ttf` | Optional true bold for both native export and WASM preview. Without it, both paths use synthetic bold (2-pass +1-px offset over Inter Regular). |
 
 You can also replace `NotoSansTC-Regular.otf` with a different CJK
 font using the same filename. Drop the file, restart `pnpm tauri
@@ -99,14 +100,13 @@ dev`, done. Download links + override details in
 
 ```powershell
 pnpm build
-cd src-tauri ; cargo check ; cargo test
-cd ..
+cargo test --workspace
 pnpm check:ui-overflow
 ```
 
 Manual QA (loaded-editor + export visual fidelity) lives in
 `docs/manual-qa-image-preview.md` — required after any change to the
-engine, the preview overlay, or the asset protocol.
+engine, the WASM/Canvas preview, or the asset protocol.
 
 ---
 
@@ -122,6 +122,7 @@ engine, the preview overlay, or the asset protocol.
 | `docs/ux-review-and-roadmap.md` | You want to know what to build next. |
 | `docs/watermark-engine-references.md` | You're touching the visible-watermark engine. |
 | `docs/manual-qa-image-preview.md` | You changed anything in the engine or preview. |
+| `docs/release-smoke-checklist.md` | You're producing or checking a Windows installer. |
 | `docs/ui-redesign-history.md` | You want the visual direction history. |
 | `docs/archive/` | Historical per-iteration UI design docs. |
 
@@ -140,7 +141,7 @@ engine, the preview overlay, or the asset protocol.
   broad redesigns; small refinement passes only.
 - **Tag `v0.1-preview-alpha` (commit `df8a502`)** marks the initial
   freeze. Everything since is bug-fix-and-polish on top, on branch
-  `ui-v3-product-flow`, currently at commit `8d74452` (+ this docs
-  consolidation commit).
+  `ui-v3-product-flow`; use `git log -1 --oneline` for the current
+  bug-fix tip.
 
 Local. Honest. Calm.
