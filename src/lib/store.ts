@@ -150,6 +150,23 @@ interface LumarkStore {
   setSidebarPanel: (panel: SidebarPanel) => void;
   setInspectorTab: (tab: InspectorTab) => void;
   setDragging: (dragging: boolean) => void;
+
+  // Toasts (transient global status nudges)
+  toasts: Toast[];
+  pushToast: (toast: Omit<Toast, "id" | "createdAt">) => void;
+  dismissToast: (id: string) => void;
+}
+
+export interface Toast {
+  id: string;
+  createdAt: number;
+  kind: "info" | "success" | "error";
+  message: string;
+  /** Optional action button, e.g. "Show in folder". */
+  action?: { label: string; onClick: () => void };
+  /** Milliseconds before auto-dismiss. 0 = sticky. Default 5000
+   *  for info/success, 8000 for error. */
+  durationMs?: number;
 }
 
 export interface ExportRunState {
@@ -345,6 +362,25 @@ export const useLumarkStore = create<LumarkStore>()(
       setSidebarPanel: (panel) => set({ sidebarPanel: panel }),
       setInspectorTab: (tab) => set({ inspectorTab: tab }),
       setDragging: (dragging) => set({ isDragging: dragging }),
+
+      // --- Toasts ---
+      toasts: [],
+      pushToast: (toast) =>
+        set((state) => ({
+          toasts: [
+            ...state.toasts,
+            {
+              ...toast,
+              id:
+                typeof crypto !== "undefined" && "randomUUID" in crypto
+                  ? crypto.randomUUID()
+                  : `toast-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+              createdAt: Date.now(),
+            },
+          ],
+        })),
+      dismissToast: (id) =>
+        set((state) => ({ toasts: state.toasts.filter((t) => t.id !== id) })),
     }),
     {
       name: STORE_KEY,

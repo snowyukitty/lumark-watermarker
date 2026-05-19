@@ -104,7 +104,11 @@ pub fn build_output_path(
             format!("Source path has no usable filename: {}", source_path.display())
         })?;
 
-    let today = Local::now().format("%Y-%m-%d").to_string();
+    // Include hours / minutes / seconds in the {date} stamp so
+    // back-to-back exports of the same source image don't
+    // silently collide. Colons aren't legal on Windows
+    // filenames, so the time portion uses hyphens.
+    let today = Local::now().format("%Y-%m-%d_%H-%M-%S").to_string();
     let filename = build_filename(
         config.filename_rule,
         &config.filename_custom,
@@ -193,7 +197,10 @@ mod tests {
     use super::*;
 
     fn d() -> &'static str {
-        "2026-05-18"
+        // Matches the format used at runtime: YYYY-MM-DD_HH-MM-SS
+        // so re-exports of the same image within the same minute
+        // don't collide.
+        "2026-05-18_15-42-17"
     }
 
     #[test]
@@ -203,9 +210,13 @@ mod tests {
     }
 
     #[test]
-    fn filename_original_date() {
+    fn filename_original_date_includes_timestamp() {
+        // The `{date}` stamp now carries HH-MM-SS so re-exporting
+        // the same image within the same minute produces a
+        // distinct filename. Prevents accidental overwrites the
+        // user reported.
         let f = build_filename(FilenameRule::OriginalDate, "", "IMG_0001", "jpg", d());
-        assert_eq!(f, "IMG_0001_2026-05-18.jpg");
+        assert_eq!(f, "IMG_0001_2026-05-18_15-42-17.jpg");
     }
 
     #[test]

@@ -183,13 +183,17 @@ export const PreviewCanvas: React.FC = () => {
   }, []);
 
   // Load + downscale the source whenever the user picks a new
-  // image. The result lives in `renderBuffer` until the user
-  // switches.
+  // image. We intentionally KEEP the previous renderBuffer
+  // visible while the new image decodes — this avoids a blank
+  // canvas flash between images. The buffer is only cleared on
+  // an explicit error or when the user deselects.
   useEffect(() => {
     setLoadError(null);
     setRenderError(null);
-    setRenderBuffer(null);
-    if (!sourcePreviewPath) return;
+    if (!sourcePreviewPath) {
+      setRenderBuffer(null);
+      return;
+    }
 
     let cancelled = false;
     const srcUrl = convertFileSrc(sourcePreviewPath);
@@ -199,6 +203,7 @@ export const PreviewCanvas: React.FC = () => {
       })
       .catch((e) => {
         if (!cancelled) {
+          setRenderBuffer(null);
           setLoadError(e instanceof Error ? e.message : String(e));
         }
       });
@@ -272,8 +277,8 @@ export const PreviewCanvas: React.FC = () => {
               )}
             </div>
           </div>
-        ) : (
-          <div className="relative inline-block max-h-full max-w-full overflow-hidden rounded-[var(--r-4)] bg-[hsl(var(--color-surface))] shadow-[var(--depth-3)]">
+        ) : renderBuffer ? (
+          <div className="relative inline-block max-h-full max-w-full overflow-hidden rounded-[var(--r-4)] bg-[hsl(var(--color-surface))] shadow-[var(--depth-3)] anim-canvas-fade">
             <div className="relative checkerboard">
               <canvas
                 ref={canvasRef}
@@ -282,16 +287,27 @@ export const PreviewCanvas: React.FC = () => {
                   // CSS-display dimensions controlled here; the
                   // canvas internal pixel buffer keeps the
                   // render-buffer resolution.
-                  width: renderBuffer
-                    ? `${renderBuffer.width}px`
-                    : undefined,
-                  height: renderBuffer
-                    ? `${renderBuffer.height}px`
-                    : undefined,
+                  width: `${renderBuffer.width}px`,
+                  height: `${renderBuffer.height}px`,
                   maxWidth: "100%",
                   maxHeight: "calc(100vh - 180px)",
                 }}
               />
+            </div>
+          </div>
+        ) : (
+          // First-time setup: WASM engine still booting and/or
+          // the source preview is decoding. Subtle skeleton so
+          // the canvas area doesn't look empty; the user sees
+          // the app is doing something, not stuck.
+          <div className="anim-fade flex h-[min(60vh,420px)] w-[min(70vw,640px)] items-center justify-center rounded-[var(--r-4)] border border-[hsl(var(--color-hairline-soft))] bg-[hsl(var(--color-surface-2))]">
+            <div className="anim-shimmer flex flex-col items-center gap-2 text-[hsl(var(--color-text-4))]">
+              <ImageIcon size={22} strokeWidth={1.2} />
+              <span className="text-[11px]">
+                {wasmReady
+                  ? t("preview.preparing")
+                  : t("preview.warmingEngine")}
+              </span>
             </div>
           </div>
         )}

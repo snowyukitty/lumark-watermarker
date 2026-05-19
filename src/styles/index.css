@@ -735,3 +735,36 @@
 }
 .anim-fade { animation: fade-in var(--t-med) both; }
 .anim-rise { animation: rise-in var(--t-slow) both; }
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.anim-toast-in {
+  animation: toast-in 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes canvas-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.anim-canvas-fade { animation: canvas-fade-in 220ms ease-out both; }
+
+@keyframes shimmer-pulse {
+  0%, 100% { opacity: 0.55; }
+  50%      { opacity: 0.9; }
+}
+.anim-shimmer { animation: shimmer-pulse 1.6s ease-in-out infinite; }
+
+/* Honour user motion preferences — disable non-essential
+   animations so the app stays usable on systems where the
+   user has explicitly opted out. */
+@media (prefers-reduced-motion: reduce) {
+  .anim-fade,
+  .anim-rise,
+  .anim-toast-in,
+  .anim-canvas-fade,
+  .anim-shimmer {
+    animation: none !important;
+  }
+}

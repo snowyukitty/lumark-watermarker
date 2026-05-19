@@ -31,12 +31,20 @@ function previewName(
   ext: string
 ): string {
   const sample = "IMG_0421";
-  const today = new Date().toISOString().slice(0, 10);
+  // Mirrors `crates/engine/src/export.rs::build_output_path`
+  // (`%Y-%m-%d_%H-%M-%S`). Including HH-MM-SS so re-exporting
+  // the same image within the same minute doesn't silently
+  // collide.
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const stamp =
+    `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}` +
+    `_${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
   switch (rule) {
     case "original_lumark":
       return `${sample}_lumark.${ext}`;
     case "original_date":
-      return `${sample}_${today}.${ext}`;
+      return `${sample}_${stamp}.${ext}`;
     case "prefix_original":
       return `${custom || "lumark"}_${sample}.${ext}`;
     case "original_suffix":

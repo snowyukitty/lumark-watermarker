@@ -41,6 +41,8 @@ const en: Dict = {
   "preview.unavailableTitle": "Preview unavailable",
   "preview.unavailableBody":
     "The local image could not be displayed. Export will still use the original file.",
+  "preview.warmingEngine": "Warming up the preview engine…",
+  "preview.preparing": "Preparing preview…",
 
   // Inspector
   "inspector.kicker": "Watermark",
@@ -124,6 +126,14 @@ const en: Dict = {
   "presets.previewAlt": "Preview",
   "presets.previewLoading": "Rendering preview…",
   "presets.previewUnavailable": "Preview unavailable",
+
+  // Toasts
+  "toast.dismiss": "Dismiss",
+  "toast.exportOne": "Exported {count} image to {folder}",
+  "toast.exportMany": "Exported {count} images to {folder}",
+  "toast.exportPartial": "{ok} of {total} images exported — see Output for details",
+  "toast.exportFailed": "Export failed: {error}",
+  "toast.showInFolder": "Show in folder",
   "presets.footer":
     "Presets only fill text — review the result in the workspace before exporting.",
   "presets.cat.verification": "Verification",
@@ -255,6 +265,8 @@ const ja: Dict = {
   "preview.unavailableTitle": "プレビューを表示できません",
   "preview.unavailableBody":
     "この画像をプレビュー表示できませんでした。書き出しでは元のファイルを使用します。",
+  "preview.warmingEngine": "プレビューエンジンを起動中…",
+  "preview.preparing": "プレビューを準備中…",
 
   // Inspector
   "inspector.kicker": "透かし",
@@ -338,6 +350,14 @@ const ja: Dict = {
   "presets.previewAlt": "プレビュー",
   "presets.previewLoading": "プレビューを生成中…",
   "presets.previewUnavailable": "プレビューを利用できません",
+
+  // Toasts
+  "toast.dismiss": "閉じる",
+  "toast.exportOne": "{count} 枚の画像を {folder} に書き出しました",
+  "toast.exportMany": "{count} 枚の画像を {folder} に書き出しました",
+  "toast.exportPartial": "{total} 枚中 {ok} 枚を書き出し — 詳細は出力ページ",
+  "toast.exportFailed": "書き出しに失敗: {error}",
+  "toast.showInFolder": "フォルダを開く",
   "presets.footer":
     "プリセットはテキストを埋めるだけ — 書き出す前にワークスペースで結果を確認してください。",
   "presets.cat.verification": "本人確認",
@@ -475,6 +495,8 @@ const zhTW: Dict = {
   "preview.unavailableTitle": "無法顯示預覽",
   "preview.unavailableBody":
     "這張本機圖片無法在預覽中顯示。匯出時仍會使用原始檔案。",
+  "preview.warmingEngine": "正在啟動預覽引擎…",
+  "preview.preparing": "正在準備預覽…",
 
   // Inspector
   "inspector.kicker": "浮水印",
@@ -557,6 +579,14 @@ const zhTW: Dict = {
   "presets.previewAlt": "預覽",
   "presets.previewLoading": "正在生成預覽…",
   "presets.previewUnavailable": "預覽暫不可用",
+
+  // Toasts
+  "toast.dismiss": "關閉",
+  "toast.exportOne": "已將 {count} 張圖片匯出到 {folder}",
+  "toast.exportMany": "已將 {count} 張圖片匯出到 {folder}",
+  "toast.exportPartial": "{total} 張中匯出 {ok} 張 — 詳情見輸出頁面",
+  "toast.exportFailed": "匯出失敗：{error}",
+  "toast.showInFolder": "開啟資料夾",
   "presets.footer":
     "範本只填入文字 — 匯出前請先在工作區確認結果。",
   "presets.cat.verification": "身份驗證",
@@ -688,6 +718,8 @@ const zhCN: Dict = {
   "preview.unavailableTitle": "无法显示预览",
   "preview.unavailableBody":
     "这张本地图片无法在预览中显示。导出时仍会使用原始文件。",
+  "preview.warmingEngine": "正在启动预览引擎…",
+  "preview.preparing": "正在准备预览…",
 
   // Inspector
   "inspector.kicker": "水印",
@@ -770,6 +802,14 @@ const zhCN: Dict = {
   "presets.previewAlt": "预览",
   "presets.previewLoading": "正在生成预览…",
   "presets.previewUnavailable": "预览暂不可用",
+
+  // Toasts
+  "toast.dismiss": "关闭",
+  "toast.exportOne": "已将 {count} 张图片导出到 {folder}",
+  "toast.exportMany": "已将 {count} 张图片导出到 {folder}",
+  "toast.exportPartial": "{total} 张中导出 {ok} 张 — 详情见输出页面",
+  "toast.exportFailed": "导出失败：{error}",
+  "toast.showInFolder": "打开文件夹",
   "presets.footer":
     "模板只填入文字 — 导出前请先在工作区确认结果。",
   "presets.cat.verification": "身份验证",

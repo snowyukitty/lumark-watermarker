@@ -5,7 +5,8 @@
    ============================================================ */
 import { useCallback } from "react";
 import { useLumarkStore } from "./store";
-import { processBatch } from "./tauri";
+import { processBatch, revealInOs } from "./tauri";
+import { translate } from "./i18n";
 
 export type ExportEligibility =
   | { ok: true }
@@ -31,6 +32,19 @@ export function checkEligibility(
   return { ok: true };
 }
 
+/**
+ * Trim a long path for toast display so the message stays
+ * readable in a corner card. Keeps the final folder name plus
+ * up to one parent for context.
+ */
+function shortenFolder(p: string): string {
+  if (!p) return p;
+  const normalized = p.replace(/\\/g, "/").replace(/\/+$/, "");
+  const parts = normalized.split("/");
+  if (parts.length <= 2) return p;
+  return `…/${parts.slice(-2).join("/")}`;
+}
+
 export function useExport() {
   const images = useLumarkStore((s) => s.images);
   const visibleConfig = useLumarkStore((s) => s.visibleConfig);
@@ -39,6 +53,8 @@ export function useExport() {
   const updateExportProgress = useLumarkStore((s) => s.updateExportProgress);
   const finishExportRun = useLumarkStore((s) => s.finishExportRun);
   const exportRun = useLumarkStore((s) => s.exportRun);
+  const pushToast = useLumarkStore((s) => s.pushToast);
+  const language = useLumarkStore((s) => s.settings.language);
 
   const eligibility = checkEligibility(
     images.length,
@@ -49,6 +65,7 @@ export function useExport() {
   const startExport = useCallback(async () => {
     if (!eligibility.ok || exportRun.active) return;
     const paths = images.map((img) => img.path);
+    const outputDir = exportConfig.outputDir;
     startExportRun(paths.length);
     try {
       const results = await processBatch(
@@ -61,16 +78,54 @@ export function useExport() {
       // input batch, that's a silent backend failure — surface it
       // instead of letting the UI look successful with no output.
       if (paths.length > 0 && results.length === 0) {
-        finishExportRun(
-          [],
-          "Export command returned no results. Check the tauri dev terminal for [lumark] logs."
-        );
+        const msg =
+          "Export command returned no results. Check the tauri dev terminal for [lumark] logs.";
+        finishExportRun([], msg);
+        pushToast({
+          kind: "error",
+          message: translate(language, "toast.exportFailed", { error: msg }),
+        });
         return;
       }
       finishExportRun(results);
+      const okCount = results.filter((r) => r.success).length;
+      const total = results.length;
+      if (okCount === total) {
+        const folder = shortenFolder(outputDir);
+        pushToast({
+          kind: "success",
+          message: translate(
+            language,
+            okCount === 1 ? "toast.exportOne" : "toast.exportMany",
+            { count: okCount, folder }
+          ),
+          action: {
+            label: translate(language, "toast.showInFolder"),
+            onClick: () => {
+              revealInOs(outputDir).catch(() => {
+                // Already surfaced via the existing Output page UI
+                // if it really matters; toast action failure is a
+                // dead end the user can't act on.
+              });
+            },
+          },
+        });
+      } else {
+        pushToast({
+          kind: "error",
+          message: translate(language, "toast.exportPartial", {
+            ok: okCount,
+            total,
+          }),
+        });
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       finishExportRun([], msg);
+      pushToast({
+        kind: "error",
+        message: translate(language, "toast.exportFailed", { error: msg }),
+      });
     }
   }, [
     eligibility.ok,
@@ -81,6 +136,8 @@ export function useExport() {
     startExportRun,
     updateExportProgress,
     finishExportRun,
+    pushToast,
+    language,
   ]);
 
   return { eligibility, startExport, exportRun };
