@@ -27,7 +27,15 @@ When resuming work, read in this order:
    three-stack research that grounds the size/weight/rotation model.
 7. `docs/manual-qa-image-preview.md` — manual QA after any change
    touching the engine, the preview, or the asset protocol.
-8. `docs/ui-redesign-history.md` — visual direction history; granular
+8. **`docs/wysiwyg-contract.md`** — property-by-property table
+   pinning every CSS preview value to its Rust engine equivalent.
+   **Read this before changing anything in `PreviewCanvas.tsx`'s
+   `watermarkStyle` or `engine/visible.rs`'s `render` /
+   `compute_position` / `draw_lines_onto`.** Multiple parity bugs
+   shipped historically because this systematic comparison didn't
+   exist; touching either side without checking the table is a
+   regression waiting to happen.
+9. `docs/ui-redesign-history.md` — visual direction history; granular
    per-iteration notes live under `docs/archive/`.
 
 ## Product Rules (do not relax without explicit approval)
@@ -141,7 +149,7 @@ pnpm install --frozen-lockfile
 pnpm build                          # frontend prod build
 pnpm tauri dev                      # full app (rebuilds Rust on save)
 cd src-tauri ; cargo check          # type-check the Rust side
-cd src-tauri ; cargo test           # 60 / 60 currently pass
+cd src-tauri ; cargo test           # 64 / 64 currently pass
 pnpm check:ui-overflow              # headless 1280×800 + 1440×900 layout check
 ```
 
@@ -150,7 +158,7 @@ pnpm check:ui-overflow              # headless 1280×800 + 1440×900 layout chec
 - `pnpm install --frozen-lockfile` passes.
 - `pnpm build` passes.
 - `cargo check` (src-tauri) passes.
-- `cargo test` (src-tauri) passes — **60 / 60**.
+- `cargo test` (src-tauri) passes — **64 / 64**.
 - `pnpm check:ui-overflow` clean at 1280×800 and 1440×900.
 - Manual image-preview + export QA: see
   `docs/manual-qa-image-preview.md`. **Required** after any change to

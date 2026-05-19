@@ -8,6 +8,37 @@ import React, {
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { useLumarkStore } from "../../lib/store";
 import type { WatermarkPosition } from "../../lib/types";
+
+/**
+ * Map a 9-grid position to its CSS `text-align`.
+ *
+ * MUST match the per-line horizontal alignment that
+ * `draw_lines_onto` in `src-tauri/src/engine/visible.rs` performs:
+ * left-anchored positions left-align each line within the block,
+ * right-anchored positions right-align, centered positions center.
+ *
+ * Using a constant `text-align: center` (a previous version did
+ * this) broke parity for multi-line text with varying line widths
+ * at *Left / *Right anchors — the export would right-align short
+ * lines to the right edge while the preview centered them. Anchor
+ * = visual alignment is the principle.
+ */
+function positionToTextAlign(
+  position: WatermarkPosition
+): React.CSSProperties["textAlign"] {
+  switch (position) {
+    case "top-left":
+    case "center-left":
+    case "bottom-left":
+      return "left";
+    case "top-right":
+    case "center-right":
+    case "bottom-right":
+      return "right";
+    default:
+      return "center";
+  }
+}
 import { formatFileSize } from "../../lib/utils";
 import { useT } from "../../lib/i18n";
 import { ImageOff, ImageIcon } from "lucide-react";
@@ -100,9 +131,19 @@ export const PreviewCanvas: React.FC = () => {
       // either shorten it, reduce font size, or press Enter to
       // wrap explicitly. No silent reflow.
       whiteSpace: "pre",
-      textAlign: "center",
+      // textAlign mirrors the chosen anchor (Rust's
+      // `draw_lines_onto` per-line alignment). See
+      // `positionToTextAlign` above.
+      textAlign: positionToTextAlign(config.position),
       fontWeight: 700,
-      lineHeight: 1.2,
+      // lineHeight: 1 means each line box is exactly font-size
+      // tall, identical to Rust's `line_height = scale.y` in
+      // `engine/visible.rs::measure_block`. A previous version
+      // used `1.2`, which spaced multi-line text 20 % further
+      // apart in the preview than in the export. A tighter or
+      // looser line-height is a separate design choice — change
+      // BOTH sides together if so.
+      lineHeight: 1,
       pointerEvents: "none",
       userSelect: "none",
       // No text-shadow: the Rust export does not add one, and a

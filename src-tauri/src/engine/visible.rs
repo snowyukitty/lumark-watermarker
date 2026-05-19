@@ -54,6 +54,25 @@
 //!    their watermark would actually sit. The rasterizer
 //!    (`draw_text_mut` + `overlay`) clips out-of-bounds pixels
 //!    cleanly, so negative origins are safe to pass through.
+//!
+//! 6. **Line spacing = font height (1.0 multiplier).** Each
+//!    successive line is drawn `scale.y` pixels below the previous
+//!    line's top edge. The CSS preview must set `line-height: 1`
+//!    (NOT the more typographically-natural `1.2`) to match. A
+//!    previous version used `1.2` in CSS, so multi-line text was
+//!    spaced 20 % further apart in the preview than in the export.
+//!    If the line-height multiplier is ever revisited as a design
+//!    choice, change BOTH sides together.
+//!
+//! 7. **Per-line horizontal alignment matches the chosen anchor.**
+//!    `draw_lines_onto` aligns each line within the text block:
+//!    *Left positions left-align each line to `origin_x`, *Right
+//!    positions right-align each line to `origin_x + text_w`, and
+//!    *Center positions center each line within `text_w`. The CSS
+//!    preview must set `text-align` based on the same position
+//!    (left / right / center). A previous version used
+//!    `text-align: center` uniformly, breaking parity for multi-
+//!    line text with varying line widths at *Left / *Right anchors.
 
 use ab_glyph::{FontVec, PxScale};
 use image::imageops::overlay;
@@ -473,6 +492,159 @@ mod tests {
         let (x, y) = compute_position(100, 100, 200, 50, WatermarkPosition::Center, 10);
         assert_eq!(x, -50);
         assert_eq!(y, 25); // (100 - 50) / 2
+    }
+
+    #[test]
+    fn measure_block_uses_unity_line_height() {
+        // Contract rule 6: line spacing = font height (1.0
+        // multiplier). The CSS preview's `line-height: 1` mirrors
+        // this. If anyone bumps this to a typographic 1.2 here
+        // without also bumping CSS, multi-line previews will lie
+        // about export spacing.
+        let font = crate::engine::fonts::Fonts::load().unwrap().latin;
+        let scale = PxScale { x: 40.0, y: 40.0 };
+        let (_w, total_h, line_h) = measure_block(&font, scale, "A\nB\nC");
+        assert_eq!(line_h, 40, "line_height must equal scale.y, not 1.2x scale.y");
+        assert_eq!(total_h, 120, "3 lines × 40px each = 120 px (no extra leading)");
+    }
+
+    #[test]
+    fn draw_lines_per_line_alignment_matches_anchor_center() {
+        // Contract rule 7: for *Center positions, each line is
+        // centered within the block's `text_w` (the widest line's
+        // width). We verify by rendering two lines of different
+        // widths and checking that the shorter line's drawn pixels
+        // start *to the right of* the longer line's left edge.
+        use crate::engine::fonts::Fonts;
+        let fonts = Fonts::load().unwrap();
+        let scale = PxScale { x: 40.0, y: 40.0 };
+        let mut canvas = RgbaImage::from_pixel(400, 200, Rgba([255, 255, 255, 255]));
+        // Two lines: "WIDE LINE" (long) and "SHORT" (short).
+        let text = "WIDE LINE\nSHORT";
+        let (text_w, _h, line_h) = measure_block(&fonts.latin, scale, text);
+        draw_lines_onto(
+            &mut canvas,
+            &fonts.latin,
+            scale,
+            Rgba([0, 0, 0, 255]),
+            text,
+            line_h,
+            0,
+            0,
+            text_w,
+            WatermarkPosition::Center,
+        );
+        // Find the leftmost dark pixel on line 1 (y in [0, 40)).
+        let leftmost_line1 = leftmost_dark_x(&canvas, 0..40);
+        // Find the leftmost dark pixel on line 2 (y in [40, 80)).
+        let leftmost_line2 = leftmost_dark_x(&canvas, 40..80);
+        assert!(
+            leftmost_line2 > leftmost_line1,
+            "Center anchor must center short lines: line2 leftmost {leftmost_line2} \
+             should be > line1 leftmost {leftmost_line1}"
+        );
+    }
+
+    #[test]
+    fn draw_lines_per_line_alignment_matches_anchor_right() {
+        // Contract rule 7: for *Right positions, each line is
+        // right-aligned to (origin_x + text_w). Short lines should
+        // have their RIGHT edges flush with the long line's right
+        // edge — i.e., short line is drawn further right than
+        // origin_x + 0.
+        use crate::engine::fonts::Fonts;
+        let fonts = Fonts::load().unwrap();
+        let scale = PxScale { x: 40.0, y: 40.0 };
+        let mut canvas = RgbaImage::from_pixel(400, 200, Rgba([255, 255, 255, 255]));
+        let text = "WIDE LINE\nSHORT";
+        let (text_w, _h, line_h) = measure_block(&fonts.latin, scale, text);
+        draw_lines_onto(
+            &mut canvas,
+            &fonts.latin,
+            scale,
+            Rgba([0, 0, 0, 255]),
+            text,
+            line_h,
+            0,
+            0,
+            text_w,
+            WatermarkPosition::BottomRight,
+        );
+        let leftmost_line1 = leftmost_dark_x(&canvas, 0..40);
+        let leftmost_line2 = leftmost_dark_x(&canvas, 40..80);
+        assert!(
+            leftmost_line2 > leftmost_line1,
+            "Right anchor must push short lines rightward: line2 leftmost \
+             {leftmost_line2} should be > line1 leftmost {leftmost_line1}"
+        );
+        // The right edges of both lines should align near text_w.
+        let rightmost_line1 = rightmost_dark_x(&canvas, 0..40);
+        let rightmost_line2 = rightmost_dark_x(&canvas, 40..80);
+        let edge_diff = (rightmost_line1 as i32 - rightmost_line2 as i32).abs();
+        assert!(
+            edge_diff <= 3,
+            "Right edges must align within a few px: line1 right={rightmost_line1}, \
+             line2 right={rightmost_line2}"
+        );
+    }
+
+    #[test]
+    fn draw_lines_per_line_alignment_matches_anchor_left() {
+        // Contract rule 7: for *Left positions, each line is drawn
+        // at origin_x (no per-line adjustment). Short and long
+        // lines share the same left edge.
+        use crate::engine::fonts::Fonts;
+        let fonts = Fonts::load().unwrap();
+        let scale = PxScale { x: 40.0, y: 40.0 };
+        let mut canvas = RgbaImage::from_pixel(400, 200, Rgba([255, 255, 255, 255]));
+        let text = "WIDE LINE\nSHORT";
+        let (text_w, _h, line_h) = measure_block(&fonts.latin, scale, text);
+        draw_lines_onto(
+            &mut canvas,
+            &fonts.latin,
+            scale,
+            Rgba([0, 0, 0, 255]),
+            text,
+            line_h,
+            0,
+            0,
+            text_w,
+            WatermarkPosition::TopLeft,
+        );
+        let leftmost_line1 = leftmost_dark_x(&canvas, 0..40);
+        let leftmost_line2 = leftmost_dark_x(&canvas, 40..80);
+        let edge_diff = (leftmost_line1 as i32 - leftmost_line2 as i32).abs();
+        assert!(
+            edge_diff <= 3,
+            "Left edges must align within a few px: line1 left={leftmost_line1}, \
+             line2 left={leftmost_line2}"
+        );
+    }
+
+    fn leftmost_dark_x(img: &RgbaImage, y_range: std::ops::Range<u32>) -> u32 {
+        for x in 0..img.width() {
+            for y in y_range.clone() {
+                let p = img.get_pixel(x, y);
+                // Source canvas is white (255,255,255); dark glyph
+                // pixels are anything noticeably below 128.
+                if p.0[0] < 128 || p.0[1] < 128 || p.0[2] < 128 {
+                    return x;
+                }
+            }
+        }
+        img.width()
+    }
+
+    fn rightmost_dark_x(img: &RgbaImage, y_range: std::ops::Range<u32>) -> u32 {
+        for x in (0..img.width()).rev() {
+            for y in y_range.clone() {
+                let p = img.get_pixel(x, y);
+                if p.0[0] < 128 || p.0[1] < 128 || p.0[2] < 128 {
+                    return x;
+                }
+            }
+        }
+        0
     }
 
     #[test]

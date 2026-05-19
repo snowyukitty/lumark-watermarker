@@ -26,7 +26,7 @@ thumbnails + bundled Noto Sans TC). Latest validation passed:
 
 - pnpm build: pass
 - cargo check (src-tauri): pass
-- cargo test (src-tauri): 60 / 60 pass
+- cargo test (src-tauri): 64 / 64 pass
 - pnpm check:ui-overflow: clean at 1280x800 and 1440x900
 
 Before changing any code, read in this order:
