@@ -235,7 +235,23 @@ Sidebar → **Settings**. Persisted across restarts in `localStorage`.
 
 ---
 
-## 9. Troubleshooting
+## 9. Keyboard shortcuts
+
+| Shortcut | Action |
+|---|---|
+| `Ctrl/Cmd + O` | Open image picker |
+| `Ctrl/Cmd + E` | Export when ready; otherwise open Output |
+| `Ctrl/Cmd + 1` | Workspace |
+| `Ctrl/Cmd + 2` | Presets |
+| `Ctrl/Cmd + 3` | Output |
+| `Ctrl/Cmd + 4` | Settings |
+| `Ctrl/Cmd + ,` | Settings |
+
+Shortcuts are ignored while typing in fields or changing form controls.
+
+---
+
+## 10. Troubleshooting
 
 ### "Export does nothing"
 Look at the `pnpm tauri dev` terminal for `[lumark]` log lines.
@@ -289,7 +305,7 @@ delete that file from the cache directory and reload.
 
 ---
 
-## 10. What v0.1 does **not** do
+## 11. What v0.1 does **not** do
 
 Honest list — these are roadmap items, not features:
 
@@ -307,7 +323,7 @@ rough effort estimates.
 
 ---
 
-## 11. Where things live
+## 12. Where things live
 
 | What | Path |
 |---|---|
@@ -319,7 +335,7 @@ rough effort estimates.
 
 ---
 
-## 12. Resuming work later
+## 13. Resuming work later
 
 If you're picking up this project in a fresh agent session, read in
 this order:

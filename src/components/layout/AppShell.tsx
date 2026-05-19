@@ -10,8 +10,11 @@ import { PreviewCanvas } from "../editor/PreviewCanvas";
 import { PresetList } from "../presets/PresetList";
 import { SettingsPanel } from "../settings/SettingsPanel";
 import { OutputPage } from "../export/OutputPage";
+import { useAppShortcuts } from "../../lib/useAppShortcuts";
 
 export const AppShell: React.FC = () => {
+  useAppShortcuts();
+
   const sidebarPanel = useLumarkStore((s) => s.sidebarPanel);
   const images = useLumarkStore((s) => s.images);
   const hasImages = images.length > 0;

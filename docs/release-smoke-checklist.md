@@ -11,6 +11,7 @@ pnpm wasm:build
 pnpm build
 cargo test --workspace
 pnpm check:ui-overflow
+pnpm qa:image
 pnpm tauri build --bundles nsis
 ```
 
@@ -51,6 +52,25 @@ Record `Get-FileHash -Algorithm SHA256` for both files.
    match the preview proportionally.
 6. Click Open folder from the Output result card.
 7. Confirm no source file was overwritten.
+
+## Repeatable Image QA
+
+Run:
+
+```powershell
+pnpm qa:image
+```
+
+This writes deterministic samples to `target/lumark-release-image-qa/`:
+
+- `source-sample.png`
+- `latin-rotation-low-opacity.png`
+- `cjk-center.jpg`
+- `multiline-bottom-right.webp`
+
+Open the folder and inspect the three outputs against the source. This
+does not replace the full app-level manual QA checklist, but it catches
+engine/export regressions with real PNG/JPG/WebP files and CJK text.
 
 ## Optional Font Parity
 
