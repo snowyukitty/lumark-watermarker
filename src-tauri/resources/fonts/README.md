@@ -30,8 +30,26 @@ This folder is where Lumark looks for two runtime-loaded fonts:
   Download from <https://fonts.google.com/specimen/Inter> — pick the
   static **Bold** file, rename to `Inter-Bold.ttf`, drop it here.
 
-After dropping a new font, restart `pnpm tauri dev` so the Rust
-side reloads.
+### Restart after dropping or replacing fonts
+
+After dropping a new font, restart Lumark (or `pnpm tauri dev`)
+before trusting preview/export parity. The bytes are picked up as a
+**session snapshot**:
+
+- The WASM live preview reads the optional `Inter-Bold.ttf` exactly
+  once during webview bootstrap and pins those bytes for the
+  session. A font added mid-session does **not** retroactively
+  appear in the live preview.
+- The native export path currently re-reads the resources folder per
+  operation, so a mid-session drop-in *would* take effect on the next
+  export — but the preview would still be showing the synthetic-bold
+  approximation. That asymmetry is the reason to restart: it keeps
+  WYSIWYG honest.
+
+If the file is missing or unreadable on startup, both paths fall
+back to synthetic bold. Same restart rule applies after replacing
+the file with a different bold static (e.g., switching between
+`Inter-Bold.ttf` and `Inter-Bold.otf`).
 
 ## Latin / ASCII text
 

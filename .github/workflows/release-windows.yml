@@ -59,15 +59,36 @@ jobs:
       - name: Build WASM engine
         run: pnpm wasm:build
 
+      # Release-gate validation. A v* tag must not produce a Windows
+      # installer from a commit that hasn't cleared the same checks
+      # ci.yml runs on push. Adds ~5-7 min to the release run.
+      - name: Run Rust tests
+        run: cargo test --workspace
+
+      - name: Run repeatable image QA
+        run: pnpm qa:image
+
+      - name: Check UI overflow
+        run: pnpm check:ui-overflow
+
       - name: Build NSIS installer
         run: pnpm tauri build --bundles nsis
 
       - name: Write SHA256 sums
         shell: pwsh
         run: |
+          # Resolve the installer by glob so a future version bump in
+          # tauri.conf.json (Lumark_0.1.0_x64-setup.exe → Lumark_0.2.0_…)
+          # doesn't silently break the upload.
+          $installer = Get-ChildItem `
+            -Path "target/release/bundle/nsis/Lumark_*_x64-setup.exe" `
+            -ErrorAction Stop
+          if ($installer.Count -ne 1) {
+            throw "Expected exactly one NSIS installer in target/release/bundle/nsis/, found $($installer.Count)."
+          }
           $files = @(
             "target/release/lumark.exe",
-            "target/release/bundle/nsis/Lumark_0.1.0_x64-setup.exe"
+            $installer[0].FullName
           )
           Get-FileHash -Algorithm SHA256 $files |
             ForEach-Object {
@@ -82,5 +103,5 @@ jobs:
           if-no-files-found: error
           path: |
             target/release/lumark.exe
-            target/release/bundle/nsis/Lumark_0.1.0_x64-setup.exe
+            target/release/bundle/nsis/Lumark_*_x64-setup.exe
             target/release/Lumark_SHA256SUMS.txt

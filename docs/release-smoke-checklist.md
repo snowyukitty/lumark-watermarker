@@ -82,11 +82,19 @@ engine/export regressions with real PNG/JPG/WebP files and CJK text.
 
 If testing an `Inter-Bold.ttf` drop-in:
 
-1. Place `Inter-Bold.ttf` in `src-tauri/resources/fonts/` before launch.
+1. Place `Inter-Bold.ttf` in `src-tauri/resources/fonts/` **before launch**.
 2. Start Lumark and type Latin watermark text.
 3. Confirm export logs include `Inter-Bold.ttf (true bold; mirrored into WASM preview)`.
 4. Compare preview and export. Both should use true Inter Bold; if the
    drop-in is absent or invalid, both should fall back to synthetic bold.
+
+The "before launch" step is load-bearing. The WASM live preview reads
+the optional bold bytes exactly once during webview bootstrap and
+pins them for the session, so a font added mid-session will NOT show
+up in the preview until Lumark is restarted — even if the next native
+export picks it up (native re-reads the resources folder per
+operation). Restarting keeps both paths on the same snapshot, which
+is what the WYSIWYG contract relies on.
 
 ## Identity
 

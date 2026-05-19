@@ -318,6 +318,21 @@ EXIF preservation is implemented.
 
 ### 3.D — Quality-of-life backlog (no sprint pin)
 
+- **Inter-Bold drop-in: single startup snapshot.** Native export
+  currently re-reads `Inter-Bold.ttf` from disk on every operation
+  (`Fonts::load()` is called per batch / preset preview / live
+  preview); the WASM live preview reads it once at webview bootstrap
+  and pins those bytes. A user who drops in `Inter-Bold.ttf`
+  mid-session ends up with true-bold exports and synthetic-bold
+  previews until restart. Clean follow-up: read the optional bold
+  once in Tauri `setup()`, cache the validated bytes in
+  Tauri-managed state, and have both the export commands and the
+  `load_optional_latin_bold_font` IPC read from that cache. Then
+  "drop-ins require restart" is symmetric, the disk walk happens
+  once per app lifetime, and the WYSIWYG promise holds without
+  documentation caveats. Until that lands, the restart rule is
+  documented in `src-tauri/resources/fonts/README.md` and
+  `docs/release-smoke-checklist.md`.
 - Color picker eyedropper from the preview canvas.
 - "Golden ratio" snap targets in addition to the 9-grid.
 - Snap-to-corner of detected text/face areas (later, post-CV work).
