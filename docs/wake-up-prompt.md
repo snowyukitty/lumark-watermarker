@@ -21,22 +21,45 @@ CSS v4, Rust, and pnpm.
 The repo is at the v0.1 preview-alpha + bug-fix-and-polish state.
 The freeze tag `v0.1-preview-alpha` is at commit df8a502 (initial
 freeze) and later work is bug-fix-and-polish on top, on branch
-`ui-v3-product-flow`. Latest milestone: B.6 (real preset preview
-thumbnails + bundled Noto Sans TC). Latest validation passed:
+`ui-v3-product-flow`. Latest milestone: B.8 (WASM engine in
+webview — pixel-perfect WYSIWYG, single renderer) + polish bundle
+(filename timestamps, export-success toast, loading skeleton).
+Latest validation passed:
 
 - pnpm build: pass
-- cargo check (src-tauri): pass
+- cargo check (workspace): pass
 - cargo test (workspace): 74 / 74 pass (44 in lumark-engine + 30 in lumark)
-- pnpm check:ui-overflow: clean at 1280x800 and 1440x900
+- pnpm check:ui-overflow: clean at 1280x800 and 1440x900 (run AFTER pnpm tauri dev is up since the script auto-uses 19993)
+
+Project is now a Cargo workspace:
+
+   /              workspace root (Cargo.toml + Cargo.lock)
+   /crates/engine        pure watermark engine, dual-target (native + wasm32)
+   /crates/engine-wasm   thin wasm-bindgen wrapper
+   /src-tauri            Tauri 2 backend; depends on lumark-engine
+   /src                  React frontend; imports the WASM module
+   /src/wasm-engine      wasm-pack output (committed to repo)
 
 Before changing any code, read in this order:
 1. AGENTS.md                              scope and milestone rules
 2. docs/v0.1-preview-alpha-freeze.md      state-of-project snapshot
-3. docs/usage-guide.md                    user-facing operations
-4. docs/handoff-to-codex.md               engineering log
-5. docs/ux-review-and-roadmap.md          what to build next
-6. docs/watermark-engine-references.md    engine internals
-7. docs/manual-qa-image-preview.md        manual QA after engine /
+3. docs/wysiwyg-contract.md               REQUIRED before touching
+                                          PreviewCanvas.tsx or
+                                          crates/engine/. Documents
+                                          the architecture history
+                                          and why pre-B.8 approaches
+                                          were each rejected. Do not
+                                          re-introduce a CSS overlay
+                                          watermark renderer.
+4. docs/session-2026-05-19-retrospective.md  failure + success
+                                          notes from the prior
+                                          session (architecture loop,
+                                          tainted canvas, etc.)
+5. docs/usage-guide.md                    user-facing operations
+6. docs/handoff-to-codex.md               engineering log
+7. docs/ux-review-and-roadmap.md          what to build next
+8. docs/watermark-engine-references.md    engine internals
+9. docs/manual-qa-image-preview.md        manual QA after engine /
                                           preview / asset-protocol
                                           changes (required, not
                                           optional)
@@ -45,11 +68,22 @@ Then run the validation baseline:
 
    pnpm install --frozen-lockfile
    pnpm build
-   cd src-tauri ; cargo check ; cargo test
-   cd ..
-   pnpm check:ui-overflow
+   cargo test --workspace
+   pnpm wasm:build       # if you plan to edit crates/engine
 
 If anything fails, document what broke before changing code.
+
+First-time setup (only needed if `src/wasm-engine/` is missing
+or you plan to rebuild it):
+
+   rustup target add wasm32-unknown-unknown
+   cargo install wasm-pack
+
+The WASM artifacts in `src/wasm-engine/` are committed (6.5 MB
+binary) so cloning + `pnpm install` + `pnpm tauri dev` is enough
+to run. If you edit `crates/engine/`, run `pnpm wasm:build` to
+refresh the WASM bundle — otherwise the editor's live preview
+will show stale engine behaviour while native tests pass.
 
 HARD PRODUCT RULES — do not violate without explicit human
 approval:
@@ -67,15 +101,25 @@ approval:
 - The webview only loads files through the Tauri asset protocol
   scoped to $APPCACHE / $APPDATA / $APPLOCALDATA. NEVER feed an
   arbitrary user path into convertFileSrc.
-- Inter Variable is embedded at compile time. Noto Sans TC is now
+- Inter Variable is embedded at compile time. Noto Sans TC is
   BUNDLED at src-tauri/resources/fonts/NotoSansTC-Regular.otf (SIL
-  OFL v1.1, TC subset, ~5.7 MB; see OFL.txt). The engine still loads
-  it at runtime so it can be swapped or overridden. Inter-Bold.ttf
-  remains an OPTIONAL drop-in. If a CJK font is needed but missing
-  or unreadable, return a clear error — never tofu.
+  OFL v1.1, TC subset, ~5.7 MB; see OFL.txt). The engine still
+  loads it at runtime so it can be swapped or overridden.
+  Inter-Bold.ttf remains an OPTIONAL drop-in. If a CJK font is
+  needed but missing or unreadable, return a clear error — never
+  tofu.
 - Do not redesign the UI again. The Claude Studio v3 visual
   direction is accepted. Future UI work is small refinement
   passes only.
+- WYSIWYG architecture is settled: single renderer (Rust engine
+  in WASM for preview, same Rust engine native for export). Do
+  NOT re-introduce a CSS overlay or any second render path.
+  Subpixel rasterizer drift is solved by construction. See
+  docs/wysiwyg-contract.md.
+- Dev port is 19993, not 1993. Windows excluded port ranges grew
+  to swallow 1993 on the maintainer's machine. If 19993 also
+  EACCESes on a fresh box: `netsh interface ipv4 show
+  excludedportrange protocol=tcp` and pick a free high port.
 
 DEBUG HINT: when something is wrong with the export, look at the
 `pnpm tauri dev` terminal for `[lumark]` log lines. Every export
@@ -86,14 +130,17 @@ image error. PANIC lines = engine bug worth a fix.
 
 DEFAULT NEXT-STEP OPTIONS:
 
-A. B.7 small UX refinement — the remaining P0/P1 items in
-   docs/ux-review-and-roadmap.md after B.5+B.6: drag-to-position in
-   the canvas, keyboard shortcuts. Low risk, high perceived polish.
-   1–2 days.
+A. B.9 small UX refinement — top open items from
+   docs/ux-review-and-roadmap.md:
+   - B1 drag-to-position (canvas hit-test + snap-to-grid)
+   - B2 recent files with thumbnails on the empty workbench
+   - B5 live thumbnail re-render on watermark change (WASM
+     makes this cheap; was hard pre-B.8)
+   - keyboard shortcuts (Cmd+E / Cmd+O / Cmd+1..4)
 
 B. Release / build hardening — Tauri packaging on Windows and
-   macOS, code signing, CI for the validation suite, release notes
-   template. Bundle.resources already includes fonts; rest is new.
+   macOS, code signing, CI for `cargo test --workspace` +
+   `pnpm wasm:build` + `pnpm build`, release notes template.
 
 C. Milestone C planning — invisible watermark LSB embed and
    extract. Requires design first; do NOT start implementation
@@ -113,6 +160,8 @@ WHEN YOU ARE DONE:
   - files changed
   - whether Milestone C was touched (it must not be unless
     approved)
+  - whether crates/engine/ was changed AND whether you ran
+    pnpm wasm:build to refresh the WASM bundle
   - one paragraph on the next reasonable step
 ```
 

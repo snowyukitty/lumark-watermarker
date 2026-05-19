@@ -27,16 +27,19 @@ When resuming work, read in this order:
    three-stack research that grounds the size/weight/rotation model.
 7. `docs/manual-qa-image-preview.md` — manual QA after any change
    touching the engine, the preview, or the asset protocol.
-8. **`docs/wysiwyg-contract.md`** — property-by-property table
-   pinning every CSS preview value to its Rust engine equivalent.
-   **Read this before changing anything in `PreviewCanvas.tsx`'s
-   `watermarkStyle` or `engine/visible.rs`'s `render` /
-   `compute_position` / `draw_lines_onto`.** Multiple parity bugs
-   shipped historically because this systematic comparison didn't
-   exist; touching either side without checking the table is a
-   regression waiting to happen.
-9. `docs/ui-redesign-history.md` — visual direction history; granular
-   per-iteration notes live under `docs/archive/`.
+8. **`docs/wysiwyg-contract.md`** — current architecture is B.8
+   (WASM engine in webview). Documents the architecture history
+   and why every pre-B.8 approach was rejected. **Read this
+   before touching `PreviewCanvas.tsx` or `crates/engine/`.** Do
+   NOT reintroduce a CSS overlay watermark renderer — the
+   project iterated nine times to land on the single-renderer
+   answer.
+9. **`docs/session-2026-05-19-retrospective.md`** — failure +
+   success notes from the WASM-refactor session. Worth reading
+   before starting a major change so you don't loop through the
+   same architectural dead-ends.
+10. `docs/ui-redesign-history.md` — visual direction history;
+    granular per-iteration notes live under `docs/archive/`.
 
 ## Product Rules (do not relax without explicit approval)
 
