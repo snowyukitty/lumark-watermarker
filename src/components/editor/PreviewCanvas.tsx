@@ -7,44 +7,93 @@ import React, {
 } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { useLumarkStore } from "../../lib/store";
-import { renderLivePreview } from "../../lib/tauri";
+import type { WatermarkPosition } from "../../lib/types";
 import { formatFileSize } from "../../lib/utils";
 import { useT } from "../../lib/i18n";
 import { ImageOff, ImageIcon } from "lucide-react";
 
 /**
- * Editor preview canvas — single renderer (B.7.2).
+ * Editor preview canvas — CSS overlay stabilization (B.7.3).
  *
- * Every preview pixel comes from the Rust export engine via
- * `render_live_preview`. There is **no CSS overlay**. There is
- * **no second renderer** to drift from the first. There is no
- * visual swap, no jank, no "前端的樣式變來變去".
+ * ## What changed
  *
- * For this to feel responsive instead of laggy, the Rust pipeline
- * is heavily optimized (B.7.2):
+ * B.7 (pure Rust render via IPC) and B.7.2 (optimized pure Rust)
+ * both broke a fundamental UX requirement: during the IPC
+ * round-trip, the watermark was either stale (showing last
+ * render) or invisible (no overlay drawn). The user reported
+ * "水印已经无法正常显示" — the watermark wasn't displaying
+ * properly during edits.
  *
- * 1. The decoded source RGBA is cached in memory on the Rust
- *    side, keyed by (path, mtime, target_short_edge). Subsequent
- *    renders skip the 30-50 ms JPG decode entirely.
- * 2. The engine renders at the **display short edge** (clamped
- *    to 400-1200 px), not the source image's full resolution.
- *    Watermark proportions are preserved because the engine
- *    scales everything by `min(w, h) / REFERENCE_EDGE`. Render
- *    time drops 4-6× vs the original B.7.
- * 3. Disk-cached output JPGs hit instantly on identical config.
+ * B.7.1 (CSS overlay + Rust render hybrid) avoided that but had
+ * its own problem: the swap from CSS rasterizer to ab_glyph
+ * rasterizer was perceptibly different ("變來變去").
  *
- * Combined, a typical re-render takes ~60-100 ms round-trip from
- * a keystroke. Debounce is therefore reduced from B.7.1's
- * 300 ms to just 50 ms — only enough to batch genuine bursts
- * (fast typing, slider drag) so we don't waste CPU on stale
- * intermediate states.
+ * **All three architectures shared one root cause: two
+ * renderers, neither fast enough to be the sole renderer in a
+ * webview context.**
  *
- * The browser `<img>` element retains the previous rendered
- * frame until the new one fully loads — so even when the path
- * changes there's no flash to blank, just a quiet atomic swap.
+ * The architecturally correct fix is to compile the Rust engine
+ * to WASM and run it in the webview directly — same code on
+ * both sides, zero IPC, 60fps editing. That refactor (B.8) is
+ * coming next.
+ *
+ * This file (B.7.3) is the immediate stabilization step: drop
+ * the Rust live-preview invocation entirely from the editor.
+ * The editor's preview is now pure CSS overlay, always
+ * responsive, always visible. The WYSIWYG promise is
+ * temporarily relaxed to "very close to export but subpixel-
+ * level rasterizer differences exist" — every property fix
+ * from B.6.1 / B.6.2 is preserved so the difference between
+ * preview and export is small enough that the user can iterate
+ * confidently and verify the final result on export.
+ *
+ * The Rust `render_live_preview` command is intentionally kept
+ * registered in `lib.rs` — it will be used by B.8's WASM
+ * fallback path for any rendering that can't happen in the
+ * webview (e.g., very large images).
  */
 
-const RENDER_DEBOUNCE_MS = 50;
+const REFERENCE_EDGE = 1000;
+
+function positionToStyle(
+  position: WatermarkPosition,
+  margin: number
+): React.CSSProperties {
+  const base: React.CSSProperties = { position: "absolute", margin };
+  switch (position) {
+    case "top-left":      return { ...base, top: 0, left: 0 };
+    case "top-center":    return { ...base, top: 0, left: "50%", transform: "translateX(-50%)" };
+    case "top-right":     return { ...base, top: 0, right: 0 };
+    case "center-left":   return { ...base, top: "50%", left: 0, transform: "translateY(-50%)" };
+    case "center":        return { ...base, top: "50%", left: "50%", transform: "translate(-50%, -50%)" };
+    case "center-right":  return { ...base, top: "50%", right: 0, transform: "translateY(-50%)" };
+    case "bottom-left":   return { ...base, bottom: 0, left: 0 };
+    case "bottom-center": return { ...base, bottom: 0, left: "50%", transform: "translateX(-50%)" };
+    case "bottom-right":  return { ...base, bottom: 0, right: 0 };
+  }
+}
+
+/**
+ * Map a 9-grid position to its CSS `text-align`. Mirrors the
+ * per-line alignment that `draw_lines_onto` in
+ * `src-tauri/src/engine/visible.rs` performs.
+ */
+function positionToTextAlign(
+  position: WatermarkPosition
+): React.CSSProperties["textAlign"] {
+  switch (position) {
+    case "top-left":
+    case "center-left":
+    case "bottom-left":
+      return "left";
+    case "top-right":
+    case "center-right":
+    case "bottom-right":
+      return "right";
+    default:
+      return "center";
+  }
+}
 
 export const PreviewCanvas: React.FC = () => {
   const selectedPath = useLumarkStore((s) => s.selectedImagePath);
@@ -53,10 +102,6 @@ export const PreviewCanvas: React.FC = () => {
   const t = useT();
 
   const [loadError, setLoadError] = useState(false);
-  const [renderError, setRenderError] = useState<string | null>(null);
-  const [displayPath, setDisplayPath] = useState<string | null>(null);
-  const renderTokenRef = useRef(0);
-
   const imgRef = useRef<HTMLImageElement | null>(null);
   const [displaySize, setDisplaySize] = useState({ w: 0, h: 0 });
 
@@ -66,22 +111,10 @@ export const PreviewCanvas: React.FC = () => {
   );
   const sourcePreviewPath = selectedImage?.previewPath ?? null;
 
-  // Reset display state whenever the user switches to a
-  // different source image. Initial state is the source preview
-  // path so the user sees the loaded image immediately even
-  // before the first Rust render completes.
   useEffect(() => {
     setLoadError(false);
-    setRenderError(null);
-    setDisplayPath(sourcePreviewPath);
   }, [sourcePreviewPath]);
 
-  // Measure the displayed image's on-screen short edge so we can
-  // tell the Rust engine the exact resolution to render at. The
-  // engine scales the watermark proportionally regardless of
-  // source size, so rendering at display resolution produces
-  // visually-identical output to rendering at full source size
-  // and then browser-downscaling — at 4-6× less CPU.
   useLayoutEffect(() => {
     const el = imgRef.current;
     if (!el) return;
@@ -93,42 +126,41 @@ export const PreviewCanvas: React.FC = () => {
     return () => ro.disconnect();
   }, [sourcePreviewPath]);
 
-  // The single render path. Debounced 50 ms — just enough to
-  // collapse fast keystroke bursts and slider drags so we don't
-  // pile up redundant work; not enough to feel laggy. Stale
-  // in-flight responses are dropped via the renderTokenRef
-  // guard (only the latest invoke's result wins).
-  useEffect(() => {
-    if (!sourcePreviewPath) return;
-    // Defer until ResizeObserver has measured at least once. On
-    // initial mount displaySize.w is 0; firing a render before
-    // we know the display size would force the engine to use
-    // the minimum 400-px edge, which we'd then have to redo.
-    if (displaySize.w === 0 || displaySize.h === 0) return;
+  // CSS overlay sizing. Scale slider-units to px the same way
+  // the Rust engine does, using the displayed image's short
+  // edge. Same formula as `engine::visible::scale_to_image`:
+  //   effective_px = slider × (short_edge / REFERENCE_EDGE)
+  const displayShortEdge = Math.min(displaySize.w, displaySize.h);
+  const scaleFactor = displayShortEdge > 0 ? displayShortEdge / REFERENCE_EDGE : 0;
+  const effectiveFontPx = Math.max(1, config.fontSize * scaleFactor);
+  const effectiveMarginPx = Math.max(0, config.margin * scaleFactor);
 
-    const handle = window.setTimeout(async () => {
-      const token = ++renderTokenRef.current;
-      const displayShortEdge = Math.round(
-        Math.min(displaySize.w, displaySize.h)
-      );
-      try {
-        const path = await renderLivePreview({
-          previewPath: sourcePreviewPath,
-          config,
-          displayShortEdge,
-        });
-        if (token === renderTokenRef.current) {
-          setDisplayPath(path);
-          setRenderError(null);
-        }
-      } catch (e) {
-        if (token === renderTokenRef.current) {
-          setRenderError(e instanceof Error ? e.message : String(e));
-        }
-      }
-    }, RENDER_DEBOUNCE_MS);
-    return () => window.clearTimeout(handle);
-  }, [sourcePreviewPath, config, displaySize.w, displaySize.h]);
+  // Every property here mirrors the engine. See
+  // `engine/visible.rs` contract comments rules 1-7 and
+  // `docs/wysiwyg-contract.md` for what each does and why.
+  const watermarkStyle = useMemo((): React.CSSProperties => {
+    const pos = positionToStyle(config.position, effectiveMarginPx);
+    return {
+      ...pos,
+      fontSize: `${effectiveFontPx}px`,
+      color: config.color,
+      opacity: config.opacity / 100,
+      transform: `${pos.transform ?? ""} rotate(${config.rotation}deg)`.trim(),
+      whiteSpace: "pre",                            // matches engine: split on \n only
+      textAlign: positionToTextAlign(config.position),
+      fontWeight: 700,
+      lineHeight: 1,                                // matches engine: line_height = scale.y
+      pointerEvents: "none",
+      userSelect: "none",
+    };
+  }, [
+    config.color,
+    config.opacity,
+    config.position,
+    config.rotation,
+    effectiveFontPx,
+    effectiveMarginPx,
+  ]);
 
   if (!selectedImage) {
     return (
@@ -141,8 +173,8 @@ export const PreviewCanvas: React.FC = () => {
     );
   }
 
-  const previewSrc = displayPath ? convertFileSrc(displayPath) : null;
-  const showError = !previewSrc || loadError || renderError !== null;
+  const previewSrc = sourcePreviewPath ? convertFileSrc(sourcePreviewPath) : null;
+  const showError = !previewSrc || loadError;
 
   return (
     <div className="region-canvas relative flex min-w-0 flex-1 flex-col overflow-hidden">
@@ -155,7 +187,7 @@ export const PreviewCanvas: React.FC = () => {
             <div className="flex flex-col gap-1">
               <p className="t-h3">{t("preview.unavailableTitle")}</p>
               <p className="t-meta text-[12px] leading-[1.55]">
-                {renderError ?? t("preview.unavailableBody")}
+                {t("preview.unavailableBody")}
               </p>
             </div>
           </div>
@@ -170,6 +202,9 @@ export const PreviewCanvas: React.FC = () => {
                 draggable={false}
                 onError={() => setLoadError(true)}
               />
+              {config.visibleMarkText && scaleFactor > 0 && (
+                <div style={watermarkStyle}>{config.visibleMarkText}</div>
+              )}
             </div>
           </div>
         )}
