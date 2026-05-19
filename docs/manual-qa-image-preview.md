@@ -124,34 +124,25 @@ Cache files are named `<16-hex-hash>.jpg` where the hash mixes the
 canonical source path, the file size and the mtime. Editing the source
 on disk invalidates the cache automatically.
 
-## Live editor preview (B.7 + B.7.1 hybrid)
+## Live editor preview (B.7.2 single-renderer fast preview)
 
-The editor uses a hybrid render path:
-
-- **During interaction**: CSS overlay draws the watermark text
-  on top of the source preview JPG. Instant visual feedback.
-- **Settled** (300 ms after the last config change, plus Rust
-  render landing): the Rust-engine-rendered JPG layers over
-  everything. **This** is the WYSIWYG-guaranteed preview — same
-  code path as the export.
-- **User edits again**: CSS overlay returns immediately.
-
-The transitions are silent. The point of this section is to
-verify both that the **interaction-time experience is snappy**
-and that the **settled preview matches the export**.
+Every preview pixel comes from the Rust engine. There is no CSS
+overlay. The pipeline is heavily optimized so that the single
+render path feels responsive (typical ~110-150 ms keystroke →
+visible) without needing a CSS approximation.
 
 | # | Test | Expected | Pass? |
 |---|------|----------|-------|
-| L1 | Load any image. Type `CUTE ME~~~~~~~~~` slowly, one character at a time. | Each typed character updates the watermark in the canvas IMMEDIATELY via CSS overlay. There is no perceptible lag. ~300 ms after the last keystroke, the CSS overlay is replaced by the Rust render (silent swap). | ☐ |
-| L2 | With the text above settled, set font 97, opacity 100, position center, rotation -25°, color `#FF4444`. Wait ~400 ms for the settle. | Settled preview shows a single line `CUTE ME~~~~~~~~~` overflowing the image bounds on both sides at -25°. This is the Rust render. | ☐ |
-| L3 | Click Export. Open the exported file. | The exported text occupies the same proportional region and angle as the settled preview. Both sides overflow equally. No "preview wrapped vs export single-line" disagreement. | ☐ |
-| L4 | Drag the font-size slider from 32 to 120 in one continuous motion. | The preview text scales LIVE with the slider via CSS overlay — no jerkiness, no waiting. Release the slider, wait ~400 ms, the Rust render swaps in. | ☐ |
-| L5 | Type a multi-line watermark: `LONG LINE`, press Enter, `SHORT`. Switch position to **bottom-right**. Wait for settle. | Both lines have their **right edges aligned** (per-position text-align in CSS overlay; Rust render confirms). Line spacing equals font height (no extra leading). | ☐ |
-| L6 | Switch the same multi-line text to **top-left**. Wait for settle. | Both lines have their **left edges aligned**. | ☐ |
-| L7 | Switch to **center**. Wait for settle. | Both lines centered relative to each other; the shorter line sits horizontally centered under the longer line. | ☐ |
-| L8 | Type any CJK text (e.g. `僅供 測試 使用`). | CSS overlay (interaction) and Rust render (settled) both show the text using the bundled Noto Sans TC. Settled view is the authoritative one. If the bundled font is missing, the canvas shows the "Preview unavailable" card with the engine's "needs CJK font" message — no tofu. | ☐ |
-| L9 | While dragging a slider continuously, watch the preview. | CSS overlay updates LIVE on every pixel of slider movement (debounce only delays the Rust render, not the CSS overlay). Cursor never feels stuck. | ☐ |
-| L10 | Inspect `%LOCALAPPDATA%\com.lumark.app\live-previews\`. | One `<16-hex>.jpg` per (source preview, source mtime, visible config) combo. The directory grows as you iterate; acceptable for v0.1. | ☐ |
+| L1 | Load any image. Type `CUTE ME~~~~~~~~~`. | Each settled state of the text appears in the canvas within ~150 ms of the last keystroke. No flash, no swap, no two-stage visual — just one swap when the new render lands. | ☐ |
+| L2 | With the text above visible, set font 97, opacity 100, position center, rotation -25°, color `#FF4444`. | Preview shows a single line `CUTE ME~~~~~~~~~` overflowing the image bounds on both sides at -25°. | ☐ |
+| L3 | Click Export. Open the exported file. | Exported text occupies the **same proportional region and angle** as the preview. Both sides overflow equally. The only visible difference is that the export is at full source resolution (sharper) while the preview is at display resolution; the watermark itself is identical. | ☐ |
+| L4 | Drag the font-size slider from 32 to 120 continuously. | The preview updates after each ~50 ms pause (debounce). Continuous drag → only the latest value is rendered (no piled-up backlog of stale renders). Release → preview catches up within ~150 ms. | ☐ |
+| L5 | Type a multi-line watermark: `LONG LINE`, press Enter, `SHORT`. Switch position to **bottom-right**. | Both lines have their **right edges aligned** (engine's per-line right-align for *Right anchors). Line spacing equals font height. | ☐ |
+| L6 | Switch the same multi-line text to **top-left**. | Both lines have their **left edges aligned**. | ☐ |
+| L7 | Switch to **center**. | Both lines centered relative to each other. | ☐ |
+| L8 | Type any CJK text (e.g. `僅供 測試 使用`). | Preview renders using the bundled Noto Sans TC. If the bundled font is missing, the canvas shows the "Preview unavailable" card with the engine's "needs CJK font" message — no tofu. | ☐ |
+| L9 | Resize the Lumark window so the canvas grows or shrinks. | The preview re-renders at the new display short edge (4-6× faster than rendering at full source resolution). The cache entry from the previous display size is preserved but a new entry is created for the new size; both stay in `LivePreviewState.sources` until evicted (cap 12). | ☐ |
+| L10 | Inspect `%LOCALAPPDATA%\com.lumark.app\live-previews\`. | One `<16-hex>.jpg` per (source preview, source mtime, target_short_edge, visible config) combo. Acceptable accumulation for v0.1. | ☐ |
 
 ## Preset previews (B.6)
 

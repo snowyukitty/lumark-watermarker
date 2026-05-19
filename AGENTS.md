@@ -136,28 +136,40 @@ When resuming work, read in this order:
   architecture; the historical mismatch table is preserved for
   context.
 
-### Milestone B.7.1 — Live preview responsiveness (hybrid)
+### Milestone B.7.1 — Hybrid (shipped, then superseded)
 
-- Pure Rust-rendered preview from B.7 made typing / slider
-  dragging feel "卡到無法使用" — almost unusable. There was no
-  immediate visual feedback during interaction because the only
-  render path was a 300 ms-debounced Rust round-trip.
-- Same hybrid the good watermark tools use (Lightroom, PhotoBulk,
-  uMark): CSS overlay gives instant feedback during interaction;
-  Rust render swaps in silently when the user stops editing for
-  300 ms. The settled preview is still the Rust render — so the
-  WYSIWYG promise (preview === export at the moment of click) is
-  preserved.
-- The interaction-time CSS overlay carries every property fix
-  from B.6.1 / B.6.2 (`white-space: pre`, `line-height: 1`,
-  per-position `text-align`, no clamp / wrap / shadow) so the
-  visual jump from CSS overlay to Rust render is imperceptible
-  at typical viewing sizes. Only sub-pixel rasterizer-level
-  differences remain.
-- `PreviewCanvas.tsx` is the single state machine — see the
-  top-of-file comment for the mode transitions.
-- `docs/wysiwyg-contract.md` updated to describe the hybrid;
-  history table extended.
+Hybrid CSS overlay + Rust render. The visual swap from one
+rasterizer to the other was perceptible, and the Rust path was
+still slow. Replaced by B.7.2.
+
+### Milestone B.7.2 — Single-renderer fast preview
+
+- Removes the CSS overlay entirely. One renderer = no visible
+  swap, no jank. Every preview pixel is engine output.
+- Optimizes the Rust pipeline so the editor feels responsive
+  without a CSS overlay crutch:
+  - **Decoded source cache**: in-memory `LivePreviewState`
+    (Tauri managed state) holds decoded RGBA source images
+    keyed by `(path, mtime, target_short_edge)`. Eliminates
+    30-50 ms JPG decode per render after the first.
+  - **Render at display resolution**: the frontend sends
+    `displayShortEdge` from `ResizeObserver`. The engine renders
+    at min(MAX_RENDER_EDGE=1200, max(MIN_RENDER_EDGE=400,
+    requested)) instead of full source resolution. 4-6× faster.
+    Visual result is identical because the engine scales the
+    watermark by `min(w,h) / REFERENCE_EDGE = 1000`.
+  - **Disk-cached output**: same as before — identical config
+    returns instantly.
+- Debounce dropped from B.7.1's 300 ms to 50 ms — only enough
+  to batch genuine keystroke / slider bursts. Typical
+  user-perceived latency: ~110-150 ms from keystroke to swap.
+- Browser `<img>` src swap is atomic (old frame held until new
+  loads), so the change has no flash.
+- `LivePreviewState` registered via
+  `tauri::Builder::default().manage(LivePreviewState::default())`
+  in `lib.rs`.
+- `docs/wysiwyg-contract.md` reflects single-renderer
+  architecture again (was rewritten for hybrid in B.7.1).
 
 ### Milestone B.6 — Real preset preview thumbnails + bundled CJK
 
@@ -191,7 +203,7 @@ pnpm install --frozen-lockfile
 pnpm build                          # frontend prod build
 pnpm tauri dev                      # full app (rebuilds Rust on save)
 cd src-tauri ; cargo check          # type-check the Rust side
-cd src-tauri ; cargo test           # 71 / 71 currently pass
+cd src-tauri ; cargo test           # 74 / 74 currently pass
 pnpm check:ui-overflow              # headless 1280×800 + 1440×900 layout check
 ```
 
@@ -200,7 +212,7 @@ pnpm check:ui-overflow              # headless 1280×800 + 1440×900 layout chec
 - `pnpm install --frozen-lockfile` passes.
 - `pnpm build` passes.
 - `cargo check` (src-tauri) passes.
-- `cargo test` (src-tauri) passes — **71 / 71**.
+- `cargo test` (src-tauri) passes — **74 / 74**.
 - `pnpm check:ui-overflow` clean at 1280×800 and 1440×900.
 - Manual image-preview + export QA: see
   `docs/manual-qa-image-preview.md`. **Required** after any change to

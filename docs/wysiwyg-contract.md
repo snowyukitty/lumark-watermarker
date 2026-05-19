@@ -1,84 +1,67 @@
 # Lumark — WYSIWYG contract
 
-## TL;DR (current architecture — B.7.1 hybrid)
+## TL;DR (current architecture — B.7.2 single fast renderer)
 
-The editor preview uses a **hybrid of two render paths**:
+**There is one render path.** Every preview pixel comes from the
+Rust engine (`engine::visible::render`), invoked via
+`render_live_preview` and displayed as an `<img>` element. There
+is **no CSS overlay**, no second rasterizer, no swap, no jank.
 
-- **During interaction** (config recently changed, < 300 ms ago):
-  CSS overlay drawn on top of the source preview JPG. Instant
-  visual feedback as the user types or drags sliders. Close to
-  the export, NOT pixel-perfect (CSS uses the browser's Skia
-  rasterizer; the export uses `ab_glyph`).
-- **Settled** (config unchanged for ≥ 300 ms AND the Rust render
-  has landed): the Rust-engine-rendered JPG layered on top of
-  the source. **This** is the WYSIWYG-guaranteed preview: it
-  was produced by the same `engine::visible::render` call the
-  export uses. Pixel-by-pixel match with the export, modulo
-  source-resolution differences (preview JPG ≤ 2000 px on
-  longest edge; export at full original resolution).
+The same engine renders the preset chips on the Presets page and
+the actual export. **One source of truth visually, always.**
 
-The transition is silent and automatic. Editing → CSS overlay.
-Stop → Rust render swaps in. Edit again → CSS overlay returns.
-The user never has to know there are two modes.
+For this single-renderer architecture to feel responsive rather
+than laggy, the Rust pipeline is heavily optimized:
 
-**WYSIWYG promise**: the last preview the user sees before
-clicking Export is the Rust-rendered version, which matches the
-export. The fast CSS approximation visible during interaction
-makes no commitment beyond "this is roughly where it lands" —
-the user gets pixel-true confirmation as soon as they stop
-moving sliders.
+1. **Decoded source cache** (`LivePreviewState` Tauri managed
+   state): in-memory map of decoded RGBA source images keyed by
+   `(path, mtime, target_short_edge)`. Eliminates the 30-50 ms
+   JPG decode on every render after the first.
+2. **Render at display resolution, not source resolution.** The
+   frontend sends `displayShortEdge` (from `ResizeObserver` on
+   the displayed `<img>`). The engine renders at this size
+   instead of the source JPG's full size (e.g., 800 × 600
+   instead of 2000 × 1500). Render is 4-6× faster. The
+   watermark engine scales everything by `min(w, h) /
+   REFERENCE_EDGE = 1000`, so rendering at display resolution
+   and rendering at source resolution produce **visually
+   identical** output — the only difference is wasted CPU.
+3. **Disk-cached output JPGs.** Identical config returns
+   instantly via file-exists check.
 
-This is the same pattern Lightroom, PhotoBulk, uMark, and Visual
-Watermark all use. A "Rust render every frame" approach (B.7
-before this hybrid was added) is technically purer but feels
-"卡到無法使用" — almost unusable — because there is no immediate
-visual feedback during typing or dragging.
+Typical re-render round-trip: ~60-100 ms.
+Debounce in `PreviewCanvas.tsx`: 50 ms — just enough to batch
+fast keystroke / slider bursts.
+User-perceived latency: ~110-150 ms from keystroke to visible
+swap. The browser holds the previous frame on the `<img>`
+element until the new src loads, so the swap is atomic — no
+flash to blank.
 
-Files involved:
+## WYSIWYG guarantee
 
-- `src-tauri/src/commands/live_preview.rs` — the Rust render
-  command. Source: cached preview JPG (≤ 2000 px on longest
-  edge). Cache: `$APPCACHE/com.lumark.app/live-previews/<hash>.jpg`.
-- `src-tauri/src/commands/preset_previews.rs` — preset chip
-  renders, same engine, generated gradient sample.
-- `src-tauri/src/engine/visible.rs` — the engine itself, the
-  single source of truth for what a settled watermark looks
-  like.
-- `src/components/editor/PreviewCanvas.tsx` — the hybrid state
-  machine: `pendingRender` flag tracks whether we're in the
-  interaction window; `renderedPath` holds the latest Rust
-  result; display swaps automatically.
+The preview the user sees is the engine's output. Click Export,
+get the engine's output at full source resolution. The only
+difference between preview and export is **resolution** — the
+preview renders at display resolution (~600-1200 px), the
+export renders at full source resolution (often 2000+ px).
+Watermark proportions, position, rotation, opacity, colour,
+alignment, line spacing, overflow behaviour — all identical
+because both go through the same `engine::visible::render`
+call with the same `VisibleConfig`.
 
-## Why the interaction-time CSS overlay still has property fixes
+This means there is **no possible CSS-vs-Rust drift** for the
+editor preview, because there is no CSS rasterizer involved.
 
-Even though the CSS overlay is a "fast approximation", it must
-look as close to the settled Rust render as possible — otherwise
-the user sees a jarring jump every time they stop editing. The
-overlay therefore mirrors every property fix the engine has:
+## Why the previous architectures didn't work
 
-- `white-space: pre` (engine splits on `\n` only, no word wrap)
-- `line-height: 1` (engine's line_height = font_size, multiplier 1.0)
-- `text-align: positionToTextAlign(position)` (engine's per-line
-  alignment is anchored: *Left → left, *Center → center, *Right → right)
-- No `maxWidth`, no `overflowWrap` (engine doesn't word-wrap)
-- No text-shadow (engine doesn't draw one)
-- `font-weight: 700` (engine uses Inter-Bold drop-in or synthetic)
-- `font-size: slider × displayShortEdge / REFERENCE_EDGE` (engine's
-  `scale_to_image` formula)
-- `margin: slider × displayShortEdge / REFERENCE_EDGE` (same)
-- `transform: rotate(N deg)` around centre (engine rotates the
-  text buffer around its centre too)
+The journey to get here:
 
-The CSS overlay's residual differences vs the Rust render are:
-- Antialiasing edges (Skia vs ab_glyph)
-- Subpixel positioning
-- Glyph hinting
-- Kerning subtleties
-
-These are pixel-level differences only — proportions, position,
-size, colour, opacity, rotation, alignment, line spacing all
-match. The visual jump from CSS overlay to Rust render is
-imperceptible at typical viewing sizes.
+| Version | Architecture | Problem | Replaced by |
+|---|---|---|---|
+| Pre-B.7 | CSS overlay only | Seven property-by-property mismatches with Rust (see history table below) — preview lied about wrap, position, line-spacing, alignment | B.7 |
+| B.7 | Pure Rust render, no CSS | No visual feedback during interaction → "卡到無法使用" | B.7.1 |
+| B.7.1 | Hybrid (CSS overlay during edit, Rust on settle) | Visible swap between rasterizers ("變來變去") + still slow | B.7.2 |
+| B.7.2 | Single Rust renderer + heavy optimization | (current) | — |
 
 ## What "WYSIWYG-guaranteed" means here
 

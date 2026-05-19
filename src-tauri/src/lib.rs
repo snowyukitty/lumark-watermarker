@@ -7,6 +7,7 @@ use commands::{batch, images, live_preview, preset_previews, reveal, visible_wat
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .manage(live_preview::LivePreviewState::default())
         .invoke_handler(tauri::generate_handler![
             images::load_images,
             visible_watermark::apply_visible_watermark,
