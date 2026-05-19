@@ -136,6 +136,29 @@ When resuming work, read in this order:
   architecture; the historical mismatch table is preserved for
   context.
 
+### Milestone B.7.1 — Live preview responsiveness (hybrid)
+
+- Pure Rust-rendered preview from B.7 made typing / slider
+  dragging feel "卡到無法使用" — almost unusable. There was no
+  immediate visual feedback during interaction because the only
+  render path was a 300 ms-debounced Rust round-trip.
+- Same hybrid the good watermark tools use (Lightroom, PhotoBulk,
+  uMark): CSS overlay gives instant feedback during interaction;
+  Rust render swaps in silently when the user stops editing for
+  300 ms. The settled preview is still the Rust render — so the
+  WYSIWYG promise (preview === export at the moment of click) is
+  preserved.
+- The interaction-time CSS overlay carries every property fix
+  from B.6.1 / B.6.2 (`white-space: pre`, `line-height: 1`,
+  per-position `text-align`, no clamp / wrap / shadow) so the
+  visual jump from CSS overlay to Rust render is imperceptible
+  at typical viewing sizes. Only sub-pixel rasterizer-level
+  differences remain.
+- `PreviewCanvas.tsx` is the single state machine — see the
+  top-of-file comment for the mode transitions.
+- `docs/wysiwyg-contract.md` updated to describe the hybrid;
+  history table extended.
+
 ### Milestone B.6 — Real preset preview thumbnails + bundled CJK
 
 - New `render_preset_preview` Tauri command (`commands/preset_previews.rs`)
