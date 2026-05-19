@@ -124,7 +124,7 @@ engine, the WASM/Canvas preview, or the asset protocol.
 | `docs/watermark-engine-references.md` | You're touching the visible-watermark engine. |
 | `docs/manual-qa-image-preview.md` | You changed anything in the engine or preview. |
 | `docs/release-smoke-checklist.md` | You're producing or checking a Windows installer. |
-| `docs/releases/v0.1.0-rc1.md` | You need RC1 notes, hashes, and known issues. |
+| `docs/releases/v0.1.0-rc2.md` | You need the latest RC notes, hashes, and known issues. |
 | `docs/ui-redesign-history.md` | You want the visual direction history. |
 | `docs/archive/` | Historical per-iteration UI design docs. |
 
