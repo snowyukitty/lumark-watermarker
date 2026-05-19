@@ -3,11 +3,19 @@
 Run this checklist for every Windows preview build before sharing an
 installer outside the development machine.
 
-The GitHub Actions CI mirrors the core validation commands, but the
-installer smoke below is still required for each shared Windows build.
-Future tagged builds and manual dispatches can produce unsigned Windows
-artifacts through `.github/workflows/release-windows.yml`; verify the
-hashes against the uploaded `Lumark_SHA256SUMS.txt`.
+Since `v0.1.0-rc3` the release workflow itself runs `cargo test
+--workspace`, `pnpm qa:image`, and `pnpm check:ui-overflow` between
+`pnpm wasm:build` and `pnpm tauri build`, so a `v*` tag can no longer
+publish an installer from a commit that hasn't passed those gates.
+This checklist is therefore focused on the **human-only** checks the
+gates can't do: that the installer actually launches, that the app
+behaves the way the product rules require (no network / login /
+telemetry), and that the export visually matches the preview.
+
+Verify the artifact hashes against the uploaded `Lumark_SHA256SUMS.txt`
+before running the smoke. Both files are produced by the same workflow
+run, and the workflow throws if the NSIS glob resolves to anything
+other than exactly one installer.
 
 ## Build
 

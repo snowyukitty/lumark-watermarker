@@ -24,7 +24,10 @@ freeze) and later work is bug-fix-and-polish on top, on branch
 `ui-v3-product-flow`. Latest milestone: B.8 (WASM engine in
 webview — pixel-perfect WYSIWYG, single renderer) plus Windows
 release-candidate hardening. Latest release-candidate tag:
-`v0.1.0-rc2`.
+`v0.1.0-rc3` (at `8e4600a`). The release workflow now runs the
+same validation gates as `ci.yml` before bundling — so any tag
+that produces a Windows installer has cleared `cargo test
+--workspace`, `pnpm qa:image`, and `pnpm check:ui-overflow`.
 Latest validation passed:
 
 - pnpm install --frozen-lockfile: pass
