@@ -15,8 +15,12 @@ pnpm tauri dev          # development window (live-reloads frontend; recompiles 
 pnpm tauri build
 ```
 
-The dev server binds to `http://127.0.0.1:1993` (Windows reserves the
-default Tauri port 1420). If you get `EACCES ::1:1420` see the README.
+The dev server binds to `http://127.0.0.1:19993`. The "1993" suffix
+preserves the original Lumark port intent while sitting above the
+low TCP ranges Windows tends to reserve (Hyper-V / WSL can push the
+exclusion window past 2048, which is why the previous 1993 stopped
+working on some boxes). If 19993 is also reserved on yours, see
+README → dev setup for the workaround.
 
 **Fonts** — Inter Variable (Latin) is embedded at compile time. The
 TC subset of Noto Sans TC is **bundled** in

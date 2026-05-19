@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const appUrl = process.env.LUMARK_URL ?? "http://127.0.0.1:1993/";
+const appUrl = process.env.LUMARK_URL ?? "http://127.0.0.1:19993/";
 const shouldStartVite = !process.env.LUMARK_URL;
 // Windows reserves several port ranges for Hyper-V / WSL (see
 // `netsh interface ipv4 show excludedportrange protocol=tcp`). Port 9433
@@ -285,8 +285,8 @@ try {
     vite = spawn(
       process.platform === "win32" ? "cmd.exe" : pnpm,
       process.platform === "win32"
-        ? ["/d", "/s", "/c", "pnpm dev --host 127.0.0.1 --port 1993 --strictPort"]
-        : ["dev", "--host", "127.0.0.1", "--port", "1993", "--strictPort"],
+        ? ["/d", "/s", "/c", "pnpm dev --host 127.0.0.1 --port 19993 --strictPort"]
+        : ["dev", "--host", "127.0.0.1", "--port", "19993", "--strictPort"],
       {
         cwd: root,
         stdio: "pipe",

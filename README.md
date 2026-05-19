@@ -20,8 +20,14 @@ pnpm install --frozen-lockfile
 pnpm tauri dev
 ```
 
-The dev server binds to `http://127.0.0.1:1993` (Windows reserves
-the default Tauri port 1420 in some Hyper-V / WSL configurations).
+The dev server binds to `http://127.0.0.1:19993`. The "1993" suffix
+keeps the original Lumark port intent while sitting well above the
+low TCP ranges Windows tends to reserve (Hyper-V / WSL can grow the
+exclusion window past 2048, which swallowed the previous 1993). If
+19993 is also reserved on your box, check
+`netsh interface ipv4 show excludedportrange protocol=tcp` and pick
+a free high port — the dev port lives in `vite.config.ts` and
+`src-tauri/tauri.conf.json` (`devUrl`) and must match.
 
 For everyday operation — loading images, picking presets, configuring
 the watermark, exporting, settings — read **`docs/usage-guide.md`**.

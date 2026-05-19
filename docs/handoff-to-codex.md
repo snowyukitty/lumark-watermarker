@@ -732,3 +732,52 @@ Default to a small B.3 UX refinement pass:
 
 Avoid another broad UI redesign unless there is explicit human visual
 direction. Keep Milestone C planning separate from B.3 polish work.
+
+## Dev port migration 1993 → 19993
+
+Date: 2026-05-19
+
+### Why
+
+The original Lumark Vite port `1993` was chosen because it sat
+between the common Windows excluded TCP ranges (1356-1455 …
+1880-1979). On some Windows boxes the excluded window has since
+grown to cover `1949-2048`, swallowing `1993` itself and producing
+`Error: listen EACCES: permission denied 127.0.0.1:1993` on
+`pnpm dev` / `pnpm tauri dev`.
+
+### Fix
+
+The Vite + Tauri dev port is now **`19993`**. The "1993" suffix
+preserves the original Lumark intent while sitting well above the
+low ranges Windows tends to allocate exclusions in.
+
+### Files touched
+
+- `vite.config.ts` — `server.port` and (mobile) HMR port.
+- `src-tauri/tauri.conf.json` — `devUrl`.
+- `scripts/check-ui-overflow.mjs` — default `LUMARK_URL` and the
+  `pnpm dev --port` args used when `LUMARK_URL` is unset.
+- `README.md`, `docs/usage-guide.md`,
+  `docs/manual-qa-image-preview.md`,
+  `docs/v0.1-preview-alpha-freeze.md` — dev-port references and
+  troubleshooting copy.
+
+### Not touched
+
+- Product behaviour, UI, watermark engine, preset preview
+  pipeline, release configuration, Milestone C — all unchanged.
+- The historical line above (`Vite dev port already on
+  127.0.0.1:1993`) is left as-is — it was an accurate statement at
+  the v3 checkpoint.
+
+### Workaround if 19993 also EACCESes on your box
+
+Run `netsh interface ipv4 show excludedportrange protocol=tcp` and
+pick a free high port outside every listed range. Update the same
+two source-of-truth locations (`vite.config.ts` `server.port` and
+`src-tauri/tauri.conf.json` `devUrl`) to match. The script default
+in `scripts/check-ui-overflow.mjs` falls back to `LUMARK_URL` if
+set, so for one-off runs you can override via
+`LUMARK_URL=http://127.0.0.1:<port>/ pnpm check:ui-overflow`
+without editing the file.

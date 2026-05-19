@@ -11,7 +11,7 @@ pnpm tauri dev
 ```
 
 You should see the empty workbench. The Vite server binds to
-`http://127.0.0.1:1993` (Windows-friendly port — see README).
+`http://127.0.0.1:19993` (Windows-friendly port — see README).
 
 ## What the B.2 fix changes
 
