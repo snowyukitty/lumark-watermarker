@@ -125,6 +125,7 @@ engine, the WASM/Canvas preview, or the asset protocol.
 | `docs/manual-qa-image-preview.md` | You changed anything in the engine or preview. |
 | `docs/release-smoke-checklist.md` | You're producing or checking a Windows installer. |
 | `docs/releases/v0.1.0-rc2.md` | You need the latest RC notes, hashes, and known issues. |
+| `.github/workflows/release-windows.yml` | You need the unsigned Windows artifact build path for future tags/manual dispatch. |
 | `docs/ui-redesign-history.md` | You want the visual direction history. |
 | `docs/archive/` | Historical per-iteration UI design docs. |
 

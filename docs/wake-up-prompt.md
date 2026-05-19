@@ -22,14 +22,19 @@ The repo is at the v0.1 preview-alpha + bug-fix-and-polish state.
 The freeze tag `v0.1-preview-alpha` is at commit df8a502 (initial
 freeze) and later work is bug-fix-and-polish on top, on branch
 `ui-v3-product-flow`. Latest milestone: B.8 (WASM engine in
-webview — pixel-perfect WYSIWYG, single renderer) + polish bundle
-(filename timestamps, export-success toast, loading skeleton).
+webview — pixel-perfect WYSIWYG, single renderer) plus Windows
+release-candidate hardening. Latest release-candidate tag:
+`v0.1.0-rc2`.
 Latest validation passed:
 
+- pnpm install --frozen-lockfile: pass
+- pnpm wasm:build: pass
 - pnpm build: pass
-- cargo check (workspace): pass
-- cargo test (workspace): 74 / 74 pass (44 in lumark-engine + 30 in lumark)
-- pnpm check:ui-overflow: clean at 1280x800 and 1440x900 (run AFTER pnpm tauri dev is up since the script auto-uses 19993)
+- cargo test --workspace: 75 / 75 pass
+- pnpm qa:image: pass
+- pnpm check:ui-overflow: clean at 1280x800 and 1440x900
+- pnpm tauri build --bundles nsis: pass
+- GitHub Actions CI on ui-v3-product-flow: pass
 
 Project is now a Cargo workspace:
 
@@ -67,9 +72,11 @@ Before changing any code, read in this order:
 Then run the validation baseline:
 
    pnpm install --frozen-lockfile
+   pnpm wasm:build
    pnpm build
    cargo test --workspace
-   pnpm wasm:build       # if you plan to edit crates/engine
+   pnpm qa:image
+   pnpm check:ui-overflow
 
 If anything fails, document what broke before changing code.
 
@@ -139,9 +146,10 @@ A. B.9 small UX refinement — top open items from
    - B5 live thumbnail re-render on watermark change (WASM
      makes this cheap; was hard pre-B.8)
 
-B. Release / build hardening — Tauri packaging on Windows and
-   macOS, code signing, CI for `cargo test --workspace` +
-   `pnpm wasm:build` + `pnpm build`, release notes template.
+B. Remaining release hardening — code signing, macOS packaging /
+   notarization, and human installer smoke before sharing a build.
+   Windows NSIS packaging, CI, release notes, and unsigned artifact
+   upload workflow are already in place.
 
 C. Milestone C planning — invisible watermark LSB embed and
    extract. Requires design first; do NOT start implementation

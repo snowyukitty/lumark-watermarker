@@ -5,6 +5,9 @@ installer outside the development machine.
 
 The GitHub Actions CI mirrors the core validation commands, but the
 installer smoke below is still required for each shared Windows build.
+Future tagged builds and manual dispatches can produce unsigned Windows
+artifacts through `.github/workflows/release-windows.yml`; verify the
+hashes against the uploaded `Lumark_SHA256SUMS.txt`.
 
 ## Build
 
