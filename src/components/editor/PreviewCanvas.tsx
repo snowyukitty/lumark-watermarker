@@ -75,43 +75,71 @@ interface RenderBuffer {
 /**
  * Load a source preview JPG and downscale it to the render
  * buffer size. Runs once per (path, max-short-edge) tuple.
+ *
+ * Uses `fetch` + `createImageBitmap` rather than `<img>` +
+ * `drawImage` because:
+ *
+ * 1. Drawing an `<img>` whose source came from a different
+ *    origin (asset.localhost vs the webview's dev origin)
+ *    taints the destination canvas. `ctx.getImageData()`
+ *    on a tainted canvas throws `SecurityError`, which is
+ *    exactly the symptom that caused B.8 to report
+ *    "Preview unavailable" on every loaded image.
+ * 2. `createImageBitmap(blob)` builds a bitmap from raw
+ *    bytes that has no origin info, so the canvas stays
+ *    clean and `getImageData` works.
+ * 3. This is also how Squoosh and Photopea load images for
+ *    their canvas-based pipelines — proven pattern.
+ *
+ * `fetch` against Tauri's asset protocol requires the file to
+ * be in `assetProtocol.scope`. Cached previews live in
+ * `$APPCACHE/com.lumark.app/previews/` which is in scope via
+ * `$APPCACHE/**`.
  */
 async function loadSourceAsRenderBuffer(
   srcUrl: string,
   maxShortEdge: number
 ): Promise<RenderBuffer> {
-  const img = new Image();
-  img.decoding = "sync";
-  await new Promise<void>((resolve, reject) => {
-    img.onload = () => resolve();
-    img.onerror = (e) =>
-      reject(new Error(`Could not load preview image: ${String(e)}`));
-    img.src = srcUrl;
-  });
+  const response = await fetch(srcUrl);
+  if (!response.ok) {
+    throw new Error(
+      `Failed to fetch preview from asset protocol: HTTP ${response.status} ${response.statusText}`
+    );
+  }
+  const blob = await response.blob();
+  const bitmap = await createImageBitmap(blob);
 
-  const sw = img.naturalWidth;
-  const sh = img.naturalHeight;
-  const shortEdge = Math.min(sw, sh);
-  const scale =
-    shortEdge > maxShortEdge ? maxShortEdge / shortEdge : 1;
-  const targetW = Math.max(1, Math.round(sw * scale));
-  const targetH = Math.max(1, Math.round(sh * scale));
+  try {
+    const sw = bitmap.width;
+    const sh = bitmap.height;
+    if (sw === 0 || sh === 0) {
+      throw new Error(`Preview image has zero dimensions (${sw}×${sh})`);
+    }
+    const shortEdge = Math.min(sw, sh);
+    const scale =
+      shortEdge > maxShortEdge ? maxShortEdge / shortEdge : 1;
+    const targetW = Math.max(1, Math.round(sw * scale));
+    const targetH = Math.max(1, Math.round(sh * scale));
 
-  const tmp = document.createElement("canvas");
-  tmp.width = targetW;
-  tmp.height = targetH;
-  const ctx = tmp.getContext("2d", { willReadFrequently: true });
-  if (!ctx) throw new Error("Could not get 2D context for offscreen canvas");
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(img, 0, 0, targetW, targetH);
-  const imageData = ctx.getImageData(0, 0, targetW, targetH);
-  // Copy out — the source `imageData.data` is tied to the
-  // offscreen canvas's lifetime, which goes away as soon as
-  // `tmp` is GC'd. WASM call will read from this buffer.
-  const data = new Uint8Array(imageData.data.buffer.slice(0));
-
-  return { data, width: targetW, height: targetH };
+    const tmp = document.createElement("canvas");
+    tmp.width = targetW;
+    tmp.height = targetH;
+    const ctx = tmp.getContext("2d", { willReadFrequently: true });
+    if (!ctx) {
+      throw new Error("Could not get 2D context for offscreen canvas");
+    }
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(bitmap, 0, 0, targetW, targetH);
+    const imageData = ctx.getImageData(0, 0, targetW, targetH);
+    // Copy out — the source `imageData.data` is tied to the
+    // offscreen canvas's lifetime, which goes away as soon as
+    // `tmp` is GC'd. WASM call will read from this buffer.
+    const data = new Uint8Array(imageData.data.buffer.slice(0));
+    return { data, width: targetW, height: targetH };
+  } finally {
+    bitmap.close();
+  }
 }
 
 export const PreviewCanvas: React.FC = () => {
@@ -120,7 +148,7 @@ export const PreviewCanvas: React.FC = () => {
   const config = useLumarkStore((s) => s.visibleConfig);
   const t = useT();
 
-  const [loadError, setLoadError] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [renderError, setRenderError] = useState<string | null>(null);
   const [renderBuffer, setRenderBuffer] = useState<RenderBuffer | null>(null);
   const [wasmReady, setWasmReady] = useState(false);
@@ -158,7 +186,7 @@ export const PreviewCanvas: React.FC = () => {
   // image. The result lives in `renderBuffer` until the user
   // switches.
   useEffect(() => {
-    setLoadError(false);
+    setLoadError(null);
     setRenderError(null);
     setRenderBuffer(null);
     if (!sourcePreviewPath) return;
@@ -169,8 +197,10 @@ export const PreviewCanvas: React.FC = () => {
       .then((rb) => {
         if (!cancelled) setRenderBuffer(rb);
       })
-      .catch(() => {
-        if (!cancelled) setLoadError(true);
+      .catch((e) => {
+        if (!cancelled) {
+          setLoadError(e instanceof Error ? e.message : String(e));
+        }
       });
     return () => {
       cancelled = true;
@@ -219,7 +249,8 @@ export const PreviewCanvas: React.FC = () => {
     );
   }
 
-  const showError = loadError || renderError !== null;
+  const errorDetail = renderError ?? loadError;
+  const showError = errorDetail !== null;
 
   return (
     <div className="region-canvas relative flex min-w-0 flex-1 flex-col overflow-hidden">
@@ -232,8 +263,13 @@ export const PreviewCanvas: React.FC = () => {
             <div className="flex flex-col gap-1">
               <p className="t-h3">{t("preview.unavailableTitle")}</p>
               <p className="t-meta text-[12px] leading-[1.55]">
-                {renderError ?? t("preview.unavailableBody")}
+                {t("preview.unavailableBody")}
               </p>
+              {errorDetail && (
+                <p className="t-mono mt-1 text-[10.5px] leading-[1.5] text-[hsl(var(--color-text-3))]">
+                  {errorDetail}
+                </p>
+              )}
             </div>
           </div>
         ) : (
