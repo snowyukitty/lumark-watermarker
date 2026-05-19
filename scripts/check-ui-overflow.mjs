@@ -4,15 +4,11 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
+import { createServer } from "node:net";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const appUrl = process.env.LUMARK_URL ?? "http://127.0.0.1:19993/";
 const shouldStartVite = !process.env.LUMARK_URL;
-// Windows reserves several port ranges for Hyper-V / WSL (see
-// `netsh interface ipv4 show excludedportrange protocol=tcp`). Port 9433
-// falls inside one of those ranges on a common Win11 setup, so the default
-// is bumped above the reservations.
-const debugPort = Number(process.env.CHROME_DEBUG_PORT ?? 19433);
 const pnpm = "pnpm";
 const screenshotDir = process.env.LUMARK_SCREENSHOT_DIR;
 const forceTheme = process.env.LUMARK_FORCE_THEME;
@@ -39,6 +35,25 @@ const screens = [
   { name: "output", action: "document.querySelector('button[title=\"Output\"]')?.click();" },
   { name: "settings", action: "document.querySelector('button[title=\"Settings\"]')?.click();" },
 ];
+
+async function getFreeTcpPort() {
+  return await new Promise((resolve, reject) => {
+    const server = createServer();
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      const port = typeof address === "object" && address ? address.port : 0;
+      server.close(() => resolve(port));
+    });
+  });
+}
+
+// Use an OS-selected port by default. Windows machines often reserve
+// blocks of ports for Hyper-V / WSL, and GitHub runner images can differ
+// from local dev boxes. CHROME_DEBUG_PORT remains available for debugging.
+const debugPort = process.env.CHROME_DEBUG_PORT
+  ? Number(process.env.CHROME_DEBUG_PORT)
+  : await getFreeTcpPort();
 
 function findChrome() {
   const candidates = [
@@ -303,6 +318,7 @@ try {
     console.log("Chrome or Edge was not found. Run the manual overflow checklist instead.");
     process.exitCode = 2;
   } else {
+    console.log(`Starting browser overflow check on CDP port ${debugPort}: ${chromePath}`);
     profileDir = mkdtempSync(join(tmpdir(), "lumark-ui-overflow-"));
     chrome = spawn(
       chromePath,
@@ -318,8 +334,19 @@ try {
       ],
       { stdio: "ignore", windowsHide: true }
     );
+    let chromeExit = null;
+    chrome.once("exit", (code, signal) => {
+      chromeExit = `code=${code ?? "null"} signal=${signal ?? "null"}`;
+    });
 
-    await waitForHttp(`http://127.0.0.1:${debugPort}/json/version`);
+    await waitForHttp(`http://127.0.0.1:${debugPort}/json/version`).catch((err) => {
+      if (chromeExit) {
+        throw new Error(
+          `Browser exited before DevTools became available (${chromeExit}). ${err.message}`
+        );
+      }
+      throw err;
+    });
     const cdp = new CdpClient(await getPageDebuggerUrl());
     await cdp.open();
     await cdp.send("Page.enable");
