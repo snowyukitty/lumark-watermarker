@@ -15,9 +15,10 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = ["protocol-asset"] }
 tauri-plugin-dialog = "2"
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
-imageproc = { version = "0.25", default-features = false }
-ab_glyph = "0.2"
-chrono = { version = "0.4", default-features = false, features = ["clock"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+image = { workspace = true }
+imageproc = { workspace = true }
+ab_glyph = { workspace = true }
+chrono = { workspace = true }
+lumark-engine = { path = "../crates/engine" }

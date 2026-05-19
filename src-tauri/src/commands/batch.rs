@@ -29,8 +29,8 @@ use std::path::Path;
 use tauri::ipc::Channel;
 
 use crate::commands::visible_watermark::ProcessingResult;
-use crate::engine::fonts::Fonts;
-use crate::engine::{
+use lumark_engine::fonts::Fonts;
+use lumark_engine::{
     export::{build_output_path, encode_to_path},
     visible::render,
     ExportConfig, VisibleConfig,
@@ -295,8 +295,8 @@ fn fail_all(image_paths: &[String], err: &str) -> Vec<ProcessingResult> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::export::{FilenameRule, OutputFormat};
-    use crate::engine::visible::WatermarkPosition;
+    use lumark_engine::export::{FilenameRule, OutputFormat};
+    use lumark_engine::visible::WatermarkPosition;
     use image::{Rgba, RgbaImage};
 
     #[test]
@@ -310,7 +310,7 @@ mod tests {
         let out_dir = dir.join("out");
         std::fs::create_dir_all(&out_dir).unwrap();
 
-        let font = crate::engine::fonts::Fonts::load().unwrap().latin;
+        let font = lumark_engine::fonts::Fonts::load().unwrap().latin;
         let visible_cfg = VisibleConfig {
             visible_mark_text: "hello".to_string(),
             font_size: 40,
@@ -356,7 +356,7 @@ mod tests {
             .save(&src_path)
             .unwrap();
 
-        let font = crate::engine::fonts::Fonts::load().unwrap().latin;
+        let font = lumark_engine::fonts::Fonts::load().unwrap().latin;
         let result = process_one(
             &src_path.to_string_lossy(),
             &VisibleConfig {
@@ -397,7 +397,7 @@ mod tests {
         let out_dir = dir.join("out-formats");
         std::fs::create_dir_all(&out_dir).unwrap();
 
-        let font = crate::engine::fonts::Fonts::load().unwrap().latin;
+        let font = lumark_engine::fonts::Fonts::load().unwrap().latin;
         let visible_cfg = VisibleConfig {
             visible_mark_text: "x".to_string(),
             font_size: 32,

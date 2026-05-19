@@ -59,9 +59,9 @@ use image::{DynamicImage, ImageFormat};
 use serde::Deserialize;
 use tauri::{AppHandle, Manager, State};
 
-use crate::engine::fonts::Fonts;
-use crate::engine::visible::render;
-use crate::engine::{VisibleConfig, WatermarkPosition};
+use lumark_engine::fonts::Fonts;
+use lumark_engine::visible::render;
+use lumark_engine::{VisibleConfig, WatermarkPosition};
 
 /// Bumped when the rendering pipeline changes in a way that
 /// should invalidate every cached preview without other key

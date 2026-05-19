@@ -501,7 +501,7 @@ mod tests {
         // this. If anyone bumps this to a typographic 1.2 here
         // without also bumping CSS, multi-line previews will lie
         // about export spacing.
-        let font = crate::engine::fonts::Fonts::load().unwrap().latin;
+        let font = crate::fonts::Fonts::load().unwrap().latin;
         let scale = PxScale { x: 40.0, y: 40.0 };
         let (_w, total_h, line_h) = measure_block(&font, scale, "A\nB\nC");
         assert_eq!(line_h, 40, "line_height must equal scale.y, not 1.2x scale.y");
@@ -515,7 +515,7 @@ mod tests {
         // width). We verify by rendering two lines of different
         // widths and checking that the shorter line's drawn pixels
         // start *to the right of* the longer line's left edge.
-        use crate::engine::fonts::Fonts;
+        use crate::fonts::Fonts;
         let fonts = Fonts::load().unwrap();
         let scale = PxScale { x: 40.0, y: 40.0 };
         let mut canvas = RgbaImage::from_pixel(400, 200, Rgba([255, 255, 255, 255]));
@@ -552,7 +552,7 @@ mod tests {
         // have their RIGHT edges flush with the long line's right
         // edge — i.e., short line is drawn further right than
         // origin_x + 0.
-        use crate::engine::fonts::Fonts;
+        use crate::fonts::Fonts;
         let fonts = Fonts::load().unwrap();
         let scale = PxScale { x: 40.0, y: 40.0 };
         let mut canvas = RgbaImage::from_pixel(400, 200, Rgba([255, 255, 255, 255]));
@@ -593,7 +593,7 @@ mod tests {
         // Contract rule 7: for *Left positions, each line is drawn
         // at origin_x (no per-line adjustment). Short and long
         // lines share the same left edge.
-        use crate::engine::fonts::Fonts;
+        use crate::fonts::Fonts;
         let fonts = Fonts::load().unwrap();
         let scale = PxScale { x: 40.0, y: 40.0 };
         let mut canvas = RgbaImage::from_pixel(400, 200, Rgba([255, 255, 255, 255]));
@@ -661,7 +661,7 @@ mod tests {
 
     #[test]
     fn render_with_empty_text_returns_original() {
-        let font = crate::engine::fonts::Fonts::load().unwrap().latin;
+        let font = crate::fonts::Fonts::load().unwrap().latin;
         let img = DynamicImage::ImageRgba8(RgbaImage::from_pixel(
             10, 10, Rgba([255, 255, 255, 255]),
         ));
@@ -681,7 +681,7 @@ mod tests {
 
     #[test]
     fn render_ascii_changes_pixels() {
-        let font = crate::engine::fonts::Fonts::load().unwrap().latin;
+        let font = crate::fonts::Fonts::load().unwrap().latin;
         let img = DynamicImage::ImageRgba8(RgbaImage::from_pixel(
             1200, 800, Rgba([255, 255, 255, 255]),
         ));
@@ -740,9 +740,9 @@ mod tests {
         // End-to-end pipeline test: render watermark, then encode to
         // disk through the export module, then re-open the result.
         // If any step silently fails, this test catches it.
-        use crate::engine::export::{encode_to_path, OutputFormat};
+        use crate::export::{encode_to_path, OutputFormat};
 
-        let font = crate::engine::fonts::Fonts::load().unwrap().latin;
+        let font = crate::fonts::Fonts::load().unwrap().latin;
         let img = DynamicImage::ImageRgba8(RgbaImage::from_pixel(
             1200,
             800,
@@ -798,7 +798,7 @@ mod tests {
         // Synthetic bold must NOT amplify the user's chosen opacity.
         // The buffer approach guarantees this: the buffer is drawn at
         // solid alpha, then alpha is scaled to user_alpha once.
-        let font = crate::engine::fonts::Fonts::load().unwrap().latin;
+        let font = crate::fonts::Fonts::load().unwrap().latin;
         let buf = render_bold_text_buffer(
             &font,
             None,
@@ -822,7 +822,7 @@ mod tests {
 
     #[test]
     fn render_with_rotation_changes_pixel_footprint() {
-        let font = crate::engine::fonts::Fonts::load().unwrap().latin;
+        let font = crate::fonts::Fonts::load().unwrap().latin;
         let img = DynamicImage::ImageRgba8(RgbaImage::from_pixel(
             1200, 800, Rgba([255, 255, 255, 255]),
         ));

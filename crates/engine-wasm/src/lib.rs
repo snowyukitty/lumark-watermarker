@@ -1,0 +1,117 @@
+//! WASM bindings for the Lumark visible-watermark engine.
+//!
+//! Compiled to a wasm32 module loaded by the frontend webview
+//! and used to render the live editor preview without IPC.
+//! Same `engine::visible::render` call the export pipeline uses,
+//! so what the user sees in the editor IS what they get on
+//! export — pixel for pixel, modulo source-resolution
+//! differences.
+//!
+//! Why this exists (the long story is in
+//! `docs/wysiwyg-contract.md`): every CSS / IPC alternative for
+//! the live preview either had visible drift from the export
+//! (different rasterizer) or unacceptable lag (IPC round-trip
+//! per slider tick). Running the engine in the webview itself
+//! resolves both at once — same code on both sides, zero IPC,
+//! 60-fps editing achievable.
+
+use image::{DynamicImage, RgbaImage};
+use lumark_engine::fonts::Fonts;
+use lumark_engine::visible::render;
+use lumark_engine::VisibleConfig;
+use std::cell::RefCell;
+use wasm_bindgen::prelude::*;
+
+// Thread-local font cache. WASM is single-threaded, so a
+// thread-local + RefCell is the right primitive — no Mutex
+// needed, no locking cost. `Fonts::load()` is the only thing
+// in the engine that allocates significant bytes (Inter
+// Variable ≈ 700 KB + NotoSansTC ≈ 5.7 MB after the OFL bundle
+// is decoded). Loading on every render would be wasteful; load
+// once, reuse forever.
+thread_local! {
+    static FONTS: RefCell<Option<Fonts>> = RefCell::new(None);
+}
+
+fn with_fonts<F, R>(f: F) -> Result<R, String>
+where
+    F: FnOnce(&Fonts) -> R,
+{
+    FONTS.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        if slot.is_none() {
+            *slot = Some(Fonts::load()?);
+        }
+        let fonts = slot.as_ref().expect("Fonts initialised above");
+        Ok(f(fonts))
+    })
+}
+
+/// Render the watermark for one preview frame and return RGBA
+/// bytes.
+///
+/// `source_rgba` MUST be a valid `width × height × 4` RGBA8
+/// buffer (the frontend gets it via Canvas2D `getImageData`).
+/// `config_json` is the serialized `VisibleWatermarkConfig` from
+/// the frontend (TypeScript camelCase, matches the Rust
+/// `VisibleConfig` deserializer via `#[serde(rename_all =
+/// "camelCase")]`).
+///
+/// Returns the rendered RGBA bytes in the same `width × height`
+/// shape, ready to feed into `ImageData` and `putImageData` on a
+/// canvas. The browser handles the display from there — no
+/// `<img>` tag, no asset protocol, no Tauri IPC, no disk I/O.
+#[wasm_bindgen]
+pub fn render_watermark(
+    source_rgba: &[u8],
+    width: u32,
+    height: u32,
+    config_json: &str,
+) -> Result<Vec<u8>, JsValue> {
+    let expected_len = (width as usize)
+        .checked_mul(height as usize)
+        .and_then(|n| n.checked_mul(4))
+        .ok_or_else(|| JsValue::from_str("Image dimensions overflow"))?;
+    if source_rgba.len() != expected_len {
+        return Err(JsValue::from_str(&format!(
+            "RGBA buffer size mismatch: got {} bytes, expected {} ({} × {} × 4)",
+            source_rgba.len(),
+            expected_len,
+            width,
+            height
+        )));
+    }
+
+    let config: VisibleConfig = serde_json::from_str(config_json).map_err(|e| {
+        JsValue::from_str(&format!("Invalid config JSON: {e}"))
+    })?;
+
+    if config.visible_mark_text.trim().is_empty() {
+        // No watermark to draw — return the source unchanged.
+        // The frontend can skip the canvas redraw on this code
+        // path, but returning the bytes keeps the API regular.
+        return Ok(source_rgba.to_vec());
+    }
+
+    let buf = RgbaImage::from_raw(width, height, source_rgba.to_vec())
+        .ok_or_else(|| JsValue::from_str("Could not construct RgbaImage from buffer"))?;
+    let source = DynamicImage::ImageRgba8(buf);
+
+    let rendered = with_fonts(|fonts| {
+        let font = fonts.font_for(&config.visible_mark_text)?;
+        let bold_font = fonts.bold_font_for(&config.visible_mark_text);
+        render(&source, &config, font, bold_font)
+    })
+    .map_err(|e| JsValue::from_str(&e))?
+    .map_err(|e| JsValue::from_str(&e))?;
+
+    Ok(rendered.into_raw())
+}
+
+/// Pre-warm the font cache. Optional but nice — call once on
+/// app startup so the first real `render_watermark` doesn't pay
+/// the (~10 ms) font-parse cost.
+#[wasm_bindgen]
+pub fn init_fonts() -> Result<(), JsValue> {
+    with_fonts(|_| ()).map_err(|e| JsValue::from_str(&e))
+}

@@ -1,0 +1,63 @@
+/* tslint:disable */
+/* eslint-disable */
+
+/**
+ * Pre-warm the font cache. Optional but nice — call once on
+ * app startup so the first real `render_watermark` doesn't pay
+ * the (~10 ms) font-parse cost.
+ */
+export function init_fonts(): void;
+
+/**
+ * Render the watermark for one preview frame and return RGBA
+ * bytes.
+ *
+ * `source_rgba` MUST be a valid `width × height × 4` RGBA8
+ * buffer (the frontend gets it via Canvas2D `getImageData`).
+ * `config_json` is the serialized `VisibleWatermarkConfig` from
+ * the frontend (TypeScript camelCase, matches the Rust
+ * `VisibleConfig` deserializer via `#[serde(rename_all =
+ * "camelCase")]`).
+ *
+ * Returns the rendered RGBA bytes in the same `width × height`
+ * shape, ready to feed into `ImageData` and `putImageData` on a
+ * canvas. The browser handles the display from there — no
+ * `<img>` tag, no asset protocol, no Tauri IPC, no disk I/O.
+ */
+export function render_watermark(source_rgba: Uint8Array, width: number, height: number, config_json: string): Uint8Array;
+
+export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
+
+export interface InitOutput {
+    readonly memory: WebAssembly.Memory;
+    readonly init_fonts: () => [number, number];
+    readonly render_watermark: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
+    readonly __wbindgen_externrefs: WebAssembly.Table;
+    readonly __externref_table_dealloc: (a: number) => void;
+    readonly __wbindgen_malloc: (a: number, b: number) => number;
+    readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
+    readonly __wbindgen_free: (a: number, b: number, c: number) => void;
+    readonly __wbindgen_start: () => void;
+}
+
+export type SyncInitInput = BufferSource | WebAssembly.Module;
+
+/**
+ * Instantiates the given `module`, which can either be bytes or
+ * a precompiled `WebAssembly.Module`.
+ *
+ * @param {{ module: SyncInitInput }} module - Passing `SyncInitInput` directly is deprecated.
+ *
+ * @returns {InitOutput}
+ */
+export function initSync(module: { module: SyncInitInput } | SyncInitInput): InitOutput;
+
+/**
+ * If `module_or_path` is {RequestInfo} or {URL}, makes a request and
+ * for everything else, calls `WebAssembly.instantiate` directly.
+ *
+ * @param {{ module_or_path: InitInput | Promise<InitInput> }} module_or_path - Passing `InitInput` directly is deprecated.
+ *
+ * @returns {Promise<InitOutput>}
+ */
+export default function __wbg_init (module_or_path?: { module_or_path: InitInput | Promise<InitInput> } | InitInput | Promise<InitInput>): Promise<InitOutput>;

@@ -22,9 +22,9 @@ use image::{DynamicImage, ImageFormat, Rgba, RgbaImage};
 use serde::Deserialize;
 use tauri::{AppHandle, Manager};
 
-use crate::engine::fonts::Fonts;
-use crate::engine::visible::render;
-use crate::engine::{VisibleConfig, WatermarkPosition};
+use lumark_engine::fonts::Fonts;
+use lumark_engine::visible::render;
+use lumark_engine::{VisibleConfig, WatermarkPosition};
 
 /// Bump when the sample image or rendering pipeline changes in a way
 /// that should invalidate every cached preview.
@@ -167,7 +167,7 @@ fn lerp(a: f32, b: f32, t: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::fonts::Fonts;
+    use lumark_engine::fonts::Fonts;
 
     fn dummy_config(text: &str) -> VisibleConfig {
         VisibleConfig {

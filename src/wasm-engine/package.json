@@ -1,0 +1,16 @@
+{
+  "name": "lumark-engine-wasm",
+  "type": "module",
+  "description": "WASM bindings for the Lumark engine — runs in the webview to render the editor preview without IPC.",
+  "version": "0.1.0",
+  "files": [
+    "lumark_engine_bg.wasm",
+    "lumark_engine.js",
+    "lumark_engine.d.ts"
+  ],
+  "main": "lumark_engine.js",
+  "types": "lumark_engine.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}

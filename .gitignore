@@ -12,6 +12,10 @@ dist
 dist-ssr
 *.local
 
+# Rust workspace build output (committed Cargo.lock above; build
+# artifacts are local-only)
+/target/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

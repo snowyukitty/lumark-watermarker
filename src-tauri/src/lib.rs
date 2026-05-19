@@ -1,5 +1,4 @@
 mod commands;
-pub mod engine;
 
 use commands::{batch, images, live_preview, preset_previews, reveal, visible_watermark};
 

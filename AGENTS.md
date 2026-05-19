@@ -142,7 +142,29 @@ Hybrid CSS overlay + Rust render. The visual swap from one
 rasterizer to the other was perceptible, and the Rust path was
 still slow. Replaced by B.7.2.
 
-### Milestone B.7.2 — Single-renderer fast preview
+### Milestone B.8 — WASM engine in webview
+
+- Workspace restructure: `crates/engine` is a standalone Rust
+  library used by BOTH the native Tauri commands (export) AND
+  the in-webview live preview (compiled to WASM via
+  `crates/engine-wasm`).
+- `pnpm wasm:build` produces `src/wasm-engine/` (loaded by
+  Vite). One-time setup: `rustup target add wasm32-unknown-unknown`
+  then `cargo install wasm-pack`.
+- `PreviewCanvas.tsx` is now a Canvas2D-based component:
+  decodes source JPG to RGBA once, then calls WASM
+  `render_watermark` on every config change. Synchronous,
+  in-process, no IPC, no debounce.
+- The `live_preview` Rust command from B.7 is preserved but
+  unused by the editor (kept registered in `lib.rs` for any
+  future tooling that needs server-side preview generation).
+- WYSIWYG promise: pixel-for-pixel match with the export
+  (modulo preview being rendered at ≤ 1000 px short edge for
+  speed; the watermark itself scales identically due to
+  `REFERENCE_EDGE = 1000`).
+- See `docs/wysiwyg-contract.md` for the architecture rewrite.
+
+### Milestone B.7.2 — Single-renderer fast preview (superseded)
 
 - Removes the CSS overlay entirely. One renderer = no visible
   swap, no jank. Every preview pixel is engine output.
