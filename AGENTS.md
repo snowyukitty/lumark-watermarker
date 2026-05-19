@@ -117,6 +117,25 @@ When resuming work, read in this order:
 - Roadmap doc refreshed: A1 marked shipped, A5 marked obsolete
   (B.3b made rotation real on export).
 
+### Milestone B.7 — WYSIWYG architectural fix
+
+- The editor's live preview no longer uses a CSS overlay. New
+  Tauri command `render_live_preview` in
+  `src-tauri/src/commands/live_preview.rs` runs the source
+  image's cached preview JPG through the same
+  `engine::visible::render` the export pipeline uses, then writes
+  the result to `$APPCACHE/com.lumark.app/live-previews/<hash>.jpg`.
+  `PreviewCanvas.tsx` displays it via `<img>` + `convertFileSrc`,
+  debounced 300 ms after each `visibleConfig` change. The previous
+  render stays visible during the next render — no flash.
+- There is no longer any CSS-vs-Rust contract to maintain for the
+  editor preview because there's only one render path. The same
+  engine is also used for preset chip previews (B.6) and for the
+  final export. One source of truth.
+- `docs/wysiwyg-contract.md` rewritten to reflect the new
+  architecture; the historical mismatch table is preserved for
+  context.
+
 ### Milestone B.6 — Real preset preview thumbnails + bundled CJK
 
 - New `render_preset_preview` Tauri command (`commands/preset_previews.rs`)
@@ -149,7 +168,7 @@ pnpm install --frozen-lockfile
 pnpm build                          # frontend prod build
 pnpm tauri dev                      # full app (rebuilds Rust on save)
 cd src-tauri ; cargo check          # type-check the Rust side
-cd src-tauri ; cargo test           # 64 / 64 currently pass
+cd src-tauri ; cargo test           # 71 / 71 currently pass
 pnpm check:ui-overflow              # headless 1280×800 + 1440×900 layout check
 ```
 
@@ -158,7 +177,7 @@ pnpm check:ui-overflow              # headless 1280×800 + 1440×900 layout chec
 - `pnpm install --frozen-lockfile` passes.
 - `pnpm build` passes.
 - `cargo check` (src-tauri) passes.
-- `cargo test` (src-tauri) passes — **64 / 64**.
+- `cargo test` (src-tauri) passes — **71 / 71**.
 - `pnpm check:ui-overflow` clean at 1280×800 and 1440×900.
 - Manual image-preview + export QA: see
   `docs/manual-qa-image-preview.md`. **Required** after any change to

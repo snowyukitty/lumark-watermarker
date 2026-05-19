@@ -124,6 +124,25 @@ Cache files are named `<16-hex-hash>.jpg` where the hash mixes the
 canonical source path, the file size and the mtime. Editing the source
 on disk invalidates the cache automatically.
 
+## Live editor preview (B.7)
+
+The editor canvas no longer draws watermark text via CSS. Every
+preview JPG is produced by the same Rust engine that produces
+the export, then displayed as an `<img>`. The point of this
+section is to verify that what the editor shows IS what the
+exporter would produce — for the historically problematic cases.
+
+| # | Test | Expected | Pass? |
+|---|------|----------|-------|
+| L1 | Load any image. Type `CUTE ME~~~~~~~~~` (the original B.6.1 repro). Set font 97, opacity 100, position center, rotation -25°, color `#FF4444`. | Preview shows a single line `CUTE ME~~~~~~~~~` overflowing the image bounds on both sides at -25°. Update arrives within ~400 ms after the last edit (300 ms debounce + ~50–100 ms render). | ☐ |
+| L2 | Without changing anything else, click Export. Open the exported file. | The exported text occupies the same proportional region and angle as the preview. Both sides overflow equally. No "preview wrapped vs export single-line" disagreement. | ☐ |
+| L3 | Type a multi-line watermark: `LONG LINE`, press Enter, `SHORT`. Switch position to **bottom-right**. | Both lines have their **right edges aligned**. Line spacing equals font height (no extra leading). Export should match exactly. | ☐ |
+| L4 | Switch the same multi-line text to **top-left**. | Both lines have their **left edges aligned**. Same spacing as L3. | ☐ |
+| L5 | Switch to **center**. | Both lines centered relative to each other; the shorter line sits horizontally centered under the longer line. | ☐ |
+| L6 | Drag a slider rapidly (e.g. font size from 32 → 120 and back). | The preview updates after you stop dragging (300 ms), not on every pixel. The previous preview stays visible until the new one is ready — no flash. A small pulsing dot in the top-right corner of the canvas indicates a render is in flight. | ☐ |
+| L7 | Type any CJK text (e.g. `僅供 測試 使用`). | Preview renders correctly using the bundled Noto Sans TC. If the bundled font is missing (P4 of the next section), the preview shows the "Preview unavailable" card with the engine's "needs CJK font" message in the body — no tofu. | ☐ |
+| L8 | Inspect `%LOCALAPPDATA%\com.lumark.app\live-previews\`. | One `<16-hex>.jpg` per (source preview, source mtime, visible config) combo. The directory grows as you iterate; this is acceptable for v0.1. Old entries are not actively cleaned up. | ☐ |
+
 ## Preset previews (B.6)
 
 The Presets page now renders a real watermark preview chip per

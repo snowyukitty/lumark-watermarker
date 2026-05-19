@@ -120,6 +120,32 @@ export async function renderPresetPreview(
   return invoke<string>("render_preset_preview", { request });
 }
 
+/**
+ * Render the editor's live preview through the same Rust engine
+ * the export pipeline uses. Takes the source image's cached
+ * preview JPG path (already inside the asset-protocol scope) and
+ * the current visible watermark config. Returns the path to a
+ * cached JPG under `$APPCACHE/com.lumark.app/live-previews/`,
+ * ready for `convertFileSrc`.
+ *
+ * Empty visible text short-circuits — the command returns the
+ * source `previewPath` unchanged so the user sees the original
+ * image without spending render time.
+ *
+ * Rejects with a human-readable reason when the render cannot be
+ * produced — typically CJK text + missing CJK font.
+ */
+export interface LivePreviewRequest {
+  previewPath: string;
+  config: VisibleWatermarkConfig;
+}
+
+export async function renderLivePreview(
+  request: LivePreviewRequest
+): Promise<string> {
+  return invoke<string>("render_live_preview", { request });
+}
+
 // ---- Milestone C stubs (kept honest — no fake success) ----
 
 /**
