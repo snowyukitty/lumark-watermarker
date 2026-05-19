@@ -141,7 +141,7 @@ pnpm install --frozen-lockfile
 pnpm build                          # frontend prod build
 pnpm tauri dev                      # full app (rebuilds Rust on save)
 cd src-tauri ; cargo check          # type-check the Rust side
-cd src-tauri ; cargo test           # 58 / 58 currently pass
+cd src-tauri ; cargo test           # 60 / 60 currently pass
 pnpm check:ui-overflow              # headless 1280×800 + 1440×900 layout check
 ```
 
@@ -150,7 +150,7 @@ pnpm check:ui-overflow              # headless 1280×800 + 1440×900 layout chec
 - `pnpm install --frozen-lockfile` passes.
 - `pnpm build` passes.
 - `cargo check` (src-tauri) passes.
-- `cargo test` (src-tauri) passes — **58 / 58**.
+- `cargo test` (src-tauri) passes — **60 / 60**.
 - `pnpm check:ui-overflow` clean at 1280×800 and 1440×900.
 - Manual image-preview + export QA: see
   `docs/manual-qa-image-preview.md`. **Required** after any change to

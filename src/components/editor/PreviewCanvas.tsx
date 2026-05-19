@@ -88,12 +88,21 @@ export const PreviewCanvas: React.FC = () => {
       color: config.color,
       opacity: config.opacity / 100,
       transform: `${pos.transform ?? ""} rotate(${config.rotation}deg)`.trim(),
-      whiteSpace: "pre-line",
+      // `pre` preserves both user newlines AND runs of spaces, and
+      // does NOT word-wrap at the container edge. This matches
+      // `engine/visible.rs` exactly — the Rust engine splits text
+      // ONLY on `\n`, never at word boundaries. If we used
+      // `pre-line` (or any wrapping mode) here the preview would
+      // silently wrap long text into multiple visual lines while
+      // the export still renders one long overflowing line — a
+      // catastrophic WYSIWYG break. If the user's text is too
+      // wide, they should SEE it overflow in the preview and
+      // either shorten it, reduce font size, or press Enter to
+      // wrap explicitly. No silent reflow.
+      whiteSpace: "pre",
       textAlign: "center",
       fontWeight: 700,
       lineHeight: 1.2,
-      maxWidth: `calc(100% - ${Math.max(effectiveMarginPx * 2, 24)}px)`,
-      overflowWrap: "break-word",
       pointerEvents: "none",
       userSelect: "none",
       // No text-shadow: the Rust export does not add one, and a

@@ -34,6 +34,26 @@
 //!    text exactly once, with exactly the colour and opacity the user
 //!    asked for. The CSS preview's `text-shadow` is also removed so
 //!    both sides match.
+//!
+//! 4. **No word wrap.** Text is split only at literal `\n`. Long
+//!    single-line text that exceeds the image width is rendered as
+//!    one overflowing line — exactly what CSS does with
+//!    `white-space: pre` (and exactly what CSS does NOT do with
+//!    `pre-line` / default wrapping, which is the trap a previous
+//!    version fell into). If the user wants the text to break, they
+//!    type `\n` (Enter) at the break point. The contract is honest:
+//!    you see what you get, including overflow.
+//!
+//! 5. **No position clamping for overflow.** `compute_position`
+//!    returns the raw origin even when the text is wider or taller
+//!    than the image. For centered positions this means the text
+//!    extends past both image edges equally — matching CSS's
+//!    `translate(-50%, -50%)` behaviour. A previous version did
+//!    `(x.max(0), y.max(0))` which silently shifted overflowing
+//!    centered text to the left edge, lying to the user about where
+//!    their watermark would actually sit. The rasterizer
+//!    (`draw_text_mut` + `overlay`) clips out-of-bounds pixels
+//!    cleanly, so negative origins are safe to pass through.
 
 use ab_glyph::{FontVec, PxScale};
 use image::imageops::overlay;
@@ -128,7 +148,16 @@ pub fn compute_position(
         BottomLeft | BottomCenter | BottomRight => ih - th - m,
     };
 
-    (x.max(0), y.max(0))
+    // No `.max(0)` clamp here. When the text is wider or taller than
+    // the image, the raw origin is what CSS's translate(-50%, -50%)
+    // and right/bottom anchoring produce — overflow extends past the
+    // image edges symmetrically for centered positions and past the
+    // far edge for *right / *bottom positions. Clamping to (0,0)
+    // would silently re-anchor overflowing centered text to the
+    // top-left corner, which is the WYSIWYG violation we explicitly
+    // refuse. `draw_text_mut` and `overlay()` both clip out-of-bounds
+    // pixels safely, so negative origins are not a crash risk.
+    (x, y)
 }
 
 fn measure_block(font: &FontVec, scale: PxScale, text: &str) -> (u32, u32, u32) {
@@ -423,10 +452,39 @@ mod tests {
     }
 
     #[test]
-    fn position_clamps_when_text_overflows() {
+    fn position_top_left_with_overflowing_width_still_starts_at_margin() {
+        // TopLeft uses margin directly for x. Overflow width doesn't
+        // change that — the text still starts at (margin, margin)
+        // and just extends past the right edge.
         let (x, y) = compute_position(100, 100, 200, 50, WatermarkPosition::TopLeft, 10);
-        assert_eq!(x, 10);
-        assert_eq!(y, 10);
+        assert_eq!((x, y), (10, 10));
+    }
+
+    #[test]
+    fn position_center_with_overflowing_width_returns_negative_x() {
+        // CSS parity: when text is wider than the image and position
+        // is Center, `transform: translate(-50%, -50%)` puts the text
+        // div centered on the image — its left edge extends past the
+        // image's left edge by (text_w - image_w) / 2. The renderer
+        // MUST return that negative x so the export matches what the
+        // preview shows. The previous `.max(0)` clamp silently shifted
+        // the text to (0, y_centered), breaking WYSIWYG for any
+        // user with text wider than their image.
+        let (x, y) = compute_position(100, 100, 200, 50, WatermarkPosition::Center, 10);
+        assert_eq!(x, -50);
+        assert_eq!(y, 25); // (100 - 50) / 2
+    }
+
+    #[test]
+    fn position_bottom_right_with_overflowing_width_returns_negative_x() {
+        // For *Right positions: x = iw - tw - m. Overflow makes this
+        // negative. CSS puts the text element's right edge at
+        // (image_right - margin), so the left edge sits at
+        // (image_right - margin - text_w) which equals iw - tw - m.
+        // Same formula — keep matching by NOT clamping.
+        let (x, y) = compute_position(100, 100, 200, 50, WatermarkPosition::BottomRight, 10);
+        assert_eq!(x, -110); // 100 - 200 - 10
+        assert_eq!(y, 40);   // 100 - 50 - 10
     }
 
     #[test]
