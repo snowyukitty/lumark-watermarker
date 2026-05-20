@@ -198,6 +198,50 @@ still slow. Replaced by B.7.2.
 - `docs/wysiwyg-contract.md` reflects single-renderer
   architecture again (was rewritten for hybrid in B.7.1).
 
+### Milestone B.9 — UX polish pass
+
+Seven small refinements landed in one go, no architecture changes:
+
+- **Collapsible thumbnail strip.** Chevron toggle in the Workspace
+  header collapses the left rail to ~52 px (showing only thumbnails);
+  state persisted via Zustand `persist`.
+- **Free drag-to-position.** Pointer-capture on the canvas updates a
+  new `WatermarkPosition::Custom { x, y }` engine variant (fractional
+  coordinates of the image). Margin is ignored for Custom anchors;
+  clicking any 9-grid cell snaps back to that anchor. No snap, no
+  hit-test — pointer position becomes the watermark centre. Works in
+  preview AND export because the engine is the single render path.
+- **Text stroke / outline.** Independent `strokeWidth` (0–8 at
+  REFERENCE_EDGE=1000), `strokeColor`, `strokeOpacity` fields on
+  `VisibleConfig`. Stroke is rendered into its own layer (square
+  outline, multi-offset draw) then composited under the fill so the
+  user's chosen fill opacity stays exact. Backwards-compat: new
+  fields use `#[serde(default)]` so pre-B.9 persisted configs
+  deserialize cleanly.
+- **Curated palette swatches** (6 watermark neutrals + 10 Tailwind
+  500 accents = 16) inline under both fill and stroke colour
+  pickers.
+- **Inline output-folder picker** on the action bar when the only
+  thing blocking export is a missing folder — no detour through
+  Output page.
+- **Default theme = dark.** First-launch only; existing persisted
+  prefs untouched.
+- **Author / publisher metadata** = `snowy_smile` (tauri.conf.json
+  publisher + copyright, src-tauri Cargo authors, package.json
+  author, Settings footer).
+
+Build automation added alongside:
+
+- `pnpm build:exe` — local one-shot (wasm:build + tauri NSIS).
+- `.github/workflows/windows-snapshot.yml` — per-push Windows
+  installer artifact uploaded to GitHub Actions, 14-day retention,
+  skippable via `[skip-build]` in commit message.
+
+i18n: every new string translated across en / ja / zh-TW / zh-CN.
+Validation: 83 / 83 workspace tests (was 75; +8 covering stroke
+footprint, stroke colour, Custom anchor centring + off-canvas,
+backwards-compat deserialization).
+
 ### Milestone B.6 — Real preset preview thumbnails + bundled CJK
 
 - New `render_preset_preview` Tauri command (`commands/preset_previews.rs`)
@@ -229,18 +273,41 @@ still slow. Replaced by B.7.2.
 pnpm install --frozen-lockfile
 pnpm build                          # frontend prod build
 pnpm tauri dev                      # full app (rebuilds Rust on save)
+pnpm build:exe                      # one-shot: wasm:build + NSIS installer
+                                    # writes <repo>/target/release/bundle/nsis/Lumark_*.exe
+                                    # (~15 MiB) and prints the absolute path + sha256
 cd src-tauri ; cargo check          # type-check the Rust side
-cd src-tauri ; cargo test           # 74 / 74 currently pass
+cargo test --workspace              # 83 / 83 currently pass
 pnpm check:ui-overflow              # headless 1280×800 + 1440×900 layout check
 ```
 
-## Verification baseline (as of 2026-05-19, after B.6)
+## Getting the latest installer
+
+Two paths produce an unsigned `Lumark_X.Y.Z_x64-setup.exe`:
+
+- **Local** — `pnpm build:exe`. Runs `wasm:build` then
+  `tauri build --bundles nsis`, finishing with the absolute path and
+  SHA-256 of the installer.
+- **CI snapshot** — every push to `ui-v3-product-flow` triggers
+  `.github/workflows/windows-snapshot.yml`, which runs the full
+  validation gate (`cargo test --workspace`, `pnpm qa:image`,
+  `pnpm check:ui-overflow`) before building. Grab the artifact from
+  the Actions run as `lumark-windows-snapshot-<short-sha>`. Include
+  `[skip-build]` in the commit message to suppress the snapshot for
+  doc-only pushes.
+
+`.github/workflows/release-windows.yml` still handles `v*` tags for
+official RC / final builds.
+
+## Verification baseline (as of 2026-05-20, after B.9 polish)
 
 - `pnpm install --frozen-lockfile` passes.
+- `pnpm wasm:build` passes.
 - `pnpm build` passes.
-- `cargo check` (src-tauri) passes.
-- `cargo test` (src-tauri) passes — **74 / 74**.
+- `cargo test --workspace` passes — **83 / 83**.
+- `pnpm qa:image` passes.
 - `pnpm check:ui-overflow` clean at 1280×800 and 1440×900.
+- `pnpm tauri build --bundles nsis` passes (15.3 MiB NSIS installer).
 - Manual image-preview + export QA: see
   `docs/manual-qa-image-preview.md`. **Required** after any change to
   the engine, the preview overlay, or the asset protocol.

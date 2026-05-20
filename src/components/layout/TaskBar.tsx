@@ -1,16 +1,17 @@
-import React from "react";
+import React, { useCallback } from "react";
 import { useLumarkStore } from "../../lib/store";
 import { useExport } from "../../lib/useExport";
+import { openFolderDialog } from "../../lib/tauri";
 import { Button } from "../ui/Button";
 import { Badge } from "../ui/Badge";
 import { useT } from "../../lib/i18n";
-import { Loader2 } from "lucide-react";
+import { FolderOpen, Loader2 } from "lucide-react";
 
 export const TaskBar: React.FC = () => {
   const images = useLumarkStore((s) => s.images);
   const format = useLumarkStore((s) => s.exportConfig.format);
   const invisibleEnabled = useLumarkStore((s) => s.invisibleConfig.enabled);
-  const setSidebarPanel = useLumarkStore((s) => s.setSidebarPanel);
+  const setExportConfig = useLumarkStore((s) => s.setExportConfig);
   const t = useT();
 
   const { eligibility, startExport, exportRun } = useExport();
@@ -21,13 +22,20 @@ export const TaskBar: React.FC = () => {
   const imageWord = count === 1 ? t("action.image") : t("action.images");
   const exporting = exportRun.active;
 
-  const handleClick = () => {
-    if (eligibility.ok) {
-      startExport();
-    } else if (eligibility.reasonKey === "export.needFolder") {
-      setSidebarPanel("output");
+  const handlePickFolder = useCallback(async () => {
+    try {
+      const dir = await openFolderDialog();
+      if (dir) setExportConfig({ outputDir: dir });
+    } catch (err) {
+      console.error("Failed to pick folder:", err);
     }
-  };
+  }, [setExportConfig]);
+
+  // When the only thing blocking export is a missing output folder,
+  // expose the picker right here so the user doesn't have to detour
+  // through the Output page just to choose a destination.
+  const needsFolder =
+    !eligibility.ok && eligibility.reasonKey === "export.needFolder";
 
   return (
     <div className="area-action region region-sunken flex h-[var(--actionbar-h)] min-w-0 items-center justify-between gap-3 divide-t divide-l px-4">
@@ -58,16 +66,27 @@ export const TaskBar: React.FC = () => {
       </div>
 
       <div className="flex shrink-0 items-center gap-3">
-        {!eligibility.ok && !exporting && (
+        {!eligibility.ok && !exporting && !needsFolder && (
           <span className="hidden text-[11px] text-[hsl(var(--color-text-3))] min-[1280px]:inline">
             {t(eligibility.reasonKey)}
           </span>
+        )}
+        {needsFolder && !exporting && (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={handlePickFolder}
+            title={t("export.needFolder")}
+          >
+            <FolderOpen size={11} />
+            {t("output.choose")}
+          </Button>
         )}
         <Button
           variant="primary"
           size="sm"
           disabled={!eligibility.ok || exporting}
-          onClick={handleClick}
+          onClick={startExport}
           title={!eligibility.ok ? t(eligibility.reasonKey) : undefined}
         >
           {exporting && <Loader2 size={11} className="animate-spin" />}

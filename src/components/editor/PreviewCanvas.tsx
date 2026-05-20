@@ -1,4 +1,5 @@
 import React, {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -146,6 +147,7 @@ export const PreviewCanvas: React.FC = () => {
   const selectedPath = useLumarkStore((s) => s.selectedImagePath);
   const images = useLumarkStore((s) => s.images);
   const config = useLumarkStore((s) => s.visibleConfig);
+  const setConfig = useLumarkStore((s) => s.setVisibleConfig);
   const t = useT();
 
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -153,6 +155,7 @@ export const PreviewCanvas: React.FC = () => {
   const [renderBuffer, setRenderBuffer] = useState<RenderBuffer | null>(null);
   const [wasmReady, setWasmReady] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const draggingRef = useRef(false);
 
   const selectedImage = useMemo(
     () => images.find((img) => img.path === selectedPath),
@@ -211,6 +214,57 @@ export const PreviewCanvas: React.FC = () => {
       cancelled = true;
     };
   }, [sourcePreviewPath]);
+
+  // Pointer-to-fraction translation for drag-to-position. The
+  // canvas is CSS-scaled to fit the layout (max-width 100%,
+  // max-height calc(100vh - 180px)), so we measure the on-screen
+  // rect — not offsetX/Y — to derive the image fraction the user
+  // is pointing at. No snap, no hit-test: the watermark CENTRE
+  // jumps to wherever the pointer is.
+  const applyPointerToPosition = useCallback(
+    (clientX: number, clientY: number) => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      const x = (clientX - rect.left) / rect.width;
+      const y = (clientY - rect.top) / rect.height;
+      // No clamp — dragging off the canvas honours that the
+      // watermark really moved off-canvas (matches the engine's
+      // overflow contract for grid anchors too).
+      setConfig({ position: { custom: { x, y } } });
+    },
+    [setConfig]
+  );
+
+  const handlePointerDown = useCallback(
+    (e: React.PointerEvent<HTMLCanvasElement>) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      e.currentTarget.setPointerCapture(e.pointerId);
+      draggingRef.current = true;
+      applyPointerToPosition(e.clientX, e.clientY);
+    },
+    [applyPointerToPosition]
+  );
+
+  const handlePointerMove = useCallback(
+    (e: React.PointerEvent<HTMLCanvasElement>) => {
+      if (!draggingRef.current) return;
+      applyPointerToPosition(e.clientX, e.clientY);
+    },
+    [applyPointerToPosition]
+  );
+
+  const handlePointerUp = useCallback(
+    (e: React.PointerEvent<HTMLCanvasElement>) => {
+      draggingRef.current = false;
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    },
+    []
+  );
 
   // Render whenever the source buffer or the watermark config
   // changes, AND the WASM module is loaded. Synchronous WASM
@@ -282,7 +336,12 @@ export const PreviewCanvas: React.FC = () => {
             <div className="relative checkerboard">
               <canvas
                 ref={canvasRef}
-                className="block max-h-[calc(100vh-180px)] max-w-full object-contain"
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={handlePointerUp}
+                onPointerCancel={handlePointerUp}
+                title={t("preview.dragHint")}
+                className="block max-h-[calc(100vh-180px)] max-w-full cursor-move touch-none object-contain select-none"
                 style={{
                   // CSS-display dimensions controlled here; the
                   // canvas internal pixel buffer keeps the

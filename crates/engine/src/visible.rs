@@ -91,8 +91,13 @@ fn scale_to_image(slider: u32, image_w: u32, image_h: u32) -> u32 {
     scaled.round().max(1.0) as u32
 }
 
-/// Nine-grid placement, matching the frontend `WatermarkPosition` type.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+/// Nine-grid placement OR a free Custom anchor.
+///
+/// Custom { x, y } encodes fractional coordinates in [0,1] where
+/// the text block's CENTER lands. Drag-to-position in the preview
+/// emits this variant. Margin is ignored for Custom anchors — the
+/// user has already chosen the exact spot.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum WatermarkPosition {
     TopLeft,
@@ -104,6 +109,14 @@ pub enum WatermarkPosition {
     BottomLeft,
     BottomCenter,
     BottomRight,
+    Custom { x: f32, y: f32 },
+}
+
+fn default_stroke_color() -> String {
+    "#000000".to_string()
+}
+fn default_stroke_opacity() -> u32 {
+    100
 }
 
 /// Frontend `VisibleWatermarkConfig` mirror.
@@ -118,6 +131,33 @@ pub struct VisibleConfig {
     pub rotation: f32,
     pub position: WatermarkPosition,
     pub margin: u32,
+    /// Outline width at REFERENCE_EDGE=1000. 0 = no stroke. Scaled
+    /// the same way fontSize and margin are. Defaults to 0 so
+    /// configs persisted before this field was added still
+    /// deserialize cleanly.
+    #[serde(default)]
+    pub stroke_width: u32,
+    #[serde(default = "default_stroke_color")]
+    pub stroke_color: String,
+    #[serde(default = "default_stroke_opacity")]
+    pub stroke_opacity: u32,
+}
+
+impl Default for VisibleConfig {
+    fn default() -> Self {
+        Self {
+            visible_mark_text: String::new(),
+            font_size: 32,
+            color: "#000000".to_string(),
+            opacity: 100,
+            rotation: 0.0,
+            position: WatermarkPosition::Center,
+            margin: 0,
+            stroke_width: 0,
+            stroke_color: default_stroke_color(),
+            stroke_opacity: default_stroke_opacity(),
+        }
+    }
 }
 
 pub fn parse_hex_color(s: &str) -> Rgba<u8> {
@@ -155,15 +195,30 @@ pub fn compute_position(
     let m = margin as i32;
 
     use WatermarkPosition::*;
+
+    // Custom anchor: (x, y) fractions in [0,1] specify the text
+    // BLOCK CENTER. Margin is intentionally ignored — the user
+    // dragged the watermark to exactly this point. Fractions
+    // outside [0,1] are honoured (drag past the image edge ⇒ the
+    // watermark really goes off-canvas; consistent with the
+    // grid-anchor overflow contract).
+    if let Custom { x, y } = position {
+        let anchor_x = (x * image_w as f32).round() as i32;
+        let anchor_y = (y * image_h as f32).round() as i32;
+        return (anchor_x - tw / 2, anchor_y - th / 2);
+    }
+
     let x = match position {
         TopLeft | CenterLeft | BottomLeft => m,
         TopCenter | Center | BottomCenter => (iw - tw) / 2,
         TopRight | CenterRight | BottomRight => iw - tw - m,
+        Custom { .. } => unreachable!("handled above"),
     };
     let y = match position {
         TopLeft | TopCenter | TopRight => m,
         CenterLeft | Center | CenterRight => (ih - th) / 2,
         BottomLeft | BottomCenter | BottomRight => ih - th - m,
+        Custom { .. } => unreachable!("handled above"),
     };
 
     // No `.max(0)` clamp here. When the text is wider or taller than
@@ -242,6 +297,22 @@ pub fn render(
     let opacity_clamped = config.opacity.min(100);
     let user_alpha = ((opacity_clamped as f32 / 100.0) * 255.0).round() as u8;
 
+    // Stroke: scale-to-image and clamp to a reasonable cap so a
+    // misconfigured stroke can't quadratically blow up render
+    // time. 12 px at the reference 1000-px edge is already a very
+    // thick outline; the inspector slider tops out at 8.
+    let stroke_eff = if config.stroke_width > 0 {
+        scale_to_image(config.stroke_width, img_w, img_h).min(64)
+    } else {
+        0
+    };
+    let stroke_alpha = if stroke_eff > 0 {
+        let s = config.stroke_opacity.min(100);
+        ((s as f32 / 100.0) * 255.0).round() as u8
+    } else {
+        0
+    };
+
     // Build a transparent text buffer with SOLID-ALPHA colour so the
     // optional synthetic-bold double-draw saturates to 255 in overlap
     // regions (no alpha pileup). Apply the user's opacity uniformly
@@ -258,7 +329,7 @@ pub fn render(
     // thicken by ~1 px — close to Inter Bold's ~1.5× stroke weight
     // but the underlying *letterforms* are still Inter Regular's.
     // Documented honestly in docs/watermark-engine-references.md.
-    let text_buf = render_bold_text_buffer(
+    let fill_buf = render_bold_text_buffer(
         font,
         bold_font,
         scale,
@@ -271,9 +342,78 @@ pub fn render(
         config.position,
     );
 
+    // If stroke is enabled, build an outline layer the same size as
+    // fill_buf + 2*stroke_eff padding on each side. The fill is then
+    // composited at (stroke_eff, stroke_eff) inside the layer so the
+    // stroke surrounds the glyph shapes evenly. Result is a single
+    // composite buffer that the existing rotation/blit path treats
+    // exactly like the old fill-only buffer (just bigger).
+    let (text_buf, content_offset_x, content_offset_y) =
+        if stroke_eff > 0 && stroke_alpha > 0 {
+            let s = stroke_eff as i32;
+            let stroke_color = parse_hex_color(&config.stroke_color);
+            let comp_w = (fill_buf.width() as i32 + 2 * s) as u32;
+            let comp_h = (fill_buf.height() as i32 + 2 * s) as u32;
+            let mut stroke_layer =
+                RgbaImage::from_pixel(comp_w, comp_h, Rgba([0, 0, 0, 0]));
+
+            // Draw the text at every offset in the [-s, +s] square
+            // ring (excluding the centre, which the fill covers). The
+            // square outline is cheaper than a true round outline and
+            // visually indistinguishable at typical sizes (1-8 px).
+            // Stroke uses single-pass (no synthetic bold) so the
+            // outline stays crisp; the fill on top still uses
+            // synthetic/real bold as the user configured.
+            let stroke_draw_font = bold_font.unwrap_or(font);
+            for dy in -s..=s {
+                for dx in -s..=s {
+                    if dx == 0 && dy == 0 {
+                        continue;
+                    }
+                    draw_lines_onto(
+                        &mut stroke_layer,
+                        stroke_draw_font,
+                        scale,
+                        Rgba([
+                            stroke_color.0[0],
+                            stroke_color.0[1],
+                            stroke_color.0[2],
+                            255,
+                        ]),
+                        &config.visible_mark_text,
+                        line_h,
+                        s + dx,
+                        s + dy,
+                        text_w,
+                        config.position,
+                    );
+                }
+            }
+            if stroke_alpha < 255 {
+                for px in stroke_layer.pixels_mut() {
+                    if px.0[3] > 0 {
+                        let scaled = (px.0[3] as u32 * stroke_alpha as u32) / 255;
+                        px.0[3] = scaled as u8;
+                    }
+                }
+            }
+            overlay(&mut stroke_layer, &fill_buf, s as i64, s as i64);
+            (stroke_layer, s, s)
+        } else {
+            (fill_buf, 0, 0)
+        };
+
     let needs_rotation = config.rotation.abs() > 0.05;
     if !needs_rotation {
-        overlay(&mut canvas, &text_buf, origin_x as i64, origin_y as i64);
+        // Blit point shifts by -content_offset so the fill (the
+        // visual centre) lands at (origin_x, origin_y) regardless of
+        // whether stroke padding was added.
+        overlay(
+            &mut canvas,
+            &text_buf,
+            (origin_x - content_offset_x) as i64,
+            (origin_y - content_offset_y) as i64,
+        );
         return Ok(canvas);
     }
 
@@ -409,10 +549,14 @@ fn draw_lines_onto(
         }
         let line_y = origin_y + (i as i32) * (line_h as i32);
         let (this_line_w, _h) = text_size(scale, font, line);
+        // Custom positions center each line within the block, same
+        // as the grid Center anchors — the watermark visually sits
+        // around its anchor point and short lines look balanced.
         let line_x = match position {
             WatermarkPosition::TopCenter
             | WatermarkPosition::Center
-            | WatermarkPosition::BottomCenter => {
+            | WatermarkPosition::BottomCenter
+            | WatermarkPosition::Custom { .. } => {
                 origin_x + ((text_w as i32 - this_line_w as i32) / 2)
             }
             WatermarkPosition::TopRight
@@ -707,6 +851,7 @@ mod tests {
             rotation: 0.0,
             position: WatermarkPosition::Center,
             margin: 0,
+            ..Default::default()
         };
         let out = render(&img, &cfg, &font, None).unwrap();
         assert_eq!(out.width(), 10);
@@ -726,6 +871,7 @@ mod tests {
             rotation: 0.0,
             position: WatermarkPosition::Center,
             margin: 8,
+            ..Default::default()
         };
         let out = render(&img, &cfg, &font, None).unwrap();
         let mut darkened = false;
@@ -786,6 +932,7 @@ mod tests {
             rotation: -20.0,
             position: WatermarkPosition::Center,
             margin: 24,
+            ..Default::default()
         };
 
         let rendered =
@@ -859,6 +1006,216 @@ mod tests {
     }
 
     #[test]
+    fn position_custom_anchor_centers_text_at_fraction() {
+        // Custom { x: 0.25, y: 0.75 } on a 1000×800 image should
+        // place the text's centre at (250, 600), so the top-left
+        // origin sits at (250 - text_w/2, 600 - text_h/2).
+        let (x, y) = compute_position(
+            1000,
+            800,
+            120,
+            40,
+            WatermarkPosition::Custom { x: 0.25, y: 0.75 },
+            999, // margin must be ignored for Custom
+        );
+        assert_eq!(x, 250 - 60);
+        assert_eq!(y, 600 - 20);
+    }
+
+    #[test]
+    fn position_custom_off_canvas_is_honoured() {
+        // Dragging past the image edge should produce off-canvas
+        // origins, not clamp. Consistent with the existing overflow
+        // contract for grid anchors. (CSS parity: translate(-50%, -50%)
+        // on a div positioned absolutely past the parent edge keeps
+        // its negative origin.)
+        let (x, y) = compute_position(
+            1000,
+            800,
+            200,
+            60,
+            WatermarkPosition::Custom { x: 1.2, y: -0.1 },
+            0,
+        );
+        assert_eq!(x, 1200 - 100);
+        assert_eq!(y, -80 - 30);
+    }
+
+    #[test]
+    fn watermark_position_deserializes_grid_strings() {
+        // Existing persisted configs use kebab-case strings; the new
+        // Custom variant must NOT break that backwards compatibility.
+        let p: WatermarkPosition = serde_json::from_str("\"bottom-right\"").unwrap();
+        assert!(matches!(p, WatermarkPosition::BottomRight));
+    }
+
+    #[test]
+    fn watermark_position_deserializes_custom_object() {
+        let p: WatermarkPosition =
+            serde_json::from_str("{\"custom\":{\"x\":0.3,\"y\":0.7}}").unwrap();
+        match p {
+            WatermarkPosition::Custom { x, y } => {
+                assert!((x - 0.3).abs() < 1e-6);
+                assert!((y - 0.7).abs() < 1e-6);
+            }
+            _ => panic!("expected Custom variant"),
+        }
+    }
+
+    #[test]
+    fn visible_config_deserializes_without_stroke_fields() {
+        // Existing localStorage payloads predate the stroke fields.
+        // Serde defaults must keep them deserializing cleanly.
+        let json = r##"{
+            "visibleMarkText": "hi",
+            "fontSize": 32,
+            "color": "#000000",
+            "opacity": 80,
+            "rotation": 0.0,
+            "position": "center",
+            "margin": 16
+        }"##;
+        let cfg: VisibleConfig = serde_json::from_str(json).unwrap();
+        assert_eq!(cfg.stroke_width, 0);
+        assert_eq!(cfg.stroke_color, "#000000");
+        assert_eq!(cfg.stroke_opacity, 100);
+    }
+
+    #[test]
+    fn render_with_stroke_widens_visible_footprint() {
+        // A stroke around the glyphs must produce a wider painted
+        // bounding box than the same render without a stroke. We
+        // measure footprint by counting non-source pixels at the
+        // text's row. Both renders share the same source colour, so
+        // any non-source pixel is watermark-related.
+        let font = crate::fonts::Fonts::load().unwrap().latin;
+        let img = DynamicImage::ImageRgba8(RgbaImage::from_pixel(
+            1200,
+            800,
+            Rgba([200, 200, 200, 255]),
+        ));
+
+        let cfg_no_stroke = VisibleConfig {
+            visible_mark_text: "AA".to_string(),
+            font_size: 80,
+            color: "#000000".to_string(),
+            opacity: 100,
+            rotation: 0.0,
+            position: WatermarkPosition::Center,
+            margin: 0,
+            ..Default::default()
+        };
+        let cfg_with_stroke = VisibleConfig {
+            stroke_width: 6,
+            stroke_color: "#ff0000".to_string(),
+            stroke_opacity: 100,
+            ..cfg_no_stroke.clone()
+        };
+
+        let count_non_source = |rendered: &RgbaImage| -> u32 {
+            let mut n = 0;
+            for p in rendered.pixels() {
+                if p.0 != [200, 200, 200, 255] {
+                    n += 1;
+                }
+            }
+            n
+        };
+
+        let no_stroke = render(&img, &cfg_no_stroke, &font, None).unwrap();
+        let with_stroke = render(&img, &cfg_with_stroke, &font, None).unwrap();
+        let n1 = count_non_source(&no_stroke);
+        let n2 = count_non_source(&with_stroke);
+        assert!(
+            n2 > n1,
+            "stroke should add painted pixels; got n1={n1}, n2={n2}"
+        );
+    }
+
+    #[test]
+    fn render_with_stroke_uses_stroke_colour() {
+        // Fill black, stroke red — there must be red pixels in the
+        // output that didn't exist without a stroke.
+        let font = crate::fonts::Fonts::load().unwrap().latin;
+        let img = DynamicImage::ImageRgba8(RgbaImage::from_pixel(
+            600,
+            400,
+            Rgba([255, 255, 255, 255]),
+        ));
+        let cfg = VisibleConfig {
+            visible_mark_text: "B".to_string(),
+            font_size: 64,
+            color: "#000000".to_string(),
+            opacity: 100,
+            rotation: 0.0,
+            position: WatermarkPosition::Center,
+            margin: 0,
+            stroke_width: 4,
+            stroke_color: "#ff0000".to_string(),
+            stroke_opacity: 100,
+        };
+        let out = render(&img, &cfg, &font, None).unwrap();
+        let mut found_red = false;
+        for p in out.pixels() {
+            if p.0[0] > 180 && p.0[1] < 80 && p.0[2] < 80 && p.0[3] == 255 {
+                found_red = true;
+                break;
+            }
+        }
+        assert!(found_red, "stroke colour must appear in output pixels");
+    }
+
+    #[test]
+    fn render_with_custom_position_changes_visible_pixels_under_drag() {
+        // Anchored top-left of frame vs anchored bottom-right —
+        // the painted glyph centre should land in those quadrants
+        // respectively.
+        let font = crate::fonts::Fonts::load().unwrap().latin;
+        let img = DynamicImage::ImageRgba8(RgbaImage::from_pixel(
+            800,
+            600,
+            Rgba([255, 255, 255, 255]),
+        ));
+        let cfg_tl = VisibleConfig {
+            visible_mark_text: "X".to_string(),
+            font_size: 48,
+            color: "#000000".to_string(),
+            opacity: 100,
+            rotation: 0.0,
+            position: WatermarkPosition::Custom { x: 0.1, y: 0.1 },
+            margin: 0,
+            ..Default::default()
+        };
+        let cfg_br = VisibleConfig {
+            position: WatermarkPosition::Custom { x: 0.9, y: 0.9 },
+            ..cfg_tl.clone()
+        };
+
+        let centroid = |img: &RgbaImage| -> (f32, f32) {
+            let mut sx = 0.0_f32;
+            let mut sy = 0.0_f32;
+            let mut n = 0.0_f32;
+            for (x, y, p) in img.enumerate_pixels() {
+                if p.0 != [255, 255, 255, 255] {
+                    sx += x as f32;
+                    sy += y as f32;
+                    n += 1.0;
+                }
+            }
+            (sx / n.max(1.0), sy / n.max(1.0))
+        };
+
+        let img_tl = render(&img, &cfg_tl, &font, None).unwrap();
+        let img_br = render(&img, &cfg_br, &font, None).unwrap();
+        let (cx_tl, cy_tl) = centroid(&img_tl);
+        let (cx_br, cy_br) = centroid(&img_br);
+        // (0.1 * 800, 0.1 * 600) = (80, 60). Allow some slack for
+        // glyph footprint vs centroid.
+        assert!(cx_tl < 200.0 && cy_tl < 200.0, "TL centroid {cx_tl},{cy_tl}");
+        assert!(cx_br > 600.0 && cy_br > 400.0, "BR centroid {cx_br},{cy_br}");
+    }
+
+    #[test]
     fn render_with_rotation_changes_pixel_footprint() {
         let font = crate::fonts::Fonts::load().unwrap().latin;
         let img =
@@ -871,6 +1228,7 @@ mod tests {
             rotation: 0.0,
             position: WatermarkPosition::Center,
             margin: 0,
+            ..Default::default()
         };
 
         let bbox = |img: &RgbaImage| -> (u32, u32) {

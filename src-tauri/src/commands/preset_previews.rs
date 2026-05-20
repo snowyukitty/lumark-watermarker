@@ -106,18 +106,23 @@ fn cache_key(preset_id: &str, config: &VisibleConfig) -> String {
     format!("{:016x}", h.finish())
 }
 
-fn position_discriminant(p: WatermarkPosition) -> u8 {
+/// Hashable, deterministic representation of a `WatermarkPosition`.
+/// For grid anchors only the tag byte varies; for `Custom { x, y }`
+/// the f32 bits are folded in so two distinct drag positions hash
+/// to distinct cache keys.
+fn position_discriminant(p: WatermarkPosition) -> (u8, u32, u32) {
     use WatermarkPosition::*;
     match p {
-        TopLeft => 0,
-        TopCenter => 1,
-        TopRight => 2,
-        CenterLeft => 3,
-        Center => 4,
-        CenterRight => 5,
-        BottomLeft => 6,
-        BottomCenter => 7,
-        BottomRight => 8,
+        TopLeft => (0, 0, 0),
+        TopCenter => (1, 0, 0),
+        TopRight => (2, 0, 0),
+        CenterLeft => (3, 0, 0),
+        Center => (4, 0, 0),
+        CenterRight => (5, 0, 0),
+        BottomLeft => (6, 0, 0),
+        BottomCenter => (7, 0, 0),
+        BottomRight => (8, 0, 0),
+        Custom { x, y } => (9, x.to_bits(), y.to_bits()),
     }
 }
 
@@ -178,6 +183,7 @@ mod tests {
             rotation: 0.0,
             position: WatermarkPosition::Center,
             margin: 24,
+            ..Default::default()
         }
     }
 

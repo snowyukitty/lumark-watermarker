@@ -236,6 +236,8 @@ export const SettingsPanel: React.FC = () => {
           </span>
           <span className="text-[hsl(var(--color-text-4))]">·</span>
           <span>{t("settings.aboutTagline")}</span>
+          <span className="text-[hsl(var(--color-text-4))]">·</span>
+          <span>{t("settings.aboutBy", { author: "snowy_smile" })}</span>
         </div>
         <span className="text-[hsl(var(--color-text-4))]">
           Tauri v2 · React · Rust

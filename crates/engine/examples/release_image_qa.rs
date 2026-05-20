@@ -29,6 +29,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 rotation: -25.0,
                 position: WatermarkPosition::Center,
                 margin: 24,
+                ..Default::default()
             },
         ),
         (
@@ -42,6 +43,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 rotation: -18.0,
                 position: WatermarkPosition::Center,
                 margin: 24,
+                ..Default::default()
             },
         ),
         (
@@ -55,6 +57,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 rotation: 0.0,
                 position: WatermarkPosition::BottomRight,
                 margin: 32,
+                ..Default::default()
             },
         ),
     ];

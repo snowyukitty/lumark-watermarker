@@ -17,6 +17,7 @@ export const AppShell: React.FC = () => {
 
   const sidebarPanel = useLumarkStore((s) => s.sidebarPanel);
   const images = useLumarkStore((s) => s.images);
+  const stripCollapsed = useLumarkStore((s) => s.stripCollapsed);
   const hasImages = images.length > 0;
   const isEditor = sidebarPanel === "workspace" && hasImages;
 
@@ -35,7 +36,14 @@ export const AppShell: React.FC = () => {
             <>
               {hasImages ? (
                 <>
-                  <div className="region-sunken flex min-h-0 w-[252px] min-w-[252px] divide-r overflow-hidden min-[1440px]:w-[284px] min-[1440px]:min-w-[284px]">
+                  <div
+                    className={cn(
+                      "region-sunken flex min-h-0 divide-r overflow-hidden transition-[width,min-width] duration-[var(--t-fast)]",
+                      stripCollapsed
+                        ? "w-[52px] min-w-[52px]"
+                        : "w-[252px] min-w-[252px] min-[1440px]:w-[284px] min-[1440px]:min-w-[284px]"
+                    )}
+                  >
                     <Workspace />
                   </div>
                   <PreviewCanvas />

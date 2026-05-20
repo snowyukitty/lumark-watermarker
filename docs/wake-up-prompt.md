@@ -21,22 +21,30 @@ CSS v4, Rust, and pnpm.
 The repo is at the v0.1 preview-alpha + bug-fix-and-polish state.
 The freeze tag `v0.1-preview-alpha` is at commit df8a502 (initial
 freeze) and later work is bug-fix-and-polish on top, on branch
-`ui-v3-product-flow`. Latest milestone: B.8 (WASM engine in
-webview — pixel-perfect WYSIWYG, single renderer) plus Windows
-release-candidate hardening. Latest release-candidate tag:
-`v0.1.0-rc3` (at `8e4600a`). The release workflow now runs the
-same validation gates as `ci.yml` before bundling — so any tag
-that produces a Windows installer has cleared `cargo test
---workspace`, `pnpm qa:image`, and `pnpm check:ui-overflow`.
-Latest validation passed:
+`ui-v3-product-flow`. Latest milestones in order:
+B.8 (WASM engine in webview — pixel-perfect WYSIWYG, single
+renderer), Windows release-candidate hardening (`v0.1.0-rc3` at
+`8e4600a`), then B.9 UX polish pass — collapsible thumbnail strip,
+free drag-to-position (new `WatermarkPosition::Custom { x, y }`
+engine variant), text stroke (independent width / colour /
+opacity), 16-swatch curated palette, inline output-folder picker,
+default-dark theme on first launch, author/publisher metadata =
+`snowy_smile`. Plus build automation (`pnpm build:exe` for local
+one-shot, `.github/workflows/windows-snapshot.yml` for per-push CI
+installer artifacts).
+
+The release workflow runs the same validation gates as `ci.yml`
+before bundling — so any tag that produces a Windows installer has
+cleared `cargo test --workspace`, `pnpm qa:image`, and
+`pnpm check:ui-overflow`. Latest validation passed:
 
 - pnpm install --frozen-lockfile: pass
 - pnpm wasm:build: pass
 - pnpm build: pass
-- cargo test --workspace: 75 / 75 pass
+- cargo test --workspace: 83 / 83 pass
 - pnpm qa:image: pass
 - pnpm check:ui-overflow: clean at 1280x800 and 1440x900
-- pnpm tauri build --bundles nsis: pass
+- pnpm tauri build --bundles nsis: pass (15.3 MiB installer)
 - GitHub Actions CI on ui-v3-product-flow: pass
 
 Project is now a Cargo workspace:
@@ -82,6 +90,15 @@ Then run the validation baseline:
    pnpm check:ui-overflow
 
 If anything fails, document what broke before changing code.
+
+To build a fresh installer locally (rebuild WASM, run release
+build, package NSIS, print final path + SHA-256):
+
+   pnpm build:exe
+
+To get a snapshot installer from CI without doing the work
+locally: push to `ui-v3-product-flow` and download
+`lumark-windows-snapshot-<short-sha>` from the Actions run.
 
 First-time setup (only needed if `src/wasm-engine/` is missing
 or you plan to rebuild it):
@@ -142,17 +159,21 @@ image error. PANIC lines = engine bug worth a fix.
 
 DEFAULT NEXT-STEP OPTIONS:
 
-A. B.9 small UX refinement — top open items from
+A. B.10 small UX refinement — top remaining items from
    docs/ux-review-and-roadmap.md:
-   - B1 drag-to-position (canvas hit-test + snap-to-grid)
    - B2 recent files with thumbnails on the empty workbench
    - B5 live thumbnail re-render on watermark change (WASM
      makes this cheap; was hard pre-B.8)
+   - B3 watermark profiles save/load as JSON
+   B.9 already shipped: drag-to-position, text stroke, palette
+   swatches, collapsible strip, default-dark, author metadata,
+   inline output folder picker.
 
 B. Remaining release hardening — code signing, macOS packaging /
    notarization, and human installer smoke before sharing a build.
-   Windows NSIS packaging, CI, release notes, and unsigned artifact
-   upload workflow are already in place.
+   Windows NSIS packaging, CI, snapshot artifacts on every push,
+   release notes, and unsigned artifact upload workflow are
+   already in place.
 
 C. Milestone C planning — invisible watermark LSB embed and
    extract. Requires design first; do NOT start implementation

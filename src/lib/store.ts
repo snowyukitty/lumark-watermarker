@@ -49,6 +49,9 @@ export const defaultVisibleConfig: VisibleWatermarkConfig = {
   rotation: -25,
   position: "center",
   margin: 24,
+  strokeWidth: 0,
+  strokeColor: "#000000",
+  strokeOpacity: 100,
 };
 
 const defaultInvisibleConfig: InvisibleWatermarkConfig = {
@@ -83,7 +86,10 @@ function detectLanguage(): LanguageCode {
 }
 
 const defaultSettings: AppSettings = {
-  theme: "system",
+  // First-launch default is dark — the calm-ink palette reads
+  // better on dark and most desktop creator tools default to it.
+  // Existing users keep whatever they previously persisted.
+  theme: "dark",
   defaultFormat: "png",
   defaultQuality: 90,
   language: detectLanguage(),
@@ -151,6 +157,10 @@ interface LumarkStore {
   setInspectorTab: (tab: InspectorTab) => void;
   setDragging: (dragging: boolean) => void;
 
+  // Persisted: whether the workspace thumbnail strip is collapsed to a rail.
+  stripCollapsed: boolean;
+  setStripCollapsed: (collapsed: boolean) => void;
+
   // Toasts (transient global status nudges)
   toasts: Toast[];
   pushToast: (toast: Omit<Toast, "id" | "createdAt">) => void;
@@ -186,6 +196,7 @@ type PersistedSlice = Pick<
   | "invisibleConfig"
   | "tokenValues"
   | "recentImagePaths"
+  | "stripCollapsed"
 >;
 
 export const useLumarkStore = create<LumarkStore>()(
@@ -363,6 +374,10 @@ export const useLumarkStore = create<LumarkStore>()(
       setInspectorTab: (tab) => set({ inspectorTab: tab }),
       setDragging: (dragging) => set({ isDragging: dragging }),
 
+      // --- Strip collapsed (persisted across sessions) ---
+      stripCollapsed: false,
+      setStripCollapsed: (collapsed) => set({ stripCollapsed: collapsed }),
+
       // --- Toasts ---
       toasts: [],
       pushToast: (toast) =>
@@ -393,6 +408,7 @@ export const useLumarkStore = create<LumarkStore>()(
         invisibleConfig: state.invisibleConfig,
         tokenValues: state.tokenValues,
         recentImagePaths: state.recentImagePaths,
+        stripCollapsed: state.stripCollapsed,
       }),
     }
   )

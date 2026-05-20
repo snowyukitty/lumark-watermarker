@@ -315,6 +315,7 @@ mod tests {
             rotation: -15.0,
             position: WatermarkPosition::Center,
             margin: 24,
+            ..Default::default()
         };
         let export_cfg = ExportConfig {
             output_dir: out_dir.to_string_lossy().into_owned(),
@@ -363,6 +364,7 @@ mod tests {
                 rotation: 0.0,
                 position: WatermarkPosition::Center,
                 margin: 4,
+                ..Default::default()
             },
             &ExportConfig {
                 output_dir: "Z:\\definitely\\does\\not\\exist".to_string(),
@@ -402,6 +404,7 @@ mod tests {
             rotation: 0.0,
             position: WatermarkPosition::Center,
             margin: 16,
+            ..Default::default()
         };
 
         for fmt in [OutputFormat::Png, OutputFormat::Jpg, OutputFormat::Webp] {

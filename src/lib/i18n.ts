@@ -230,6 +230,28 @@ const en: Dict = {
   "settings.resetConfirm":
     "Reset all Lumark preferences to defaults? This clears your output folder, theme, language, watermark settings, tokens, and recent files. This cannot be undone.",
   "settings.aboutTagline": "Local desktop watermark studio",
+  "settings.aboutBy": "by {author}",
+
+  // Workspace strip — collapse / expand
+  "workspace.collapse": "Collapse",
+  "workspace.expand": "Expand",
+
+  // Visible inspector — palette + stroke + custom position
+  "inspector.palette": "Quick palette",
+  "inspector.stroke": "Stroke",
+  "inspector.strokeOn": "On",
+  "inspector.strokeOff": "Off",
+  "inspector.strokeHint":
+    "Adds an outline around the text. Set width to 0 to turn it off.",
+  "inspector.strokeWidth": "Stroke width",
+  "inspector.strokeColor": "Stroke color",
+  "inspector.strokeOpacity": "Stroke opacity",
+  "inspector.positionCustom": "Custom",
+  "inspector.positionCustomHint":
+    "Watermark follows your drag. Click any grid cell to snap back to a preset.",
+  "inspector.marginIgnoredCustom":
+    "Margin doesn't apply to a Custom anchor.",
+  "preview.dragHint": "Drag to move the watermark",
 };
 
 const ja: Dict = {
@@ -460,6 +482,28 @@ const ja: Dict = {
   "settings.resetConfirm":
     "Lumark のすべての設定を既定値に戻しますか?出力フォルダ、テーマ、言語、透かし設定、トークン、最近のファイルがすべて消去されます。この操作は元に戻せません。",
   "settings.aboutTagline": "ローカル・デスクトップ透かしスタジオ",
+  "settings.aboutBy": "{author} 作",
+
+  // Workspace strip — collapse / expand
+  "workspace.collapse": "折りたたむ",
+  "workspace.expand": "展開する",
+
+  // Visible inspector — palette + stroke + custom position
+  "inspector.palette": "クイックパレット",
+  "inspector.stroke": "縁取り",
+  "inspector.strokeOn": "オン",
+  "inspector.strokeOff": "オフ",
+  "inspector.strokeHint":
+    "文字に縁取りを追加します。幅を 0 にすると無効になります。",
+  "inspector.strokeWidth": "縁取りの太さ",
+  "inspector.strokeColor": "縁取りの色",
+  "inspector.strokeOpacity": "縁取りの不透明度",
+  "inspector.positionCustom": "自由配置",
+  "inspector.positionCustomHint":
+    "ドラッグで透かしを移動。任意の9マスをクリックすればプリセット位置に戻ります。",
+  "inspector.marginIgnoredCustom":
+    "自由配置では余白は適用されません。",
+  "preview.dragHint": "ドラッグで透かしを移動",
 };
 
 const zhTW: Dict = {
@@ -683,6 +727,28 @@ const zhTW: Dict = {
   "settings.resetConfirm":
     "確定要將 Lumark 所有偏好重設為預設值嗎?輸出資料夾、主題、語言、浮水印設定、Token、最近檔案都會被清除。此操作無法復原。",
   "settings.aboutTagline": "本機桌面浮水印工作室",
+  "settings.aboutBy": "{author} 製作",
+
+  // Workspace strip — collapse / expand
+  "workspace.collapse": "收合",
+  "workspace.expand": "展開",
+
+  // Visible inspector — palette + stroke + custom position
+  "inspector.palette": "快速色盤",
+  "inspector.stroke": "邊框",
+  "inspector.strokeOn": "啟用",
+  "inspector.strokeOff": "停用",
+  "inspector.strokeHint":
+    "在文字外圍加上邊框。將寬度設為 0 即可關閉。",
+  "inspector.strokeWidth": "邊框寬度",
+  "inspector.strokeColor": "邊框顏色",
+  "inspector.strokeOpacity": "邊框透明度",
+  "inspector.positionCustom": "自由位置",
+  "inspector.positionCustomHint":
+    "浮水印跟著拖曳的位置走。點選任一格可回到預設位置。",
+  "inspector.marginIgnoredCustom":
+    "自由位置不會套用邊距。",
+  "preview.dragHint": "拖曳以移動浮水印",
 };
 
 const zhCN: Dict = {
@@ -907,6 +973,28 @@ const zhCN: Dict = {
   "settings.resetConfirm":
     "确定要将 Lumark 所有偏好重置为默认值吗?输出文件夹、主题、语言、水印设置、Token、最近文件都会被清除。此操作无法撤销。",
   "settings.aboutTagline": "本地桌面水印工作室",
+  "settings.aboutBy": "{author} 制作",
+
+  // Workspace strip — collapse / expand
+  "workspace.collapse": "收起",
+  "workspace.expand": "展开",
+
+  // Visible inspector — palette + stroke + custom position
+  "inspector.palette": "快速色板",
+  "inspector.stroke": "描边",
+  "inspector.strokeOn": "启用",
+  "inspector.strokeOff": "停用",
+  "inspector.strokeHint":
+    "在文字外围添加描边。将宽度设为 0 即可关闭。",
+  "inspector.strokeWidth": "描边宽度",
+  "inspector.strokeColor": "描边颜色",
+  "inspector.strokeOpacity": "描边透明度",
+  "inspector.positionCustom": "自由位置",
+  "inspector.positionCustomHint":
+    "水印跟随拖动位置移动。点击任一格可回到预设位置。",
+  "inspector.marginIgnoredCustom":
+    "自由位置不会应用边距。",
+  "preview.dragHint": "拖动以移动水印",
 };
 
 const dictionaries: Record<LanguageCode, Dict> = {

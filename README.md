@@ -41,10 +41,20 @@ the watermark, exporting, settings — read **`docs/usage-guide.md`**.
   `$APPCACHE/com.lumark.desktop/`. Full-resolution originals never reach
   the webview.
 - **Visible watermark editor** — text, font size (proportional),
-  colour, opacity, rotation, 9-grid position, margin. Multi-line text
-  supported. The editor preview uses the same Rust engine as export,
-  compiled to WASM and rendered into Canvas2D, so there is no CSS
-  overlay or second renderer to drift from.
+  colour, opacity, rotation, 9-grid position, margin, plus an
+  optional **text stroke / outline** (independent width / colour /
+  opacity). Multi-line text supported. The editor preview uses the
+  same Rust engine as export, compiled to WASM and rendered into
+  Canvas2D, so there is no CSS overlay or second renderer to drift
+  from.
+- **Drag-to-position on the preview canvas** — click-and-drag
+  anywhere on the canvas to move the watermark; click any 9-grid
+  cell to snap back to a preset anchor.
+- **Curated 16-swatch palette** under both fill and stroke colour
+  pickers (6 watermark neutrals + 10 muted accents).
+- **Collapsible thumbnail strip** — fold the left rail to a thin
+  thumbnails-only column when you want more canvas room. State
+  persists.
 - **Real export to disk** — PNG (lossless), JPG (quality slider),
   WebP (lossless-only). Batch with per-image progress and per-image
   result reporting. Honest filename rules, never overwrites the
@@ -69,7 +79,6 @@ the watermark, exporting, settings — read **`docs/usage-guide.md`**.
 - ❌ EXIF preservation.
 - ❌ Image / logo watermark (text only).
 - ❌ Tile / diagonal repeat mode.
-- ❌ Drag-to-position on the canvas.
 - ❌ Save / load custom watermark profiles as JSON.
 - ❌ CLI mode.
 - ❌ Signed builds / notarized releases.
@@ -99,8 +108,9 @@ dev`, done. Download links + override details in
 ## Validate
 
 ```powershell
+pnpm wasm:build
 pnpm build
-cargo test --workspace
+cargo test --workspace            # 83 / 83
 pnpm check:ui-overflow
 pnpm qa:image
 ```
@@ -108,6 +118,25 @@ pnpm qa:image
 Manual QA (loaded-editor + export visual fidelity) lives in
 `docs/manual-qa-image-preview.md` — required after any change to the
 engine, the WASM/Canvas preview, or the asset protocol.
+
+## Build a Windows installer
+
+```powershell
+pnpm build:exe
+```
+
+Runs `wasm:build` + `tauri build --bundles nsis`, then prints the
+absolute path and SHA-256 of the resulting installer at
+`target/release/bundle/nsis/Lumark_X.Y.Z_x64-setup.exe` (~15 MiB,
+unsigned).
+
+For CI snapshots without doing the work locally: push to
+`ui-v3-product-flow` and download
+`lumark-windows-snapshot-<short-sha>` from the Actions run
+(`.github/workflows/windows-snapshot.yml`, 14-day retention). For
+official RC / final releases, tag `v*` and
+`.github/workflows/release-windows.yml` produces a validated
+artifact.
 
 ---
 
@@ -124,8 +153,9 @@ engine, the WASM/Canvas preview, or the asset protocol.
 | `docs/watermark-engine-references.md` | You're touching the visible-watermark engine. |
 | `docs/manual-qa-image-preview.md` | You changed anything in the engine or preview. |
 | `docs/release-smoke-checklist.md` | You're producing or checking a Windows installer. |
-| `docs/releases/v0.1.0-rc2.md` | You need the latest RC notes, hashes, and known issues. |
-| `.github/workflows/release-windows.yml` | You need the unsigned Windows artifact build path for future tags/manual dispatch. |
+| `docs/releases/v0.1.0-rc3.md` | You need the latest RC notes, hashes, and known issues. (RC1 / RC2 are archived under `docs/archive/releases/`.) |
+| `.github/workflows/release-windows.yml` | You need the unsigned Windows artifact build path for future tags / manual dispatch. |
+| `.github/workflows/windows-snapshot.yml` | You want the per-push snapshot installer build path. |
 | `docs/ui-redesign-history.md` | You want the visual direction history. |
 | `docs/archive/` | Historical per-iteration UI design docs. |
 

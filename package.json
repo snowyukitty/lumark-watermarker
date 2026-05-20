@@ -2,6 +2,7 @@
   "name": "lumark",
   "private": true,
   "version": "0.1.0",
+  "author": "snowy_smile",
   "packageManager": "pnpm@10.6.3",
   "type": "module",
   "scripts": {
@@ -12,7 +13,8 @@
     "qa:image": "cargo run -p lumark-engine --example release_image_qa",
     "tauri": "tauri",
     "wasm:build": "wasm-pack build crates/engine-wasm --target web --out-dir ../../src/wasm-engine --out-name lumark_engine && node -e \"require('fs').rmSync('src/wasm-engine/.gitignore', { force: true })\"",
-    "wasm:build:dev": "wasm-pack build crates/engine-wasm --dev --target web --out-dir ../../src/wasm-engine --out-name lumark_engine && node -e \"require('fs').rmSync('src/wasm-engine/.gitignore', { force: true })\""
+    "wasm:build:dev": "wasm-pack build crates/engine-wasm --dev --target web --out-dir ../../src/wasm-engine --out-name lumark_engine && node -e \"require('fs').rmSync('src/wasm-engine/.gitignore', { force: true })\"",
+    "build:exe": "pnpm wasm:build && pnpm tauri build --bundles nsis && node scripts/report-installer-path.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",

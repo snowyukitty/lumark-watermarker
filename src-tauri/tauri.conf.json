@@ -38,6 +38,8 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "publisher": "snowy_smile",
+    "copyright": "© snowy_smile",
     "resources": [
       "resources/fonts/NotoSansTC-Regular.otf",
       "resources/fonts/OFL.txt"

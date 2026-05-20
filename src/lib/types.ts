@@ -3,8 +3,8 @@
    All core data models for the application
    ============================================================ */
 
-// --- Watermark Position (9-grid) ---
-export type WatermarkPosition =
+// --- Watermark Position (9-grid OR free Custom anchor) ---
+export type WatermarkAnchor =
   | "top-left"
   | "top-center"
   | "top-right"
@@ -14,6 +14,26 @@ export type WatermarkPosition =
   | "bottom-left"
   | "bottom-center"
   | "bottom-right";
+
+/**
+ * `Custom { x, y }` anchors the watermark's CENTER at the given
+ * fractional coordinates of the image (0..1). Drag-to-position in
+ * the preview produces this variant. Margin is ignored for
+ * Custom anchors — the user has already chosen the exact spot.
+ *
+ * Matches the Rust `WatermarkPosition` enum's externally-tagged
+ * serde representation: simple grid anchors stay as kebab-case
+ * strings, Custom becomes `{ custom: { x, y } }`.
+ */
+export type WatermarkPosition =
+  | WatermarkAnchor
+  | { custom: { x: number; y: number } };
+
+export function isCustomPosition(
+  p: WatermarkPosition
+): p is { custom: { x: number; y: number } } {
+  return typeof p === "object" && p !== null && "custom" in p;
+}
 
 // --- Image Item ---
 export interface ImageItem {
@@ -51,12 +71,18 @@ export interface VisibleWatermarkConfig {
   color: string;
   /** Text opacity 0-100 */
   opacity: number;
-  /** Rotation angle in degrees (-180 to 180) — preview-only in v0.1 */
+  /** Rotation angle in degrees (-180 to 180) */
   rotation: number;
-  /** Position on 9-grid */
+  /** Position on 9-grid, or free Custom anchor from preview drag */
   position: WatermarkPosition;
-  /** Margin from edge in pixels */
+  /** Margin from edge in pixels (ignored for Custom anchor) */
   margin: number;
+  /** Outline stroke width in px at REFERENCE_EDGE=1000 (0 = no stroke). */
+  strokeWidth: number;
+  /** Stroke color as hex string. Used only when strokeWidth > 0. */
+  strokeColor: string;
+  /** Stroke opacity 0-100. Independent from main text opacity. */
+  strokeOpacity: number;
 }
 
 // --- Invisible Watermark Configuration ---

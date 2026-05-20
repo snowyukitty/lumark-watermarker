@@ -1,15 +1,19 @@
 import React from "react";
 import { cn } from "../../lib/utils";
 import { useT } from "../../lib/i18n";
-import type { WatermarkPosition } from "../../lib/types";
+import type { WatermarkAnchor, WatermarkPosition } from "../../lib/types";
 
 interface PositionGridProps {
+  // Receives the full union so Custom can be reflected as "no
+  // active cell" — when the value is a Custom anchor, no grid
+  // cell highlights and clicking any cell snaps back to that
+  // grid anchor (re-anchoring out of Custom).
   value: WatermarkPosition;
-  onChange: (pos: WatermarkPosition) => void;
+  onChange: (pos: WatermarkAnchor) => void;
   className?: string;
 }
 
-const POSITIONS: WatermarkPosition[][] = [
+const POSITIONS: WatermarkAnchor[][] = [
   ["top-left", "top-center", "top-right"],
   ["center-left", "center", "center-right"],
   ["bottom-left", "bottom-center", "bottom-right"],

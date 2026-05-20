@@ -1,0 +1,127 @@
+name: Windows Snapshot Build
+
+# Produces a downloadable, unsigned Windows installer for every push
+# to `ui-v3-product-flow`. Maintainer can grab the .exe from the
+# Actions tab → this run → Artifacts → lumark-windows-snapshot-<sha>.
+#
+# Differences from release-windows.yml:
+#   - Triggers on branch pushes, not on v* tags.
+#   - Artifact name carries the short SHA, not the tag, so successive
+#     pushes don't collide.
+#   - 14-day retention (release artifacts default to 90).
+#   - Skippable: include "[skip-build]" in the head commit message
+#     to suppress the snapshot for that push (useful for doc-only
+#     edits where rebuilding the installer adds no value).
+
+on:
+  push:
+    branches:
+      - ui-v3-product-flow
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-snapshot:
+    name: Build snapshot installer
+    runs-on: windows-latest
+    timeout-minutes: 60
+    if: "!contains(github.event.head_commit.message, '[skip-build]')"
+
+    env:
+      CARGO_TERM_COLOR: always
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+      RUST_BACKTRACE: 1
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.6.3
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Cache Rust build outputs
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            . -> target
+
+      - name: Install wasm-pack
+        shell: pwsh
+        run: |
+          if (-not (Get-Command wasm-pack -ErrorAction SilentlyContinue)) {
+            cargo install wasm-pack --locked
+          }
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build WASM engine
+        run: pnpm wasm:build
+
+      # Validation gate — mirrors release-windows.yml so a snapshot
+      # download is never of a broken commit. ci.yml runs in parallel
+      # on the same push; this job duplicates the checks intentionally
+      # so a snapshot artifact never escapes a red build.
+      - name: Run Rust tests
+        run: cargo test --workspace
+
+      - name: Run repeatable image QA
+        run: pnpm qa:image
+
+      - name: Check UI overflow
+        run: pnpm check:ui-overflow
+
+      - name: Build NSIS installer
+        run: pnpm tauri build --bundles nsis
+
+      - name: Compute short SHA
+        id: sha
+        shell: pwsh
+        run: |
+          $short = "${{ github.sha }}".Substring(0, 7)
+          "short=$short" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Write SHA256 sums
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem `
+            -Path "target/release/bundle/nsis/Lumark_*_x64-setup.exe" `
+            -ErrorAction Stop
+          if ($installer.Count -ne 1) {
+            throw "Expected exactly one NSIS installer, found $($installer.Count)."
+          }
+          $files = @(
+            "target/release/lumark.exe",
+            $installer[0].FullName
+          )
+          Get-FileHash -Algorithm SHA256 $files |
+            ForEach-Object {
+              "$($_.Hash)  $([System.IO.Path]::GetFileName($_.Path))"
+            } |
+            Set-Content -Path "target/release/Lumark_SHA256SUMS.txt" -Encoding ascii
+
+      - name: Upload snapshot artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lumark-windows-snapshot-${{ steps.sha.outputs.short }}
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            target/release/lumark.exe
+            target/release/bundle/nsis/Lumark_*_x64-setup.exe
+            target/release/Lumark_SHA256SUMS.txt

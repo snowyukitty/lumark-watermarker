@@ -258,10 +258,17 @@ typing in form controls.
 
 ### 3.B — Sprint after (B.4 / C-runway)
 
-**B1. Drag-to-position watermark in the canvas (P1).**
-Hit-test the watermark text bounds, allow drag with snap-to 9-grid.
-Margin slider becomes "fine tune" after drag releases. Critical for
-making the editor feel like a real creator tool.
+**B1. Drag-to-position watermark in the canvas (P1). — ✅ Shipped
+in B.9 (2026-05-20).** Engine gained a new
+`WatermarkPosition::Custom { x, y }` variant (fractional image
+coordinates of the text BLOCK CENTRE; margin ignored). Frontend
+uses pointer-capture on the canvas to update the anchor live —
+no snap, no hit-test, the pointer position becomes the watermark
+centre. Clicking any 9-grid cell snaps back to that preset. Works
+in both preview and export because the engine is the single
+render path. Backwards compatible with existing persisted configs
+via serde tagging (grid anchors stay kebab-case strings; Custom
+serializes as `{ "custom": { "x": …, "y": … } }`).
 
 **B2. Recent files in the empty state (P1).**
 Persist the last ~20 loaded paths in a JSON next to settings (LocalApp
@@ -315,6 +322,45 @@ correctly; this is a thin `clap`-based binary.
 `{date_taken}`, `{camera}`, `{lens}`. Requires reading EXIF in
 Rust (`kamadak-exif` crate). Naturally drops in once Milestone B's
 EXIF preservation is implemented.
+
+### 3.B+ — Other items shipped in B.9 (2026-05-20)
+
+These were not previously enumerated as P-pinned items in this
+roadmap but landed alongside B1 in the same bundle:
+
+- **Collapsible thumbnail strip.** Chevron toggle in the
+  Workspace header collapses the left rail to ~52 px (thumbnails
+  only); persisted across sessions via Zustand `persist`.
+- **Text stroke / outline.** Independent `strokeWidth` (0–8 at
+  REFERENCE_EDGE=1000), `strokeColor`, `strokeOpacity` on
+  `VisibleConfig`. Engine renders the outline as a multi-offset
+  draw on its own layer composited under the fill, so the user's
+  chosen fill opacity stays exact. Tests cover stroke widening
+  the painted footprint and the stroke colour appearing in
+  output.
+- **Curated palette swatches.** 16 cells (6 watermark neutrals +
+  10 Tailwind 500 accents) inline under both fill and stroke
+  colour pickers.
+- **Inline output-folder picker on the action bar** when the
+  only thing blocking export is a missing folder — no detour
+  through the Output page.
+- **Default theme = dark.** First-launch only; existing
+  persisted prefs untouched.
+- **Author / publisher metadata = `snowy_smile`** across
+  `tauri.conf.json` (publisher + copyright), `src-tauri/Cargo.toml`
+  authors, `package.json` author, and the Settings page footer.
+
+Plus build automation:
+
+- **`pnpm build:exe`** — local one-shot that runs `wasm:build`,
+  `tauri build --bundles nsis`, then prints the installer's
+  absolute path and SHA-256.
+- **`.github/workflows/windows-snapshot.yml`** — per-push CI
+  build on `ui-v3-product-flow`. Runs the same validation gate
+  the release workflow does, uploads
+  `lumark-windows-snapshot-<short-sha>` artifact (14-day
+  retention). Skippable via `[skip-build]` in the head commit
+  message.
 
 ### 3.D — Quality-of-life backlog (no sprint pin)
 
