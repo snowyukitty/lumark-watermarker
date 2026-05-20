@@ -781,3 +781,196 @@ in `scripts/check-ui-overflow.mjs` falls back to `LUMARK_URL` if
 set, so for one-off runs you can override via
 `LUMARK_URL=http://127.0.0.1:<port>/ pnpm check:ui-overflow`
 without editing the file.
+
+## B.10 Honest cleanup pass
+
+Date: 2026-05-21
+Commit: `cf6befe` on `ui-v3-product-flow`.
+
+### Why this pass existed
+
+A full read-through of the repo turned up a handful of small but
+real defects (undefined CSS tokens used in `Toast.tsx`, a hard-coded
+persist key in `AppErrorBoundary.tsx`, a `<span role=button>` nested
+inside a `<button>` in the workspace row, `clearImages` with no
+confirm) plus a meaningful amount of dead code (two whole Tauri
+commands that no frontend code path called, two unused UI primitives,
+a half-finished PNG-force removal still sitting on the working tree).
+The cleanup happened in one bundle because the changes share a
+single product value — "no fake states, no quiet lies" — and
+splitting them would have been more PR overhead than the work.
+
+### Bug bundle
+
+- `src/components/ui/Toast.tsx`: error-toast icon referenced
+  `--color-warning` which is **not defined** in `src/styles/index.css`
+  (the project uses `--color-warn`), so the hard-coded fallback red
+  `0 70% 50%` was always painted regardless of theme. Worse: an
+  amber-warn hue for a `role="alert"` toast is the wrong semantic.
+  Aligned to `--color-danger`. Focus rings on action / dismiss
+  buttons referenced `--color-focus` which is also undefined; aligned
+  to `var(--ring-focus)` like `Button.tsx` and `Switch.tsx`.
+- `src/components/ui/AppErrorBoundary.tsx`: the "Reset preferences
+  and reload" button hard-coded `"lumark.store.v1"`. If `STORE_KEY`
+  in `store.ts` ever bumps, the reset silently no-ops. Now imports
+  the same constant; `STORE_KEY` was exported from `store.ts` for
+  this purpose.
+- `src/components/editor/Workspace.tsx`: the row "remove" affordance
+  was a `<span role="button">` nested inside the row's main
+  `<button>`. Nested interactive descendants are invalid HTML and
+  silently break keyboard navigation + screen readers. Restructured
+  the row so `<li>` carries `group relative` and holds the row
+  button and the remove button as siblings. Keyboard reach via
+  `focus-visible:opacity-100`.
+- `src/components/editor/Workspace.tsx`: `clearImages` had no
+  confirm. Added a `window.confirm` mirroring the settings-reset
+  pattern. Disabled when `images.length === 0`. New i18n key
+  `workspace.clearConfirm` in all four locales.
+- `src-tauri/src/commands/images.rs`: `load_images` previously logged
+  decode / metadata failures only to stderr and silently dropped the
+  files. Changed the return type to `LoadImagesResult { items,
+  skipped }`; `src/components/editor/useImageImport.ts` now toasts a
+  summary of skipped files. Toast strings:
+  `toast.loadSkippedOne` + `toast.loadSkippedMany` in all four
+  locales. `src/lib/useAppShortcuts.ts` was refactored to delegate
+  to `useImageImport.openFiles` so the keyboard `Cmd+O` flow uses
+  the same toast handling as the mouse picker.
+
+### Half-finished PNG-force removal — finished
+
+The hidden-mark PNG-force coercion was already partially removed on
+the working tree (`OutputPage.tsx`, `TaskBar.tsx`,
+`InvisibleWatermarkPanel.tsx`). Finished the cleanup:
+
+- `src/components/export/OutputPage.tsx`: removed the dead
+  `effectiveFormat` rename — it was just `= config.format`. Updated
+  the three remaining call sites to read `config.format` directly.
+- `src/lib/i18n.ts`: deleted 12 dead i18n strings —
+  `action.pngForced`, `hidden.pngForcedTitle`, `hidden.pngForcedBody`
+  across en / ja / zh-TW / zh-CN.
+
+### Dead-code purge
+
+The honest-disabled-states rule extends to leaving no IPC surface
+registered that nothing calls. Removed:
+
+- `src/components/ui/Tabs.tsx`, `src/components/ui/Badge.tsx` —
+  defined but never imported.
+- `src/lib/store.ts`: `inspectorTab` + `setInspectorTab` (set,
+  never read).
+- `src/lib/types.ts`: `HiddenMarkExtractResult`, `InspectorTab`.
+- `src/lib/tauri.ts`: `applyVisibleWatermark`, `renderLivePreview`,
+  `LivePreviewRequest`, `embedInvisibleWatermark`,
+  `extractInvisibleWatermark`, `generatePreview` — all unused.
+- `src-tauri/src/commands/visible_watermark.rs` — `apply_visible_watermark`
+  was registered as a Tauri command but no frontend caller. Removed
+  the file; `ProcessingResult` moved into `batch.rs` (its only
+  remaining consumer).
+- `src-tauri/src/commands/live_preview.rs` — the B.7.2 legacy
+  server-side preview command was already documented as "preserved
+  but unused" since B.8. Keeping IPC registered widens the surface
+  for no payoff. Removed the file, the `manage(LivePreviewState)`
+  call, the `LivePreviewState` type, the matching `invoke_handler!`
+  entry, and the `commands/mod.rs` declaration.
+
+### Verification
+
+- `cargo test --workspace`: **75 / 75 pass** (was 83; -8 = the
+  deleted `live_preview` cache-key tests).
+- `pnpm exec tsc --noEmit`: clean.
+- `pnpm build`: 1665 modules, no warnings.
+- `pnpm check:ui-overflow`: clean at 1280×800 + 1440×900.
+- `pnpm qa:image`: 3 reference outputs written.
+- `crates/engine/` untouched → no `pnpm wasm:build` needed.
+
+### Net
+
+22 files changed, -467 lines.
+
+## B.10.1 Preview drag handle + Settings shortcut help
+
+Date: 2026-05-21
+Commit: `449c018` on `ui-v3-product-flow`.
+
+Three focused UX refinements on the editor canvas and Settings page.
+Single-renderer WYSIWYG architecture unchanged.
+
+### U1 — Drag threshold (8 CSS px)
+
+`src/components/editor/PreviewCanvas.tsx`: the pre-B.10.1 behaviour
+was "any pointerdown on the canvas snaps the watermark to that
+point." Casual inspection clicks were therefore destructive.
+Introduced a small pointer state machine
+(`idle` / `pending` / `active`) stored in a ref. Pointerdown parks
+in `pending` and records the down coordinates without writing to
+the config. A subsequent pointermove only commits to `active` (and
+writes the first position) once squared distance from the down
+point exceeds `DRAG_THRESHOLD_PX = 8`. Squared compare keeps
+pointermove sqrt-free. Pointer capture is still taken on down so
+moves continue to be delivered when the cursor leaves the canvas.
+
+### U4 — requestAnimationFrame coalesce
+
+`src/components/editor/PreviewCanvas.tsx`: the synchronous WASM
+render inside `useLayoutEffect` ran once per `config` change. A
+sustained drag fires `setConfig` per pointermove (often every few
+ms); each WASM render takes 15-40 ms on a 1000×667 buffer. Renders
+piled up, dropping frames.
+
+Replaced with a single-coalescer rAF pattern:
+
+- The effect writes the latest `{ config, renderBuffer, wasmReady }`
+  to a ref every tick.
+- If a frame is already pending, the effect bails — its callback
+  will read the freshest inputs at fire time.
+- If no frame is pending, the effect schedules one
+  `requestAnimationFrame`. The callback reads the ref, paints,
+  and clears the pending flag.
+
+The unmount cleanup cancels a pending frame. Per-effect cleanup
+is intentionally NOT used — cancelling on every config tick would
+mean fast drag bursts produce zero frames.
+
+### U10 — Keyboard shortcut help
+
+`src/components/settings/SettingsPanel.tsx`: added a "Keyboard
+shortcuts" `pg-row` above "Reset preferences." Lists the six
+handler-backed shortcuts as a `<dl>` with `<kbd>` chips. Modifier
+glyph (`⌘` vs `Ctrl`) is platform-detected the same way
+`useAppShortcuts.ts::hasPrimaryModifier` does it, so the displayed
+key matches the key the handler listens to.
+
+8 new i18n strings across all four locales:
+`settings.shortcuts`, `settings.shortcutsHint`,
+`settings.shortcutOpen / shortcutExport / shortcutWorkspace /
+shortcutPresets / shortcutOutput / shortcutSettings`.
+
+### Verification
+
+- `cargo test --workspace`: 75 / 75 (unchanged — frontend-only).
+- `pnpm exec tsc --noEmit`: clean.
+- `pnpm build`: 1665 modules; JS +3.75 kB, CSS +0.08 kB.
+- `pnpm check:ui-overflow`: clean at 1280×800 + 1440×900.
+- `crates/engine/` untouched → no `pnpm wasm:build` needed.
+
+### Net
+
+3 files changed, +168 lines.
+
+### Recommended Next Step
+
+The most natural continuation is the **precision-position bundle**:
+U2 (undo for Custom anchors), U14 (Alt/Shift + arrow nudge), and
+U3 (watermark bbox hover handle). Together they finish the
+"precise placement" story U1+U4 started. U3 needs the engine to
+expose the rendered text bbox to the frontend (it currently only
+returns the RGBA buffer), so it's a medium API change rather than
+purely interaction logic.
+
+If a smaller bundle is preferred, U2 + U14 alone are pure
+interaction work — no engine change. See
+`docs/ux-review-and-roadmap.md` §3.F.
+
+Avoid touching `crates/engine/` without a follow-up
+`pnpm wasm:build` — native tests will still pass while the editor
+preview lies.

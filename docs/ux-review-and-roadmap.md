@@ -362,6 +362,159 @@ Plus build automation:
   retention). Skippable via `[skip-build]` in the head commit
   message.
 
+### 3.E — Shipped in B.10 / B.10.1 (2026-05-21)
+
+Two commits — `cf6befe` (B.10 honest cleanup) and `449c018`
+(B.10.1 preview drag + shortcuts).
+
+**B.10 — honest cleanup pass.** Closed the bug bundle surfaced by
+the full-repo audit and finished the half-committed PNG-force
+removal.
+
+- Toast: error icon used the undefined `--color-warning` (always
+  fell back to a hard-coded red). Now uses `--color-danger`.
+  Focus rings referenced the undefined `--color-focus`; aligned to
+  `var(--ring-focus)`.
+- `AppErrorBoundary`: hard-coded the persist key. Now imports
+  `STORE_KEY` so "Reset preferences and reload" stays honest if
+  the key ever bumps.
+- Workspace row: the `<span role=button>` remove affordance was
+  nested inside the row `<button>` (invalid HTML, broke keyboard
+  + SR). Restructured as siblings on a `group relative` `<li>`,
+  with `focus-visible:opacity-100` so keyboard reach works.
+- `clearImages`: added confirm when `images.length > 0` and
+  disabled state when empty (mirrors settings-reset pattern). New
+  i18n key `workspace.clearConfirm`.
+- `load_images`: failed paths used to disappear silently. Now
+  returns `{ items, skipped }`; `useImageImport` toasts a summary
+  via `toast.loadSkippedOne` / `toast.loadSkippedMany`.
+  `useAppShortcuts` was refactored to delegate to
+  `useImageImport.openFiles` so Cmd+O picks up the same toast.
+- PNG-force cleanup finished: dead `effectiveFormat` rename in
+  `OutputPage.tsx`, 12 dead i18n strings (`action.pngForced`,
+  `hidden.pngForcedTitle`, `hidden.pngForcedBody` × 4 locales).
+- Dead-code purge: `Tabs.tsx` + `Badge.tsx` deleted (never
+  imported); `inspectorTab` / `InspectorTab` / `HiddenMarkExtractResult`
+  removed; `applyVisibleWatermark`, `renderLivePreview`,
+  `embed`/`extractInvisibleWatermark`, `generatePreview` removed
+  from `tauri.ts`; Tauri `visible_watermark.rs` + `live_preview.rs`
+  files deleted (`ProcessingResult` moved into `batch.rs`),
+  `invoke_handler!` + `commands/mod.rs` collapsed accordingly.
+
+**B.10.1 — preview drag + shortcut help.**
+
+- **U1: drag threshold.** `PreviewCanvas` pointer state machine
+  (`idle` / `pending` / `active`) requires pointermove to cross
+  `DRAG_THRESHOLD_PX = 8` before the first watermark write.
+  Casual inspection clicks are no-ops. Squared-distance compare.
+- **U4: rAF coalesce.** `useLayoutEffect` writes latest inputs to
+  a ref and schedules one `requestAnimationFrame` if none pending.
+  Fast drag bursts collapse to the screen's refresh rate; the
+  callback always reads the freshest inputs at fire time.
+- **U10: shortcut help.** New Settings row lists six
+  handler-backed shortcuts as `<dl>` with `<kbd>` chips, with
+  platform-aware modifier glyph (`⌘` vs `Ctrl`). 8 new i18n
+  strings.
+
+Validation across both commits: `cargo test --workspace`:
+**75 / 75** (was 83; -8 = the `live_preview` cache-key tests
+that went with the deleted file). `pnpm build`,
+`pnpm check:ui-overflow`, `pnpm qa:image`: clean.
+
+### 3.F — Next bundle candidates (no sprint pin, sized to pick cold)
+
+Numbered for cross-referencing with the audit (`B*` are real-bug
+items, `U*` are UX items). Items shipped in B.10 / B.10.1 are
+listed under 3.E.
+
+**Bundle 1 — precision placement (recommended next).** Finishes
+the "drag-to-position" story that U1 + U4 started. Each item is
+small but they belong together — pick all three or U2 + U14 only
+if appetite is low.
+
+- **U2 — Undo for Custom anchor.** Currently dragging the
+  watermark to a new spot is destructive: the previous anchor is
+  gone. Maintain a small in-memory ring buffer of the last ~5
+  positions; map `Cmd/Ctrl + Z` (skipping form-field targets like
+  the existing shortcut handler does) to step back one position.
+  All state in the frontend; no engine change. Estimated 60-100
+  lines in `PreviewCanvas.tsx` + a small ref/reducer.
+- **U14 — Keyboard nudge for Custom anchor.** Alt + arrow = 1
+  fractional px (i.e. `1 / image_short_edge`), Shift + arrow = 10.
+  Only fires when `position.kind === "custom"`. Adds discoverable
+  precision after a coarse drag. Pure interaction; ~30 lines.
+- **U3 — Watermark hover handle.** Show a faint dashed outline +
+  4-corner handles when the canvas is hovered, with `cursor:move`
+  only inside the watermark bbox. This is the medium-sized item
+  in the bundle: it needs the engine to expose the rendered text
+  bbox (current return is just RGBA bytes). Options:
+  1. Have `render_watermark` return a `{ rgba, bbox }` instead
+     of just `rgba`. Bbox is the pre-rotation upright text rect
+     translated by the position; the engine already computes this
+     internally in `visible::render`.
+  2. Add a separate `compute_watermark_bbox` WASM export that
+     returns just `{ x, y, w, h }` without doing the paint. Useful
+     so the frontend can compute hover-cursor regions without
+     waiting for the next render.
+  Pick (2) — it's the cheaper path for an interaction-only
+  feature and doesn't pay the RGBA copy cost. **Requires
+  `pnpm wasm:build` after the engine edit.** See the build trap
+  in `docs/wysiwyg-contract.md`.
+
+**Bundle 2 — license + cache hygiene.** Lower-risk, ships in one
+PR with no engine work. Good if Bundle 1 is too involved or if
+the focus is shipping the v0.1 installer.
+
+- **U13 — OSS licenses page.** Required for SIL OFL 1.1 compliance
+  (Noto Sans TC). `src-tauri/resources/fonts/OFL.txt` is already
+  bundled but no UI surfaces it. Add a small "About / Licenses"
+  block to `SettingsPanel.tsx`. Read the bundled file via a tiny
+  Tauri command (`read_bundled_text`?) or — simpler — inline the
+  text into a TS module at build time. Inline is the right call
+  because the file is < 6 KB and never changes between releases.
+- **U9 — Open / clear cache folder.** Two buttons in Settings: one
+  reveals `app_cache_dir()` in the OS file manager via the
+  existing `reveal_in_os`, the other walks the four cache
+  subfolders (`thumbnails`, `previews`, `live-previews`,
+  `preset-previews`) and deletes the contents. Surfaces the
+  growing cache footprint and gives users an out.
+- **U7 — Folder drag-to-import.** Drop a folder on the empty
+  workbench → recursively scan for supported extensions. The
+  existing `load_images` and `useImageImport` need a small change
+  to walk the drop payload's directories. Tauri's
+  `onDragDropEvent` already gives full paths, including folders.
+  Update the `empty.dragHint` copy to match.
+
+**Bundle 3 — color picker polish.** Pure-frontend, isolated.
+
+- **U5 — Eyedropper from the canvas.** Chromium ≥ 95 ships
+  `window.EyeDropper`. Add a small icon button next to the swatch
+  palette in `VisibleWatermarkPanel.tsx`; on click, call
+  `new EyeDropper().open()`, write the returned hex into
+  `setConfig({ color })`. Three new i18n strings.
+- **Recent colors memory.** Track the last 4 user-typed hexes in
+  the persisted store (`visibleConfig.recentColors: string[]`) and
+  render them as a smaller second row of swatches. Bumps the
+  persist version cleanly via the existing
+  `mergePersistedState` sanitizer pattern.
+
+**Out of the next bundle (deliberate park).**
+
+- **U6 (recent colors only)** — folded into Bundle 3.
+- **U8 — file-size estimate on Output page.** Needs sample
+  encoding of one image at the chosen quality to be honest; the
+  obvious shortcut (estimate from byte size × ratio) lies for JPG.
+  Park until the export pipeline can emit a cheap dry-run size.
+- **U11 — Rotation snap at 15° with Shift.** Trivial but
+  low-frequency. Park.
+- **U12 — Font size min 8.** Trivial but no clear use case
+  demanded. Park.
+- **U15 — Strip virtualization.** Real problem only at 200+
+  images; defer until a user hits it.
+- **U16 — Save current watermark as preset.** Needs custom-preset
+  category UI on the Presets page; non-trivial. Park until
+  presets get a broader pass.
+
 ### 3.D — Quality-of-life backlog (no sprint pin)
 
 - **Inter-Bold drop-in: single startup snapshot.** Native export

@@ -24,14 +24,21 @@ freeze) and later work is bug-fix-and-polish on top, on branch
 `ui-v3-product-flow`. Latest milestones in order:
 B.8 (WASM engine in webview — pixel-perfect WYSIWYG, single
 renderer), Windows release-candidate hardening (`v0.1.0-rc3` at
-`8e4600a`), then B.9 UX polish pass — collapsible thumbnail strip,
+`8e4600a`), B.9 UX polish pass — collapsible thumbnail strip,
 free drag-to-position (new `WatermarkPosition::Custom { x, y }`
 engine variant), text stroke (independent width / colour /
 opacity), 16-swatch curated palette, inline output-folder picker,
 default-dark theme on first launch, author/publisher metadata =
 `snowy_smile`. Plus build automation (`pnpm build:exe` for local
 one-shot, `.github/workflows/windows-snapshot.yml` for per-push CI
-installer artifacts).
+installer artifacts). Then **B.10 honest cleanup** at `cf6befe`
+— bug bundle (Toast color tokens, AppErrorBoundary persist key,
+Workspace nested button, clearImages confirm, load_images skipped
+files toast), finished the PNG-force removal, deleted 4 dead
+Tauri/UI files + dead IPC wrappers (−467 lines). And **B.10.1
+preview drag + shortcuts** at `449c018` — 8-px drag threshold,
+rAF coalesce for the WASM render, keyboard-shortcut help in
+Settings.
 
 The release workflow runs the same validation gates as `ci.yml`
 before bundling — so any tag that produces a Windows installer has
@@ -41,10 +48,11 @@ cleared `cargo test --workspace`, `pnpm qa:image`, and
 - pnpm install --frozen-lockfile: pass
 - pnpm wasm:build: pass
 - pnpm build: pass
-- cargo test --workspace: 83 / 83 pass
+- cargo test --workspace: 75 / 75 pass (was 83 pre-B.10; -8 = the
+  deleted live_preview cache-key tests)
 - pnpm qa:image: pass
 - pnpm check:ui-overflow: clean at 1280x800 and 1440x900
-- pnpm tauri build --bundles nsis: pass (15.3 MiB installer)
+- pnpm tauri build --bundles nsis: last verified 15.3 MiB on rc3
 - GitHub Actions CI on ui-v3-product-flow: pass
 
 Project is now a Cargo workspace:
@@ -159,15 +167,28 @@ image error. PANIC lines = engine bug worth a fix.
 
 DEFAULT NEXT-STEP OPTIONS:
 
-A. B.10 small UX refinement — top remaining items from
-   docs/ux-review-and-roadmap.md:
-   - B2 recent files with thumbnails on the empty workbench
-   - B5 live thumbnail re-render on watermark change (WASM
-     makes this cheap; was hard pre-B.8)
-   - B3 watermark profiles save/load as JSON
-   B.9 already shipped: drag-to-position, text stroke, palette
-   swatches, collapsible strip, default-dark, author metadata,
-   inline output folder picker.
+A. B.10.2 precision-placement bundle (recommended). The drag-to-
+   position story landed in B.9 / B.10.1 but is still missing
+   undo, keyboard nudge, and a watermark hover bbox. From
+   docs/ux-review-and-roadmap.md §3.F Bundle 1:
+   - U2 — undo Custom anchor (Cmd/Ctrl+Z, ring buffer of last ~5
+     positions; pure frontend).
+   - U14 — Alt/Shift+arrow keyboard nudge of Custom anchor (pure
+     frontend; ~30 lines).
+   - U3 — watermark bbox hover handle. Needs the engine to expose
+     a `compute_watermark_bbox` WASM export; remember to run
+     `pnpm wasm:build` after the engine edit (the editor preview
+     will lie otherwise).
+
+   Smaller scope: U2 + U14 only (no engine change).
+
+A'. B.10.3 license + cache hygiene (Bundle 2). U13 OSS licenses
+    page (SIL OFL compliance for the bundled Noto Sans TC),
+    U9 open/clear cache folder, U7 folder drag-to-import. No
+    engine change.
+
+A''. B.10.4 color picker polish (Bundle 3). U5 eyedropper, recent
+     colors memory. Pure frontend.
 
 B. Remaining release hardening — code signing, macOS packaging /
    notarization, and human installer smoke before sharing a build.
@@ -179,8 +200,10 @@ C. Milestone C planning — invisible watermark LSB embed and
    extract. Requires design first; do NOT start implementation
    without approval.
 
-Confirm with the human which path before opening files. If
-unclear, pick Option A.
+See `docs/ux-review-and-roadmap.md` §3.E (just shipped) and §3.F
+(next-bundle candidates with file paths + sizing) before opening
+files. If unclear, pick Option A (or A' / A''); confirm with the
+human which sub-bundle first.
 
 WHEN YOU ARE DONE:
 
