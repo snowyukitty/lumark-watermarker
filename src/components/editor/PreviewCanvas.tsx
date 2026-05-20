@@ -67,6 +67,16 @@ import { ImageOff, ImageIcon } from "lucide-react";
 
 const MAX_RENDER_SHORT_EDGE = 1000;
 
+/**
+ * Minimum CSS-pixel pointer movement before a pointerdown commits
+ * to a drag-to-position. Below the threshold the click is treated
+ * as an inspection click (no-op), so casual taps don't snap the
+ * watermark to a random spot. 8 px matches the desktop convention
+ * for "drag vs click" and is large enough to absorb tablet jitter
+ * without feeling sticky.
+ */
+const DRAG_THRESHOLD_PX = 8;
+
 interface RenderBuffer {
   data: Uint8Array; // RGBA, owned (not aliased with offscreen canvas)
   width: number;
@@ -155,7 +165,24 @@ export const PreviewCanvas: React.FC = () => {
   const [renderBuffer, setRenderBuffer] = useState<RenderBuffer | null>(null);
   const [wasmReady, setWasmReady] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const draggingRef = useRef(false);
+
+  /**
+   * Pointer state machine for drag-to-position:
+   * - idle: no button down on the canvas
+   * - pending: button is down but pointer hasn't moved DRAG_THRESHOLD_PX
+   *   yet; releasing now is a click (no-op). Records the down point.
+   * - active: pointer crossed the threshold; subsequent moves
+   *   update the watermark anchor live.
+   *
+   * Stored in a ref because the handlers shouldn't trigger re-renders
+   * just to flip states — only crossing into `active` and the
+   * subsequent moves write to the watermark config.
+   */
+  type PointerState =
+    | { kind: "idle" }
+    | { kind: "pending"; startX: number; startY: number }
+    | { kind: "active" };
+  const pointerStateRef = useRef<PointerState>({ kind: "idle" });
 
   const selectedImage = useMemo(
     () => images.find((img) => img.path === selectedPath),
@@ -219,8 +246,7 @@ export const PreviewCanvas: React.FC = () => {
   // canvas is CSS-scaled to fit the layout (max-width 100%,
   // max-height calc(100vh - 180px)), so we measure the on-screen
   // rect — not offsetX/Y — to derive the image fraction the user
-  // is pointing at. No snap, no hit-test: the watermark CENTRE
-  // jumps to wherever the pointer is.
+  // is pointing at.
   const applyPointerToPosition = useCallback(
     (clientX: number, clientY: number) => {
       const canvas = canvasRef.current;
@@ -242,15 +268,30 @@ export const PreviewCanvas: React.FC = () => {
       if (e.button !== 0) return;
       e.preventDefault();
       e.currentTarget.setPointerCapture(e.pointerId);
-      draggingRef.current = true;
-      applyPointerToPosition(e.clientX, e.clientY);
+      // Park in `pending` — don't move the watermark yet. The
+      // commit happens on the first pointermove past
+      // DRAG_THRESHOLD_PX, so a casual inspection click is a no-op.
+      pointerStateRef.current = {
+        kind: "pending",
+        startX: e.clientX,
+        startY: e.clientY,
+      };
     },
-    [applyPointerToPosition]
+    []
   );
 
   const handlePointerMove = useCallback(
     (e: React.PointerEvent<HTMLCanvasElement>) => {
-      if (!draggingRef.current) return;
+      const state = pointerStateRef.current;
+      if (state.kind === "idle") return;
+      if (state.kind === "pending") {
+        const dx = e.clientX - state.startX;
+        const dy = e.clientY - state.startY;
+        if (dx * dx + dy * dy < DRAG_THRESHOLD_PX * DRAG_THRESHOLD_PX) {
+          return;
+        }
+        pointerStateRef.current = { kind: "active" };
+      }
       applyPointerToPosition(e.clientX, e.clientY);
     },
     [applyPointerToPosition]
@@ -258,7 +299,7 @@ export const PreviewCanvas: React.FC = () => {
 
   const handlePointerUp = useCallback(
     (e: React.PointerEvent<HTMLCanvasElement>) => {
-      draggingRef.current = false;
+      pointerStateRef.current = { kind: "idle" };
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
         e.currentTarget.releasePointerCapture(e.pointerId);
       }
@@ -266,36 +307,72 @@ export const PreviewCanvas: React.FC = () => {
     []
   );
 
-  // Render whenever the source buffer or the watermark config
-  // changes, AND the WASM module is loaded. Synchronous WASM
-  // call → putImageData. No debounce.
-  useLayoutEffect(() => {
-    if (!wasmReady || !renderBuffer || !canvasRef.current) return;
-    const canvas = canvasRef.current;
-    canvas.width = renderBuffer.width;
-    canvas.height = renderBuffer.height;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+  // Coalesce WASM renders to one per animation frame. Drag bursts
+  // can push setConfig faster than a single render completes (15-40
+  // ms per render on a 1000×667 buffer), so a synchronous render
+  // per change piles up dropped frames. requestAnimationFrame
+  // collapses bursts to the screen's refresh rate; the callback
+  // reads the freshest inputs via the ref, so we always paint the
+  // user's most recent state — never a stale snapshot.
+  const renderInputsRef = useRef<{
+    config: typeof config;
+    renderBuffer: RenderBuffer;
+    wasmReady: boolean;
+  } | null>(null);
+  const frameIdRef = useRef<number | null>(null);
 
-    try {
-      const configJson = JSON.stringify(config);
-      const out = renderWatermarkInWasm(
-        renderBuffer.data,
-        renderBuffer.width,
-        renderBuffer.height,
-        configJson
-      );
-      const id = new ImageData(
-        new Uint8ClampedArray(out.buffer, out.byteOffset, out.byteLength),
-        renderBuffer.width,
-        renderBuffer.height
-      );
-      ctx.putImageData(id, 0, 0);
-      setRenderError(null);
-    } catch (e) {
-      setRenderError(e instanceof Error ? e.message : String(e));
-    }
+  useLayoutEffect(() => {
+    renderInputsRef.current = renderBuffer
+      ? { config, renderBuffer, wasmReady }
+      : null;
+
+    // Frame already pending — its callback will read the latest
+    // inputs from the ref. Nothing else to do here.
+    if (frameIdRef.current !== null) return;
+    if (!wasmReady || !renderBuffer || !canvasRef.current) return;
+
+    frameIdRef.current = requestAnimationFrame(() => {
+      frameIdRef.current = null;
+      const inputs = renderInputsRef.current;
+      if (!inputs || !inputs.wasmReady || !canvasRef.current) return;
+      const canvas = canvasRef.current;
+      canvas.width = inputs.renderBuffer.width;
+      canvas.height = inputs.renderBuffer.height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      try {
+        const out = renderWatermarkInWasm(
+          inputs.renderBuffer.data,
+          inputs.renderBuffer.width,
+          inputs.renderBuffer.height,
+          JSON.stringify(inputs.config)
+        );
+        const id = new ImageData(
+          new Uint8ClampedArray(out.buffer, out.byteOffset, out.byteLength),
+          inputs.renderBuffer.width,
+          inputs.renderBuffer.height
+        );
+        ctx.putImageData(id, 0, 0);
+        setRenderError(null);
+      } catch (e) {
+        setRenderError(e instanceof Error ? e.message : String(e));
+      }
+    });
   }, [wasmReady, renderBuffer, config]);
+
+  // Cancel any in-flight frame on unmount so we don't reach into a
+  // dead canvas. Per-effect cleanup is intentionally NOT used —
+  // cancelling on every config tick would mean fast drag bursts
+  // produce zero frames.
+  useEffect(() => {
+    return () => {
+      if (frameIdRef.current !== null) {
+        cancelAnimationFrame(frameIdRef.current);
+        frameIdRef.current = null;
+      }
+    };
+  }, []);
 
   if (!selectedImage) {
     return (

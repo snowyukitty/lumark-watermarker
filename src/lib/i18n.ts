@@ -224,6 +224,15 @@ const en: Dict = {
     "Shown early. Stays off until the implementation is real.",
   "settings.invisibleLabel": "Invisible watermark processing",
   "settings.invisibleHint": "Real embed/extract arrives with Milestone C.",
+  "settings.shortcuts": "Keyboard shortcuts",
+  "settings.shortcutsHint":
+    "Ignored while typing in a form field. Use the primary modifier for your platform.",
+  "settings.shortcutOpen": "Open images",
+  "settings.shortcutExport": "Export",
+  "settings.shortcutWorkspace": "Go to Workspace",
+  "settings.shortcutPresets": "Go to Presets",
+  "settings.shortcutOutput": "Go to Output",
+  "settings.shortcutSettings": "Go to Settings",
   "settings.reset": "Reset preferences",
   "settings.resetHint":
     "Clears theme, language, output folder, watermark config, tokens, and recent files. Cannot be undone.",
@@ -477,6 +486,15 @@ const ja: Dict = {
   "settings.invisibleLabel": "非表示透かしの処理",
   "settings.invisibleHint":
     "実際の埋め込み/抽出は Milestone C で提供予定です。",
+  "settings.shortcuts": "キーボードショートカット",
+  "settings.shortcutsHint":
+    "入力欄を編集中は無効になります。プラットフォームの主要修飾キーを使います。",
+  "settings.shortcutOpen": "画像を開く",
+  "settings.shortcutExport": "書き出す",
+  "settings.shortcutWorkspace": "ワークスペースへ",
+  "settings.shortcutPresets": "プリセットへ",
+  "settings.shortcutOutput": "出力へ",
+  "settings.shortcutSettings": "設定へ",
   "settings.reset": "設定をリセット",
   "settings.resetHint":
     "テーマ、言語、出力フォルダ、透かし設定、トークン、最近のファイルをすべて消去します。元に戻せません。",
@@ -723,6 +741,15 @@ const zhTW: Dict = {
     "預先展示,但會等到實作完成才開啟。",
   "settings.invisibleLabel": "隱藏浮水印處理",
   "settings.invisibleHint": "真正的嵌入/擷取將在 Milestone C 提供。",
+  "settings.shortcuts": "鍵盤快捷鍵",
+  "settings.shortcutsHint":
+    "在輸入欄位內輸入時不會觸發。使用您系統的主要修飾鍵。",
+  "settings.shortcutOpen": "開啟圖片",
+  "settings.shortcutExport": "匯出",
+  "settings.shortcutWorkspace": "前往工作區",
+  "settings.shortcutPresets": "前往範本",
+  "settings.shortcutOutput": "前往輸出",
+  "settings.shortcutSettings": "前往設定",
   "settings.reset": "重設偏好",
   "settings.resetHint":
     "清除主題、語言、輸出資料夾、浮水印設定、Token 及最近檔案。無法復原。",
@@ -970,6 +997,15 @@ const zhCN: Dict = {
     "提前展示,但会等到实现完成才开启。",
   "settings.invisibleLabel": "隐藏水印处理",
   "settings.invisibleHint": "真正的嵌入/提取将在 Milestone C 提供。",
+  "settings.shortcuts": "键盘快捷键",
+  "settings.shortcutsHint":
+    "在输入框内输入时不会触发。使用您系统的主要修饰键。",
+  "settings.shortcutOpen": "打开图片",
+  "settings.shortcutExport": "导出",
+  "settings.shortcutWorkspace": "前往工作区",
+  "settings.shortcutPresets": "前往模板",
+  "settings.shortcutOutput": "前往输出",
+  "settings.shortcutSettings": "前往设置",
   "settings.reset": "重置偏好",
   "settings.resetHint":
     "清除主题、语言、输出文件夹、水印设置、Token 及最近文件。无法撤销。",

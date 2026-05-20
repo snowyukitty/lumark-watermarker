@@ -7,6 +7,25 @@ import { cn } from "../../lib/utils";
 import type { OutputFormat, ThemeMode, LanguageCode } from "../../lib/types";
 import { Sun, Moon, Monitor } from "lucide-react";
 
+/**
+ * Modifier glyph for keyboard shortcuts. Mirrors the platform check
+ * in `useAppShortcuts.ts::hasPrimaryModifier` so the displayed key
+ * matches the key the handler actually listens to.
+ */
+const PRIMARY_MOD = (() => {
+  if (typeof navigator === "undefined") return "Ctrl";
+  return /Mac|iPhone|iPad|iPod/i.test(navigator.platform ?? "") ? "⌘" : "Ctrl";
+})();
+
+const SHORTCUTS: { keys: string[]; labelKey: string }[] = [
+  { keys: [PRIMARY_MOD, "O"], labelKey: "settings.shortcutOpen" },
+  { keys: [PRIMARY_MOD, "E"], labelKey: "settings.shortcutExport" },
+  { keys: [PRIMARY_MOD, "1"], labelKey: "settings.shortcutWorkspace" },
+  { keys: [PRIMARY_MOD, "2"], labelKey: "settings.shortcutPresets" },
+  { keys: [PRIMARY_MOD, "3"], labelKey: "settings.shortcutOutput" },
+  { keys: [PRIMARY_MOD, "4"], labelKey: "settings.shortcutSettings" },
+];
+
 export const SettingsPanel: React.FC = () => {
   const settings = useLumarkStore((s) => s.settings);
   const setTheme = useLumarkStore((s) => s.setTheme);
@@ -193,6 +212,42 @@ export const SettingsPanel: React.FC = () => {
               />
             </div>
           </div>
+        </div>
+
+        {/* Keyboard shortcuts — documentation only, no input */}
+        <div className="pg-row">
+          <div className="min-w-0 max-w-[240px]">
+            <h2 className="t-h2">{t("settings.shortcuts")}</h2>
+            <p className="t-meta mt-1 text-[12px]">
+              {t("settings.shortcutsHint")}
+            </p>
+          </div>
+          <dl className="flex min-w-0 flex-1 flex-col gap-1.5">
+            {SHORTCUTS.map((s) => (
+              <div
+                key={s.labelKey}
+                className="flex items-center justify-between gap-3 text-[12.5px]"
+              >
+                <dt className="min-w-0 truncate text-[hsl(var(--color-text-2))]">
+                  {t(s.labelKey)}
+                </dt>
+                <dd className="flex shrink-0 items-center gap-1 text-[hsl(var(--color-text-3))]">
+                  {s.keys.map((k, i) => (
+                    <React.Fragment key={i}>
+                      {i > 0 && (
+                        <span className="text-[hsl(var(--color-text-4))]">
+                          +
+                        </span>
+                      )}
+                      <kbd className="t-mono inline-flex h-5 min-w-[20px] items-center justify-center rounded-[var(--r-2)] border border-[hsl(var(--color-hairline))] bg-[hsl(var(--color-surface-2))] px-1.5 text-[10.5px] font-medium text-[hsl(var(--color-text))]">
+                        {k}
+                      </kbd>
+                    </React.Fragment>
+                  ))}
+                </dd>
+              </div>
+            ))}
+          </dl>
         </div>
 
         {/* Reset preferences */}
