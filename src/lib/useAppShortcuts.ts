@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useLumarkStore } from "./store";
-import { loadImages, openImageDialog } from "./tauri";
+import { useImageImport } from "../components/editor/useImageImport";
 import { useExport } from "./useExport";
 import type { SidebarPanel } from "./types";
 
@@ -31,23 +31,14 @@ function isEditableTarget(target: EventTarget | null): boolean {
 }
 
 export function useAppShortcuts() {
-  const addImages = useLumarkStore((s) => s.addImages);
   const setSidebarPanel = useLumarkStore((s) => s.setSidebarPanel);
+  // enableDrop = false: the editor mounts its own dropper; the
+  // shortcut handler reuses openFiles so toast handling for skipped
+  // files is consistent across mouse picker and keyboard shortcut.
+  const { openFiles } = useImageImport(false);
   const { eligibility, startExport, exportRun } = useExport();
 
   useEffect(() => {
-    const openFiles = async () => {
-      try {
-        const paths = await openImageDialog();
-        if (!paths || paths.length === 0) return;
-        const items = await loadImages(paths);
-        addImages(items);
-        setSidebarPanel("workspace");
-      } catch (err) {
-        console.error("Failed to open files from shortcut:", err);
-      }
-    };
-
     const handleKeyDown = (event: KeyboardEvent) => {
       if (
         event.defaultPrevented ||
@@ -74,7 +65,13 @@ export function useAppShortcuts() {
 
       if (key === "o") {
         event.preventDefault();
-        void openFiles();
+        void (async () => {
+          await openFiles();
+          // Land on the workspace whether or not files succeeded —
+          // if all paths were skipped, the toast tells the user why
+          // and the empty workbench gives them a retry path.
+          setSidebarPanel("workspace");
+        })();
         return;
       }
 
@@ -91,7 +88,7 @@ export function useAppShortcuts() {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [
-    addImages,
+    openFiles,
     eligibility.ok,
     exportRun.active,
     setSidebarPanel,

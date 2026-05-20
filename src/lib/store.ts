@@ -26,7 +26,6 @@ import type {
   TokenValues,
   AppSettings,
   SidebarPanel,
-  InspectorTab,
   ThemeMode,
   LanguageCode,
 } from "./types";
@@ -34,8 +33,11 @@ import type { BatchProgress } from "./tauri";
 import { BUILT_IN_PRESETS } from "./presets";
 import { getDefaultTokenValues } from "./tokens";
 
-/** localStorage key. Bump when the persisted shape changes incompatibly. */
-const STORE_KEY = "lumark.store.v1";
+/** localStorage key. Bump when the persisted shape changes incompatibly.
+ *  Exported so the runtime error boundary can clear the same slot that
+ *  Zustand reads from — keeping "Reset preferences and reload" honest
+ *  even if this key is renamed. */
+export const STORE_KEY = "lumark.store.v1";
 
 /** Max number of recent file paths we keep. */
 const MAX_RECENT = 20;
@@ -95,6 +97,144 @@ const defaultSettings: AppSettings = {
   language: detectLanguage(),
 };
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function asString(value: unknown, fallback: string): string {
+  return typeof value === "string" ? value : fallback;
+}
+
+function asNumber(value: unknown, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+}
+
+function asBoolean(value: unknown, fallback: boolean): boolean {
+  return typeof value === "boolean" ? value : fallback;
+}
+
+function sanitizeVisibleConfig(value: unknown): VisibleWatermarkConfig {
+  const raw = isRecord(value) ? value : {};
+  const merged = {
+    ...defaultVisibleConfig,
+    ...raw,
+  } as VisibleWatermarkConfig;
+
+  return {
+    ...merged,
+    visibleMarkText: asString(raw.visibleMarkText, defaultVisibleConfig.visibleMarkText),
+    fontSize: asNumber(raw.fontSize, defaultVisibleConfig.fontSize),
+    color: asString(raw.color, defaultVisibleConfig.color),
+    opacity: asNumber(raw.opacity, defaultVisibleConfig.opacity),
+    rotation: asNumber(raw.rotation, defaultVisibleConfig.rotation),
+    margin: asNumber(raw.margin, defaultVisibleConfig.margin),
+    strokeWidth: asNumber(raw.strokeWidth, defaultVisibleConfig.strokeWidth),
+    strokeColor: asString(raw.strokeColor, defaultVisibleConfig.strokeColor),
+    strokeOpacity: asNumber(raw.strokeOpacity, defaultVisibleConfig.strokeOpacity),
+  };
+}
+
+function sanitizeInvisibleConfig(value: unknown): InvisibleWatermarkConfig {
+  const raw = isRecord(value) ? value : {};
+  const mode =
+    raw.mode === "embed" || raw.mode === "extract"
+      ? raw.mode
+      : defaultInvisibleConfig.mode;
+  return {
+    ...defaultInvisibleConfig,
+    enabled: asBoolean(raw.enabled, defaultInvisibleConfig.enabled),
+    mode,
+    hiddenMarkText: asString(raw.hiddenMarkText, defaultInvisibleConfig.hiddenMarkText),
+  };
+}
+
+function sanitizeExportConfig(value: unknown): ExportConfig {
+  const raw = isRecord(value) ? value : {};
+  const format =
+    raw.format === "png" || raw.format === "jpg" || raw.format === "webp"
+      ? raw.format
+      : defaultExportConfig.format;
+  const filenameRule =
+    raw.filenameRule === "original_lumark" ||
+    raw.filenameRule === "original_date" ||
+    raw.filenameRule === "prefix_original" ||
+    raw.filenameRule === "original_suffix"
+      ? raw.filenameRule
+      : defaultExportConfig.filenameRule;
+  return {
+    ...defaultExportConfig,
+    outputDir: asString(raw.outputDir, defaultExportConfig.outputDir),
+    format,
+    quality: asNumber(raw.quality, defaultExportConfig.quality),
+    preserveExif: asBoolean(raw.preserveExif, defaultExportConfig.preserveExif),
+    filenameRule,
+    filenameCustom: asString(raw.filenameCustom, defaultExportConfig.filenameCustom),
+  };
+}
+
+function sanitizeSettings(value: unknown): AppSettings {
+  const raw = isRecord(value) ? value : {};
+  const theme =
+    raw.theme === "light" || raw.theme === "dark" || raw.theme === "system"
+      ? raw.theme
+      : defaultSettings.theme;
+  const defaultFormat =
+    raw.defaultFormat === "png" ||
+    raw.defaultFormat === "jpg" ||
+    raw.defaultFormat === "webp"
+      ? raw.defaultFormat
+      : defaultSettings.defaultFormat;
+  const language =
+    raw.language === "en" ||
+    raw.language === "ja" ||
+    raw.language === "zh-TW" ||
+    raw.language === "zh-CN"
+      ? raw.language
+      : defaultSettings.language;
+  return {
+    ...defaultSettings,
+    theme,
+    defaultFormat,
+    defaultQuality: asNumber(raw.defaultQuality, defaultSettings.defaultQuality),
+    language,
+  };
+}
+
+function sanitizeTokenValues(value: unknown): TokenValues {
+  const raw = isRecord(value) ? value : {};
+  const defaults = getDefaultTokenValues();
+  return {
+    purpose: asString(raw.purpose, defaults.purpose),
+    platform: asString(raw.platform, defaults.platform),
+    name: asString(raw.name, defaults.name),
+    handle: asString(raw.handle, defaults.handle),
+    date: asString(raw.date, defaults.date),
+  };
+}
+
+function sanitizeRecentImagePaths(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string").slice(0, MAX_RECENT)
+    : [];
+}
+
+function mergePersistedState(
+  persistedState: unknown,
+  currentState: LumarkStore
+): LumarkStore {
+  const persisted = isRecord(persistedState) ? persistedState : {};
+  return {
+    ...currentState,
+    settings: sanitizeSettings(persisted.settings),
+    exportConfig: sanitizeExportConfig(persisted.exportConfig),
+    visibleConfig: sanitizeVisibleConfig(persisted.visibleConfig),
+    invisibleConfig: sanitizeInvisibleConfig(persisted.invisibleConfig),
+    tokenValues: sanitizeTokenValues(persisted.tokenValues),
+    recentImagePaths: sanitizeRecentImagePaths(persisted.recentImagePaths),
+    stripCollapsed: asBoolean(persisted.stripCollapsed, currentState.stripCollapsed),
+  };
+}
+
 // --- Store Interface ---
 interface LumarkStore {
   // Images
@@ -151,10 +291,8 @@ interface LumarkStore {
 
   // UI State (transient — not persisted)
   sidebarPanel: SidebarPanel;
-  inspectorTab: InspectorTab;
   isDragging: boolean;
   setSidebarPanel: (panel: SidebarPanel) => void;
-  setInspectorTab: (tab: InspectorTab) => void;
   setDragging: (dragging: boolean) => void;
 
   // Persisted: whether the workspace thumbnail strip is collapsed to a rail.
@@ -368,10 +506,8 @@ export const useLumarkStore = create<LumarkStore>()(
 
       // --- UI (transient) ---
       sidebarPanel: "workspace",
-      inspectorTab: "visible",
       isDragging: false,
       setSidebarPanel: (panel) => set({ sidebarPanel: panel }),
-      setInspectorTab: (tab) => set({ inspectorTab: tab }),
       setDragging: (dragging) => set({ isDragging: dragging }),
 
       // --- Strip collapsed (persisted across sessions) ---
@@ -401,6 +537,7 @@ export const useLumarkStore = create<LumarkStore>()(
       name: STORE_KEY,
       storage: createJSONStorage(() => localStorage),
       version: 1,
+      merge: mergePersistedState,
       partialize: (state): PersistedSlice => ({
         settings: state.settings,
         exportConfig: state.exportConfig,

@@ -65,15 +65,12 @@ export const OutputPage: React.FC = () => {
   const hiddenMarkPresent =
     invisibleConfig.enabled && invisibleConfig.hiddenMarkText.trim().length > 0;
 
-  const effectiveFormat =
-    invisibleConfig.enabled && hiddenMarkPresent ? "png" : config.format;
   const isQualityDisabled =
-    effectiveFormat === "png" || effectiveFormat === "webp";
+    config.format === "png" || config.format === "webp";
 
   const filenamePreview = useMemo(
-    () =>
-      previewName(config.filenameRule, config.filenameCustom, effectiveFormat),
-    [config.filenameRule, config.filenameCustom, effectiveFormat]
+    () => previewName(config.filenameRule, config.filenameCustom, config.format),
+    [config.filenameRule, config.filenameCustom, config.format]
   );
 
   const handlePickFolder = useCallback(async () => {
@@ -205,12 +202,12 @@ export const OutputPage: React.FC = () => {
                 disabled={isQualityDisabled}
                 onChange={(v) => setConfig({ quality: v })}
               />
-              {effectiveFormat === "webp" && (
+              {config.format === "webp" && (
                 <p className="t-meta mt-2 text-[11px]">
                   {t("output.webpLossless")}
                 </p>
               )}
-              {effectiveFormat === "png" && (
+              {config.format === "png" && (
                 <p className="t-meta mt-2 text-[11px]">
                   {t("output.pngLossless")}
                 </p>
@@ -312,7 +309,7 @@ export const OutputPage: React.FC = () => {
                   ? t("output.readyQueued", {
                       count: images.length,
                       imageWord,
-                      format: effectiveFormat.toUpperCase(),
+                      format: config.format.toUpperCase(),
                       filename: filenamePreview,
                     })
                   : t("output.readyEmpty")}

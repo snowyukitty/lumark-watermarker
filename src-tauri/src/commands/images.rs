@@ -16,10 +16,14 @@
 //!   webview as a 24 MP PNG.
 
 use std::fs;
+use std::fs::File;
+use std::io::BufWriter;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use image::codecs::jpeg::JpegEncoder;
 use image::imageops::FilterType;
+use image::ImageEncoder;
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
@@ -30,6 +34,11 @@ const PREVIEW_MAX_EDGE: u32 = 2000;
 
 /// Largest dimension for the sidebar thumbnail tile.
 const THUMBNAIL_MAX_EDGE: u32 = 320;
+
+/// Bump whenever the preview/thumbnail generation algorithm changes.
+/// v2 fixes transparent PNG handling: v1 dropped alpha while writing
+/// JPEGs, which often turned transparent pixels black.
+const IMAGE_CACHE_VERSION: u32 = 2;
 
 /// Image metadata returned to the frontend.
 /// Uses imagePath (not imageId) per v0.1 convention.
@@ -51,6 +60,27 @@ pub struct ImageItem {
     pub preview_path: Option<String>,
 }
 
+/// One file the loader could not turn into an `ImageItem` — bad
+/// extension, unreadable bytes, missing on disk, etc. Reported back
+/// alongside the successful items so the frontend can toast a
+/// summary instead of silently dropping files the user dragged in.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SkippedFile {
+    pub path: String,
+    pub reason: String,
+}
+
+/// Return value of `load_images`. `items` is the list the editor
+/// adds to the workspace; `skipped` is the list the editor should
+/// surface to the user.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LoadImagesResult {
+    pub items: Vec<ImageItem>,
+    pub skipped: Vec<SkippedFile>,
+}
+
 /// Derive a stable cache key for a given source file. The key changes
 /// whenever the file size or mtime changes, so editing a source on disk
 /// invalidates its cached preview automatically.
@@ -61,6 +91,7 @@ fn cache_key(path: &Path, size: u64, mtime: SystemTime) -> String {
     let mut h = DefaultHasher::new();
     path.to_string_lossy().as_bytes().hash(&mut h);
     size.hash(&mut h);
+    IMAGE_CACHE_VERSION.hash(&mut h);
     if let Ok(d) = mtime.duration_since(UNIX_EPOCH) {
         d.as_secs().hash(&mut h);
         d.subsec_nanos().hash(&mut h);
@@ -82,6 +113,22 @@ fn cache_dirs(app: &AppHandle) -> Result<(PathBuf, PathBuf), String> {
     fs::create_dir_all(&previews)
         .map_err(|e| format!("Could not create '{}': {e}", previews.display()))?;
     Ok((thumbs, previews))
+}
+
+/// JPEG cannot represent transparency. Composite RGBA onto a white
+/// background before encoding so transparent PNGs don't turn into
+/// black rectangles after import.
+fn flatten_rgba_on_white(img: &image::DynamicImage) -> image::RgbImage {
+    let rgba = img.to_rgba8();
+    let mut rgb = image::RgbImage::new(rgba.width(), rgba.height());
+    for (x, y, p) in rgba.enumerate_pixels() {
+        let a = p.0[3] as f32 / 255.0;
+        let r = (p.0[0] as f32 * a + 255.0 * (1.0 - a)).round() as u8;
+        let g = (p.0[1] as f32 * a + 255.0 * (1.0 - a)).round() as u8;
+        let b = (p.0[2] as f32 * a + 255.0 * (1.0 - a)).round() as u8;
+        rgb.put_pixel(x, y, image::Rgb([r, g, b]));
+    }
+    rgb
 }
 
 /// Resize the source image so its longest edge is at most `max_edge` and
@@ -109,8 +156,18 @@ fn render_resized(
 
     // Flatten alpha onto white so the JPG preview shows transparent PNGs
     // as something sensible; the original PNG is still the export source.
-    let rgb = resized.to_rgb8();
-    rgb.save_with_format(out_path, image::ImageFormat::Jpeg)
+    let rgb = flatten_rgba_on_white(&resized);
+    let file = File::create(out_path)
+        .map_err(|e| format!("Failed to create '{}': {e}", out_path.display()))?;
+    let mut writer = BufWriter::new(file);
+    let encoder = JpegEncoder::new_with_quality(&mut writer, 82);
+    encoder
+        .write_image(
+            rgb.as_raw(),
+            rgb.width(),
+            rgb.height(),
+            image::ExtendedColorType::Rgb8,
+        )
         .map_err(|e| format!("Failed to write '{}': {e}", out_path.display()))?;
     Ok(())
 }
@@ -121,10 +178,15 @@ fn render_resized(
 /// (thumbnail + preview) under the app cache directory. The webview
 /// later loads those cache files via the asset protocol; the original
 /// path is only ever opened by Rust (export).
+///
+/// Files that can't be opened (missing, unsupported format, unreadable
+/// bytes) are collected into `skipped` so the frontend can toast a
+/// summary instead of silently losing files the user dragged in.
 #[tauri::command]
-pub fn load_images(app: AppHandle, paths: Vec<String>) -> Result<Vec<ImageItem>, String> {
+pub fn load_images(app: AppHandle, paths: Vec<String>) -> Result<LoadImagesResult, String> {
     let (thumb_dir, preview_dir) = cache_dirs(&app)?;
     let mut items = Vec::new();
+    let mut skipped = Vec::new();
 
     for path_str in &paths {
         let path = Path::new(path_str);
@@ -132,7 +194,12 @@ pub fn load_images(app: AppHandle, paths: Vec<String>) -> Result<Vec<ImageItem>,
         let meta = match fs::metadata(path) {
             Ok(m) => m,
             Err(e) => {
-                eprintln!("Skipping '{path_str}': metadata read failed: {e}");
+                let reason = format!("Could not read file metadata: {e}");
+                eprintln!("Skipping '{path_str}': {reason}");
+                skipped.push(SkippedFile {
+                    path: path_str.clone(),
+                    reason,
+                });
                 continue;
             }
         };
@@ -149,7 +216,12 @@ pub fn load_images(app: AppHandle, paths: Vec<String>) -> Result<Vec<ImageItem>,
         let (width, height) = match image::image_dimensions(path) {
             Ok(d) => d,
             Err(e) => {
-                eprintln!("Skipping '{path_str}': not a supported image: {e}");
+                let reason = format!("Not a supported image: {e}");
+                eprintln!("Skipping '{path_str}': {reason}");
+                skipped.push(SkippedFile {
+                    path: path_str.clone(),
+                    reason,
+                });
                 continue;
             }
         };
@@ -166,6 +238,10 @@ pub fn load_images(app: AppHandle, paths: Vec<String>) -> Result<Vec<ImageItem>,
         if !thumb_path.exists() || !preview_path.exists() {
             match image::open(path) {
                 Ok(img) => {
+                    // Preview / thumbnail render failures are logged but
+                    // not fatal: export re-opens the source, and the
+                    // editor falls back to a placeholder for any cache
+                    // miss. Don't toast — would be noisy and unhelpful.
                     if let Err(e) = render_resized(&img, &preview_path, PREVIEW_MAX_EDGE) {
                         eprintln!("Preview render failed for '{path_str}': {e}");
                     }
@@ -174,7 +250,13 @@ pub fn load_images(app: AppHandle, paths: Vec<String>) -> Result<Vec<ImageItem>,
                     }
                 }
                 Err(e) => {
-                    eprintln!("Decode failed for '{path_str}': {e}");
+                    let reason = format!("Decode failed: {e}");
+                    eprintln!("Skipping '{path_str}': {reason}");
+                    skipped.push(SkippedFile {
+                        path: path_str.clone(),
+                        reason,
+                    });
+                    continue;
                 }
             }
         }
@@ -198,7 +280,7 @@ pub fn load_images(app: AppHandle, paths: Vec<String>) -> Result<Vec<ImageItem>,
         });
     }
 
-    Ok(items)
+    Ok(LoadImagesResult { items, skipped })
 }
 
 #[cfg(test)]
@@ -294,5 +376,27 @@ mod tests {
         // Existing file must not have been clobbered.
         let bytes = std::fs::read(&out).unwrap();
         assert_eq!(&bytes, b"sentinel");
+    }
+
+    #[test]
+    fn render_resized_flattens_transparency_to_white() {
+        let dir = std::env::temp_dir().join("lumark-resize-test");
+        std::fs::create_dir_all(&dir).unwrap();
+        let out = dir.join("transparent.jpg");
+        let _ = std::fs::remove_file(&out);
+
+        let transparent = image::DynamicImage::ImageRgba8(image::RgbaImage::from_pixel(
+            40,
+            40,
+            image::Rgba([0, 0, 0, 0]),
+        ));
+        render_resized(&transparent, &out, 1000).unwrap();
+
+        let decoded = image::open(&out).unwrap().to_rgb8();
+        let p = decoded.get_pixel(20, 20).0;
+        assert!(
+            p[0] > 240 && p[1] > 240 && p[2] > 240,
+            "transparent pixels should flatten to white, got {p:?}"
+        );
     }
 }

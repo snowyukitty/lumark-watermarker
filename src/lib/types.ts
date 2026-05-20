@@ -168,17 +168,6 @@ export interface ProcessingResult {
   error?: string;
 }
 
-export interface HiddenMarkExtractResult {
-  /** Whether extraction was successful */
-  found: boolean;
-  /** Extracted text, only set if found is true */
-  text?: string;
-  /** Version of the watermark format detected */
-  version?: string;
-  /** Error or status message */
-  message: string;
-}
-
 // --- Application Settings ---
 export type ThemeMode = "light" | "dark" | "system";
 export type LanguageCode = "en" | "ja" | "zh-TW" | "zh-CN";
@@ -196,8 +185,3 @@ export type SidebarPanel =
   | "presets"
   | "output"
   | "settings";
-
-export type InspectorTab =
-  | "visible"
-  | "invisible"
-  | "export";

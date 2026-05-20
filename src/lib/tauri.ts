@@ -10,7 +10,6 @@ import type {
   VisibleWatermarkConfig,
   ExportConfig,
   ProcessingResult,
-  HiddenMarkExtractResult,
   WatermarkPreset,
 } from "./types";
 
@@ -24,12 +23,27 @@ export interface BatchProgress {
   lastOk: boolean;
 }
 
+/** One file the Rust loader could not turn into an ImageItem. */
+export interface SkippedFile {
+  path: string;
+  reason: string;
+}
+
+/** Result of `load_images`. `items` are workspace-ready;
+ *  `skipped` is the list the frontend should surface as a toast. */
+export interface LoadImagesResult {
+  items: ImageItem[];
+  skipped: SkippedFile[];
+}
+
 /**
  * Load images from filesystem paths.
  * Returns metadata only — no image data in memory.
+ * Files that couldn't be opened are returned in `skipped` so the
+ * frontend can surface them instead of dropping them silently.
  */
-export async function loadImages(paths: string[]): Promise<ImageItem[]> {
-  return invoke<ImageItem[]>("load_images", { paths });
+export async function loadImages(paths: string[]): Promise<LoadImagesResult> {
+  return invoke<LoadImagesResult>("load_images", { paths });
 }
 
 /** Open file picker dialog for images. */
@@ -57,22 +71,6 @@ export async function openFolderDialog(): Promise<string | null> {
  */
 export async function revealInOs(path: string): Promise<void> {
   return invoke<void>("reveal_in_os", { path });
-}
-
-/**
- * Apply visible watermark to a single image and write the result.
- * Milestone B: real Rust call.
- */
-export async function applyVisibleWatermark(
-  imagePath: string,
-  visibleConfig: VisibleWatermarkConfig,
-  exportConfig: ExportConfig
-): Promise<ProcessingResult> {
-  return invoke<ProcessingResult>("apply_visible_watermark", {
-    imagePath,
-    visibleConfig,
-    exportConfig,
-  });
 }
 
 /**
@@ -121,42 +119,6 @@ export async function renderPresetPreview(
 }
 
 /**
- * Legacy B.7 server-side live-preview command. The B.8 editor no
- * longer calls this for normal interaction; `PreviewCanvas.tsx`
- * renders in-process through the WASM engine. This wrapper is kept
- * registered for future tooling that may want a cached server-rendered
- * JPG.
- *
- * Takes the source image's cached preview JPG path (already inside the
- * asset-protocol scope) and the current visible watermark config.
- * Returns the path to a cached JPG under
- * `$APPCACHE/<bundle-id>/live-previews/`, ready for
- * `convertFileSrc`.
- *
- * Empty visible text short-circuits — the command returns the
- * source `previewPath` unchanged so the user sees the original
- * image without spending render time.
- *
- * Rejects with a human-readable reason when the render cannot be
- * produced — typically CJK text + missing CJK font.
- */
-export interface LivePreviewRequest {
-  previewPath: string;
-  config: VisibleWatermarkConfig;
-  /** Short-edge size (in CSS pixels) the editor canvas currently
-   *  displays. Sent so the Rust engine can render at the user's
-   *  actual display resolution instead of the full source size,
-   *  cutting render time by 4-6× without changing visual results. */
-  displayShortEdge: number;
-}
-
-export async function renderLivePreview(
-  request: LivePreviewRequest
-): Promise<string> {
-  return invoke<string>("render_live_preview", { request });
-}
-
-/**
  * Load optional Inter Bold drop-in bytes from the native resources
  * folder. Used once by the WASM engine bootstrap so the live preview
  * and native export use the same bold font path when the user provides
@@ -164,38 +126,6 @@ export async function renderLivePreview(
  */
 export async function loadOptionalLatinBoldFont(): Promise<number[] | null> {
   return invoke<number[] | null>("load_optional_latin_bold_font");
-}
-
-// ---- Milestone C stubs (kept honest — no fake success) ----
-
-/**
- * Embed invisible watermark (PNG only).
- * Milestone B: NOT implemented.
- */
-export async function embedInvisibleWatermark(
-  _imagePath: string,
-  _text: string,
-  _outputPath: string
-): Promise<ProcessingResult> {
-  throw new Error("Invisible watermark embed arrives in Milestone C.");
-}
-
-/**
- * Extract invisible watermark from an image.
- * Milestone B: NOT implemented.
- */
-export async function extractInvisibleWatermark(
-  _imagePath: string
-): Promise<HiddenMarkExtractResult> {
-  throw new Error("Invisible watermark extract arrives in Milestone C.");
-}
-
-/** Deprecated preview helper; the v0.1 editor uses Canvas2D + WASM. */
-export async function generatePreview(
-  _imagePath: string,
-  _config: VisibleWatermarkConfig
-): Promise<string> {
-  return "";
 }
 
 /** Save a custom preset. */

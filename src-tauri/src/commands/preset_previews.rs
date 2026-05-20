@@ -100,6 +100,9 @@ fn cache_key(preset_id: &str, config: &VisibleConfig) -> String {
     config.rotation.to_bits().hash(&mut h);
     position_discriminant(config.position).hash(&mut h);
     config.margin.hash(&mut h);
+    config.stroke_width.hash(&mut h);
+    config.stroke_color.hash(&mut h);
+    config.stroke_opacity.hash(&mut h);
     SAMPLE_VERSION.hash(&mut h);
     SAMPLE_WIDTH.hash(&mut h);
     SAMPLE_HEIGHT.hash(&mut h);
@@ -235,6 +238,23 @@ mod tests {
         let mut b = dummy_config("Hello");
         a.position = WatermarkPosition::Center;
         b.position = WatermarkPosition::BottomRight;
+        assert_ne!(cache_key("p", &a), cache_key("p", &b));
+    }
+
+    #[test]
+    fn cache_key_changes_on_stroke_change() {
+        let a = dummy_config("Hello");
+
+        let mut b = a.clone();
+        b.stroke_width = 3;
+        assert_ne!(cache_key("p", &a), cache_key("p", &b));
+
+        let mut b = a.clone();
+        b.stroke_color = "#ff0000".into();
+        assert_ne!(cache_key("p", &a), cache_key("p", &b));
+
+        let mut b = a.clone();
+        b.stroke_opacity = 30;
         assert_ne!(cache_key("p", &a), cache_key("p", &b));
     }
 

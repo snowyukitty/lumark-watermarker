@@ -28,7 +28,6 @@ use std::io::Write;
 use std::path::Path;
 use tauri::ipc::Channel;
 
-use crate::commands::visible_watermark::ProcessingResult;
 use lumark_engine::fonts::Fonts;
 use lumark_engine::{
     export::{build_output_path, encode_to_path},
@@ -43,6 +42,17 @@ pub struct BatchProgress {
     pub total: usize,
     pub last_path: String,
     pub last_ok: bool,
+}
+
+/// Per-image result returned by `process_batch`. The frontend mirrors
+/// the shape in `src/lib/types.ts::ProcessingResult`.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProcessingResult {
+    pub source_path: String,
+    pub output_path: String,
+    pub success: bool,
+    pub error: Option<String>,
 }
 
 /// Print `msg` to BOTH stdout and stderr with explicit flush. Some

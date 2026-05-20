@@ -62,7 +62,7 @@ const ToastCard: React.FC<{ toast: Toast }> = ({ toast }) => {
     toast.kind === "success"
       ? "text-[hsl(var(--color-positive))]"
       : toast.kind === "error"
-        ? "text-[hsl(var(--color-warning,0_70%_50%))]"
+        ? "text-[hsl(var(--color-danger))]"
         : "text-[hsl(var(--color-text-3))]";
 
   return (
@@ -101,7 +101,7 @@ const ToastCard: React.FC<{ toast: Toast }> = ({ toast }) => {
               "self-start rounded-[var(--r-1)] text-[11.5px] font-medium",
               "text-[hsl(var(--color-text-2))] underline-offset-2",
               "transition-colors hover:text-[hsl(var(--color-text))] hover:underline",
-              "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[hsl(var(--color-focus))]"
+              "focus-visible:outline-none focus-visible:[box-shadow:var(--ring-focus)]"
             )}
           >
             {toast.action.label}
@@ -120,7 +120,7 @@ const ToastCard: React.FC<{ toast: Toast }> = ({ toast }) => {
           "ml-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-[var(--r-1)]",
           "text-[hsl(var(--color-text-4))] transition-colors",
           "hover:bg-[hsl(var(--color-surface-2))] hover:text-[hsl(var(--color-text-2))]",
-          "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[hsl(var(--color-focus))]"
+          "focus-visible:outline-none focus-visible:[box-shadow:var(--ring-focus)]"
         )}
       >
         <X size={11} strokeWidth={2.2} />

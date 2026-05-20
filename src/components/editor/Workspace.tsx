@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useCallback, useState } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { cn } from "../../lib/utils";
 import { useLumarkStore } from "../../lib/store";
@@ -58,6 +58,16 @@ export const Workspace: React.FC = () => {
   const setCollapsed = useLumarkStore((s) => s.setStripCollapsed);
   const { openFiles } = useImageImport(true);
   const t = useT();
+
+  // Confirm before wiping the whole working set — one misclick on the
+  // 🗑️ button shouldn't lose the user's batch. Mirrors the
+  // settings-reset confirmation pattern.
+  const handleClearAll = useCallback(() => {
+    if (images.length === 0) return;
+    if (typeof window === "undefined" || window.confirm(t("workspace.clearConfirm"))) {
+      clearImages();
+    }
+  }, [images.length, clearImages, t]);
 
   // Collapsed rail: a thin column with just the expand chevron, a
   // count, and tiny thumbnail dots. Width is locked by AppShell.
@@ -146,9 +156,11 @@ export const Workspace: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={clearImages}
+            onClick={handleClearAll}
+            disabled={images.length === 0}
             title={t("workspace.clear")}
-            className="flex h-7 w-7 items-center justify-center rounded-[var(--r-2)] text-[hsl(var(--color-text-3))] transition-colors hover:bg-[hsl(var(--color-surface-hover))] hover:text-[hsl(var(--color-text))]"
+            aria-label={t("workspace.clear")}
+            className="flex h-7 w-7 items-center justify-center rounded-[var(--r-2)] text-[hsl(var(--color-text-3))] transition-colors hover:bg-[hsl(var(--color-surface-hover))] hover:text-[hsl(var(--color-text))] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent disabled:hover:text-[hsl(var(--color-text-3))]"
           >
             <Trash2 size={12} />
           </button>
@@ -171,13 +183,17 @@ export const Workspace: React.FC = () => {
           {images.map((img) => {
             const active = selectedPath === img.path;
             return (
-              <li key={img.path} className="min-w-0">
+              // `group` lives on the wrapper so the remove button can
+              // reveal on row hover without being nested inside the
+              // row's main <button> (invalid HTML breaks keyboard
+              // nav + screen readers).
+              <li key={img.path} className="group relative min-w-0">
                 <button
                   type="button"
                   onClick={() => selectImage(img.path)}
                   title={img.name}
                   className={cn(
-                    "group relative flex w-full min-w-0 items-start gap-2.5 rounded-[var(--r-3)] px-2 py-2 pr-7 text-left transition-colors",
+                    "flex w-full min-w-0 items-start gap-2.5 rounded-[var(--r-3)] px-2 py-2 pr-7 text-left transition-colors",
                     active
                       ? "bg-[hsl(var(--color-surface))] shadow-[var(--depth-1)]"
                       : "hover:bg-[hsl(var(--color-surface-hover))]"
@@ -209,19 +225,18 @@ export const Workspace: React.FC = () => {
                       {img.width}×{img.height} · {formatFileSize(img.size)}
                     </p>
                   </div>
-                  {/* Absolute so it never reserves space; appears on hover. */}
-                  <span
-                    role="button"
-                    aria-label={t("workspace.remove")}
-                    title={t("workspace.remove")}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      removeImage(img.path);
-                    }}
-                    className="absolute right-1.5 top-1.5 flex h-5 w-5 cursor-pointer items-center justify-center rounded-[var(--r-2)] bg-[hsl(var(--color-surface)/0.9)] text-[hsl(var(--color-text-3))] opacity-0 backdrop-blur-sm transition-opacity hover:text-[hsl(var(--color-danger))] group-hover:opacity-100"
-                  >
-                    <X size={11} />
-                  </span>
+                </button>
+                {/* Sibling, not descendant — keyboard focus also reveals
+                    it via focus-visible so the action is reachable
+                    without a mouse. */}
+                <button
+                  type="button"
+                  aria-label={t("workspace.remove")}
+                  title={t("workspace.remove")}
+                  onClick={() => removeImage(img.path)}
+                  className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-[var(--r-2)] bg-[hsl(var(--color-surface)/0.9)] text-[hsl(var(--color-text-3))] opacity-0 backdrop-blur-sm transition-opacity hover:text-[hsl(var(--color-danger))] focus-visible:opacity-100 focus-visible:outline-none focus-visible:[box-shadow:var(--ring-focus)] group-hover:opacity-100"
+                >
+                  <X size={11} />
                 </button>
               </li>
             );

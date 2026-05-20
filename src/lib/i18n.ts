@@ -34,6 +34,8 @@ const en: Dict = {
   "workspace.addMore": "Add more",
   "workspace.add": "Add images",
   "workspace.clear": "Clear all",
+  "workspace.clearConfirm":
+    "Remove all loaded images from the workspace? Files on disk are untouched.",
   "workspace.remove": "Remove",
 
   // Preview
@@ -73,9 +75,6 @@ const en: Dict = {
   "hidden.text": "Hidden text",
   "hidden.textPlaceholder": "Text to embed invisibly…",
   "hidden.textHint": "Independent from the visible watermark text.",
-  "hidden.pngForcedTitle": "Output will be forced to PNG",
-  "hidden.pngForcedBody":
-    "Hidden mark needs lossless output. Current format is {format}.",
   "hidden.extractNotice":
     "Extraction is not yet implemented. The workflow is configured here in advance.",
 
@@ -85,7 +84,6 @@ const en: Dict = {
   "action.export": "Export",
   "action.exporting": "Exporting…",
   "action.exportComing": "Hidden mark embed ships with Milestone C",
-  "action.pngForced": "PNG forced",
 
   // Export flow
   "export.needImages": "Load at least one image to export.",
@@ -134,6 +132,9 @@ const en: Dict = {
   "toast.exportPartial": "{ok} of {total} images exported — see Output for details",
   "toast.exportFailed": "Export failed: {error}",
   "toast.showInFolder": "Show in folder",
+  "toast.loadSkippedOne": "Could not open {name} — {reason}",
+  "toast.loadSkippedMany":
+    "{count} files could not be opened (e.g. {first}) — check the file list",
   "presets.footer":
     "Presets only fill text — review the result in the workspace before exporting.",
   "presets.cat.verification": "Verification",
@@ -280,6 +281,8 @@ const ja: Dict = {
   "workspace.addMore": "追加",
   "workspace.add": "画像を追加",
   "workspace.clear": "すべて消去",
+  "workspace.clearConfirm":
+    "ワークスペースに読み込んだ画像をすべて取り除きますか？ディスク上のファイルはそのまま残ります。",
   "workspace.remove": "削除",
 
   // Preview
@@ -319,9 +322,6 @@ const ja: Dict = {
   "hidden.text": "非表示テキスト",
   "hidden.textPlaceholder": "見えない形で埋め込む文字…",
   "hidden.textHint": "表示透かしのテキストとは独立しています。",
-  "hidden.pngForcedTitle": "出力は PNG に強制されます",
-  "hidden.pngForcedBody":
-    "非表示透かしには可逆圧縮が必要です。現在の形式は {format} です。",
   "hidden.extractNotice":
     "抽出はまだ実装されていません。ここではワークフローのみ準備します。",
 
@@ -331,7 +331,6 @@ const ja: Dict = {
   "action.export": "書き出す",
   "action.exporting": "書き出し中…",
   "action.exportComing": "非表示透かしの埋め込みは Milestone C で提供予定",
-  "action.pngForced": "PNG 固定",
 
   // Export flow
   "export.needImages": "書き出すには画像を 1 枚以上読み込んでください。",
@@ -380,6 +379,9 @@ const ja: Dict = {
   "toast.exportPartial": "{total} 枚中 {ok} 枚を書き出し — 詳細は出力ページ",
   "toast.exportFailed": "書き出しに失敗: {error}",
   "toast.showInFolder": "フォルダを開く",
+  "toast.loadSkippedOne": "{name} を開けませんでした — {reason}",
+  "toast.loadSkippedMany":
+    "{count} 個のファイルを開けませんでした（例: {first}） — リストをご確認ください",
   "presets.footer":
     "プリセットはテキストを埋めるだけ — 書き出す前にワークスペースで結果を確認してください。",
   "presets.cat.verification": "本人確認",
@@ -532,6 +534,8 @@ const zhTW: Dict = {
   "workspace.addMore": "新增",
   "workspace.add": "加入圖片",
   "workspace.clear": "全部清除",
+  "workspace.clearConfirm":
+    "要把工作區裡的所有圖片移除嗎？磁碟上的檔案不會被動到。",
   "workspace.remove": "移除",
 
   // Preview
@@ -570,9 +574,6 @@ const zhTW: Dict = {
   "hidden.text": "隱藏文字",
   "hidden.textPlaceholder": "要隱藏寫入的文字…",
   "hidden.textHint": "與可見浮水印文字完全獨立。",
-  "hidden.pngForcedTitle": "輸出將被強制改為 PNG",
-  "hidden.pngForcedBody":
-    "隱藏浮水印需要無損輸出,目前選的是 {format}。",
   "hidden.extractNotice":
     "擷取功能尚未實作。此面板僅先把流程準備好。",
 
@@ -582,7 +583,6 @@ const zhTW: Dict = {
   "action.export": "匯出",
   "action.exporting": "正在匯出…",
   "action.exportComing": "隱藏浮水印嵌入將在 Milestone C 提供",
-  "action.pngForced": "強制 PNG",
 
   // Export flow
   "export.needImages": "請先載入至少一張圖片再匯出。",
@@ -631,6 +631,9 @@ const zhTW: Dict = {
   "toast.exportPartial": "{total} 張中匯出 {ok} 張 — 詳情見輸出頁面",
   "toast.exportFailed": "匯出失敗：{error}",
   "toast.showInFolder": "開啟資料夾",
+  "toast.loadSkippedOne": "無法開啟 {name} — {reason}",
+  "toast.loadSkippedMany":
+    "有 {count} 個檔案無法開啟（例如 {first}） — 請檢查檔案清單",
   "presets.footer":
     "範本只填入文字 — 匯出前請先在工作區確認結果。",
   "presets.cat.verification": "身份驗證",
@@ -777,6 +780,8 @@ const zhCN: Dict = {
   "workspace.addMore": "新增",
   "workspace.add": "添加图片",
   "workspace.clear": "全部清除",
+  "workspace.clearConfirm":
+    "要把工作区里的所有图片移除吗？磁盘上的文件不会被动到。",
   "workspace.remove": "移除",
 
   // Preview
@@ -815,9 +820,6 @@ const zhCN: Dict = {
   "hidden.text": "隐藏文字",
   "hidden.textPlaceholder": "需要隐藏写入的文字…",
   "hidden.textHint": "与可见水印文字完全独立。",
-  "hidden.pngForcedTitle": "输出将被强制改为 PNG",
-  "hidden.pngForcedBody":
-    "隐藏水印需要无损输出,当前选择的是 {format}。",
   "hidden.extractNotice":
     "提取功能尚未实现。此面板只先把流程准备好。",
 
@@ -827,7 +829,6 @@ const zhCN: Dict = {
   "action.export": "导出",
   "action.exporting": "正在导出…",
   "action.exportComing": "隐藏水印嵌入将在 Milestone C 提供",
-  "action.pngForced": "强制 PNG",
 
   // Export flow
   "export.needImages": "请先载入至少一张图片再导出。",
@@ -876,6 +877,9 @@ const zhCN: Dict = {
   "toast.exportPartial": "{total} 张中导出 {ok} 张 — 详情见输出页面",
   "toast.exportFailed": "导出失败：{error}",
   "toast.showInFolder": "打开文件夹",
+  "toast.loadSkippedOne": "无法打开 {name} — {reason}",
+  "toast.loadSkippedMany":
+    "有 {count} 个文件无法打开（例如 {first}） — 请检查文件列表",
   "presets.footer":
     "模板只填入文字 — 导出前请先在工作区确认结果。",
   "presets.cat.verification": "身份验证",

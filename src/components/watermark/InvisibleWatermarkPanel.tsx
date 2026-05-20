@@ -11,11 +11,9 @@ import { ChevronDown, AlertTriangle } from "lucide-react";
 export const InvisibleWatermarkPanel: React.FC = () => {
   const config = useLumarkStore((s) => s.invisibleConfig);
   const setConfig = useLumarkStore((s) => s.setInvisibleConfig);
-  const exportFormat = useLumarkStore((s) => s.exportConfig.format);
   const t = useT();
 
   const [open, setOpen] = useState(false);
-  const isPng = exportFormat === "png";
 
   const MODE_OPTIONS = [
     { value: "embed", label: t("hidden.modeEmbed") },
@@ -77,15 +75,6 @@ export const InvisibleWatermarkPanel: React.FC = () => {
             onChange={(e) => setConfig({ hiddenMarkText: e.target.value })}
             description={t("hidden.textHint")}
           />
-
-          {config.enabled && config.mode === "embed" && !isPng && (
-            <div className="flex items-start gap-2 rounded-[var(--r-3)] bg-[hsl(var(--color-warn-tint))] p-3 text-[11.5px] leading-[1.5] text-[hsl(var(--color-warn))]">
-              <AlertTriangle size={13} className="mt-0.5 shrink-0" />
-              <p className="min-w-0">
-                {t("hidden.pngForcedBody", { format: exportFormat.toUpperCase() })}
-              </p>
-            </div>
-          )}
 
           {config.enabled && config.mode === "extract" && (
             <div className="flex items-start gap-2 rounded-[var(--r-3)] bg-[hsl(var(--color-surface-2))] p-3 text-[11.5px] leading-[1.5] text-[hsl(var(--color-text-2))]">
