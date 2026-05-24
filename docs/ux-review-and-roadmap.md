@@ -501,6 +501,23 @@ Three features from Bundle 2, all shipped together. No engine changes.
 Validation: `pnpm build`: clean. `cargo test --workspace`: 75/75.
 `pnpm check:ui-overflow`: no overflow at 1280×800 or 1440×900.
 
+### 3.I — Shipped in B.13 (2026-05-24)
+
+**B.13 — precision placement + eyedropper.**
+
+- **U2 — Undo for Custom anchor.** Ring buffer (last 8 positions) in
+  `PreviewCanvas`. `Cmd/Ctrl+Z` pops the last position when the
+  watermark is in Custom mode. Push happens before each drag commit
+  and each keyboard nudge. Pure frontend; ~30 lines.
+- **U14 — Keyboard nudge.** `Alt+Arrow` moves the Custom anchor by
+  0.5% of the image; `Shift+Alt+Arrow` moves by 3%. Only fires when
+  position is Custom. Ignored in form fields.
+- **U5 — Eyedropper.** Chromium `EyeDropper` API (available in
+  WebView2 ≥ 95). Small pipette button next to both fill and stroke
+  color fields. Feature-detected; hidden on browsers without support.
+
+Validation: `pnpm build`: clean. `pnpm check:ui-overflow`: clean.
+
 ### 3.F — Next bundle candidates (no sprint pin, sized to pick cold)
 
 Numbered for cross-referencing with the audit (`B*` are real-bug
