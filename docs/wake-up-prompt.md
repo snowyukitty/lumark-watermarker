@@ -35,10 +35,16 @@ installer artifacts). Then **B.10 honest cleanup** at `cf6befe`
 — bug bundle (Toast color tokens, AppErrorBoundary persist key,
 Workspace nested button, clearImages confirm, load_images skipped
 files toast), finished the PNG-force removal, deleted 4 dead
-Tauri/UI files + dead IPC wrappers (−467 lines). And **B.10.1
+Tauri/UI files + dead IPC wrappers (−467 lines). **B.10.1
 preview drag + shortcuts** at `449c018` — 8-px drag threshold,
 rAF coalesce for the WASM render, keyboard-shortcut help in
-Settings.
+Settings. **B.11 UI elegance** at `0ab91b7` — spring-based
+motion tokens, sidebar rail indicator animation + press scale,
+tooltip pop animation, button press feedback (scale 0.97),
+glass-panel backdrop-blur on Inspector/TaskBar, page-enter
+transitions, enhanced canvas shadow + scale-in, position grid
+bounce feedback, thumbnail nudge, switch spring easing, slider
+thumb glow ring; all reduced-motion compliant.
 
 The release workflow runs the same validation gates as `ci.yml`
 before bundling — so any tag that produces a Windows installer has
@@ -54,6 +60,8 @@ cleared `cargo test --workspace`, `pnpm qa:image`, and
 - pnpm check:ui-overflow: clean at 1280x800 and 1440x900
 - pnpm tauri build --bundles nsis: last verified 15.3 MiB on rc3
 - GitHub Actions CI on ui-v3-product-flow: pass
+- B.11 validated: `pnpm build` clean, `cargo test --workspace`
+  75/75, `pnpm check:ui-overflow` clean at both resolutions
 
 Project is now a Cargo workspace:
 
