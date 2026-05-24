@@ -46,7 +46,8 @@ export const Switch: React.FC<SwitchProps> = ({
         onClick={() => !disabled && onChange(!checked)}
         className={cn(
           "relative mt-0.5 inline-flex h-[20px] w-[34px] shrink-0 items-center rounded-full",
-          "transition-colors duration-[var(--t-med)]",
+          "transition-[colors,box-shadow] duration-[200ms]",
+          "hover:shadow-[0_0_0_3px_hsl(var(--color-ink)/0.08)]",
           "focus-visible:outline-none focus-visible:[box-shadow:var(--ring-focus)]",
           checked
             ? "bg-[hsl(var(--color-ink))]"
@@ -56,7 +57,7 @@ export const Switch: React.FC<SwitchProps> = ({
         <span
           className={cn(
             "inline-block h-[14px] w-[14px] rounded-full shadow-[0_1px_3px_hsl(225_14%_18%/0.22)]",
-            "transition-transform duration-[var(--t-med)]",
+            "transition-[transform,width] duration-[200ms] ease-[cubic-bezier(0.175,0.885,0.32,1.275)]",
             checked
               ? "translate-x-[17px] bg-[hsl(var(--color-text-on-ink))]"
               : "translate-x-[3px] bg-[hsl(var(--color-surface))]"

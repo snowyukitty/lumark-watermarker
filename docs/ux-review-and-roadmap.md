@@ -421,6 +421,54 @@ Validation across both commits: `cargo test --workspace`:
 that went with the deleted file). `pnpm build`,
 `pnpm check:ui-overflow`, `pnpm qa:image`: clean.
 
+### 3.G — Shipped in B.11 (2026-05-24)
+
+**B.11 — UI elegance pass.** Pure CSS/component polish focused on
+motion, depth, and micro-interactions. No engine changes. No
+architecture changes. All animations honour `prefers-reduced-motion`.
+
+- **Motion tokens**: added `--t-spring`, `--t-ease-out`, `--t-bounce`
+  to the design token set for richer interaction curves.
+- **Sidebar rail**: active indicator slides in with a spring animation
+  (`rail-indicator-in`). Press feedback (scale 0.92). Tooltip now
+  animates in with a pop effect (opacity + translateX + scale) instead
+  of instant `display: block`.
+- **Brand mark**: subtle hover scale (1.08) + ink shadow glow.
+  Stronger specular gradient on the aperture (`0.06` → `0.10`).
+- **Button press feedback**: all buttons scale to 0.97 on `:active`
+  with instant transition. Primary variant gains a hover shadow lift.
+  Disabled state suppresses scale.
+- **Page transitions**: Presets, Output, Settings panels animate in
+  with `anim-page-enter` (opacity + translateY). Inspector uses
+  `anim-scale-in`. Empty workbench uses the new `anim-slide-up`
+  (smoother spring-based entrance).
+- **Canvas preview**: upgraded shadow from `depth-3` token to a
+  richer layered shadow (`8px/30px + 2px/8px`). Entrance animation
+  now includes a subtle scale-from-0.985 for more presence. Rounded
+  to `--r-5` for softer framing.
+- **Position grid**: cells scale on hover (1.08) and press (0.94).
+  Active cell gets an ink box-shadow. Dot uses the bounce easing for
+  a satisfying snap. Scale bumped to 1.6.
+- **Thumbnail strip**: hover adds a 2px rightward nudge (translateX).
+  Active state uses `depth-2` (was `depth-1`) for more lift.
+- **Glass panels**: new `.glass-panel` utility provides backdrop-blur
+  (12px) + partial opacity. Applied to Inspector and TaskBar for a
+  layered, modern depth feel. Dark-mode opacity tuned to 0.78.
+- **Toast cards**: upgraded to `backdrop-blur-[12px]` with 0.92
+  surface opacity and `--r-4` radius for softer, floatier appearance.
+- **Slider thumb**: hover adds a 4px ink-ring glow. Active scale
+  tightened to 0.9. Scale up bumped to 1.15.
+- **Switch**: hover adds a faint ink-ring pulse (3px). Thumb
+  transition uses spring easing for a bouncy snap.
+- **New animation classes**: `anim-slide-up`, `anim-page-enter`,
+  `anim-scale-in`, `tip-pop`, `rail-indicator-in`.
+- **Reduced-motion**: all new animations suppressed. Transform-based
+  interactions (rail press, grid scale, thumb nudge, brand hover)
+  also disabled.
+
+Validation: `pnpm build`: clean. `cargo test --workspace`: 75/75.
+`pnpm check:ui-overflow`: no overflow at 1280×800 or 1440×900.
+
 ### 3.F — Next bundle candidates (no sprint pin, sized to pick cold)
 
 Numbered for cross-referencing with the audit (`B*` are real-bug

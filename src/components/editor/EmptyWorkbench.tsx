@@ -47,7 +47,7 @@ export const EmptyWorkbench: React.FC = () => {
         </div>
       )}
 
-      <div className="anim-rise relative z-10 flex h-full w-full items-center justify-center px-8 py-12">
+      <div className="anim-slide-up relative z-10 flex h-full w-full items-center justify-center px-8 py-12">
         <div className="flex w-full max-w-[560px] flex-col items-center text-center">
           {/* Sample preview tile — bigger, more product cue */}
           <div className="mb-10 flex w-full max-w-[340px] justify-center">

@@ -66,9 +66,9 @@ export const Slider: React.FC<SliderProps> = ({
           "[&::-webkit-slider-thumb]:rounded-full",
           "[&::-webkit-slider-thumb]:bg-[hsl(var(--color-surface))]",
           "[&::-webkit-slider-thumb]:shadow-[0_0_0_1.5px_hsl(var(--color-ink)),0_2px_4px_hsl(225_14%_18%/0.22)]",
-          "[&::-webkit-slider-thumb]:transition-transform [&::-webkit-slider-thumb]:duration-[var(--t-fast)]",
-          "[&::-webkit-slider-thumb]:hover:scale-110",
-          "[&::-webkit-slider-thumb]:active:scale-95"
+          "[&::-webkit-slider-thumb]:transition-[transform,box-shadow] [&::-webkit-slider-thumb]:duration-[150ms]",
+          "[&::-webkit-slider-thumb]:hover:scale-[1.15] [&::-webkit-slider-thumb]:hover:shadow-[0_0_0_1.5px_hsl(var(--color-ink)),0_0_0_4px_hsl(var(--color-ink)/0.12),0_2px_4px_hsl(225_14%_18%/0.22)]",
+          "[&::-webkit-slider-thumb]:active:scale-[0.9]"
         )}
         style={{
           background: `linear-gradient(to right, hsl(var(--color-ink)) ${pct}%, hsl(var(--color-surface-3)) ${pct}%)`,

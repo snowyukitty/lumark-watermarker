@@ -17,15 +17,16 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         className={cn(
           "inline-flex min-w-0 items-center justify-center gap-2 whitespace-nowrap font-medium",
-          "rounded-[var(--r-3)] transition-colors duration-[var(--t-fast)]",
+          "rounded-[var(--r-3)] transition-[color,background-color,border-color,box-shadow,transform] duration-[150ms]",
           "cursor-pointer select-none",
-          "disabled:cursor-not-allowed disabled:opacity-45",
+          "active:scale-[0.97] active:transition-none",
+          "disabled:cursor-not-allowed disabled:opacity-45 disabled:active:scale-100",
           "focus-visible:outline-none focus-visible:[box-shadow:var(--ring-focus)]",
           size === "sm" && "h-8 gap-1.5 px-4 text-[12px]",
           size === "md" && "h-9 px-5 text-[13px]",
           size === "lg" && "h-12 px-7 text-[13.5px]",
           variant === "primary" &&
-            "bg-[hsl(var(--color-ink))] text-[hsl(var(--color-text-on-ink))] hover:bg-[hsl(var(--color-ink-hover))] active:bg-[hsl(var(--color-ink-press))]",
+            "bg-[hsl(var(--color-ink))] text-[hsl(var(--color-text-on-ink))] hover:bg-[hsl(var(--color-ink-hover))] hover:shadow-[0_2px_8px_hsl(var(--color-ink)/0.25)] active:bg-[hsl(var(--color-ink-press))]",
           variant === "secondary" &&
             "bg-[hsl(var(--color-surface))] text-[hsl(var(--color-text))] border border-[hsl(var(--color-hairline))] hover:bg-[hsl(var(--color-surface-hover))] hover:border-[hsl(var(--color-hairline-strong))] active:bg-[hsl(var(--color-surface-active))]",
           variant === "subtle" &&

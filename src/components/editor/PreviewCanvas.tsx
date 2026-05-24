@@ -409,7 +409,7 @@ export const PreviewCanvas: React.FC = () => {
             </div>
           </div>
         ) : renderBuffer ? (
-          <div className="relative inline-block max-h-full max-w-full overflow-hidden rounded-[var(--r-4)] bg-[hsl(var(--color-surface))] shadow-[var(--depth-3)] anim-canvas-fade">
+          <div className="relative inline-block max-h-full max-w-full overflow-hidden rounded-[var(--r-5)] bg-[hsl(var(--color-surface))] shadow-[0_8px_30px_hsl(0_0%_0%/0.12),0_2px_8px_hsl(0_0%_0%/0.08)] anim-canvas-fade">
             <div className="relative checkerboard">
               <canvas
                 ref={canvasRef}

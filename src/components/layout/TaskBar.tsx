@@ -34,7 +34,7 @@ export const TaskBar: React.FC = () => {
     !eligibility.ok && eligibility.reasonKey === "export.needFolder";
 
   return (
-    <div className="area-action region region-sunken flex h-[var(--actionbar-h)] min-w-0 items-center justify-between gap-3 divide-t divide-l px-4">
+    <div className="area-action region glass-panel flex h-[var(--actionbar-h)] min-w-0 items-center justify-between gap-3 divide-t divide-l px-4">
       <div className="flex min-w-0 items-center gap-2.5 text-[12px] text-[hsl(var(--color-text-2))]">
         <span className="t-num font-medium text-[hsl(var(--color-text))]">
           {count} {imageWord}

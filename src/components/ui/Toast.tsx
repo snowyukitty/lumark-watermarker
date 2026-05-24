@@ -70,8 +70,8 @@ const ToastCard: React.FC<{ toast: Toast }> = ({ toast }) => {
       role={toast.kind === "error" ? "alert" : "status"}
       className={cn(
         "anim-toast-in pointer-events-auto flex min-w-[260px] max-w-[420px] items-start gap-3",
-        "rounded-[var(--r-3)] border border-[hsl(var(--color-hairline))]",
-        "bg-[hsl(var(--color-surface))] px-3.5 py-3",
+        "rounded-[var(--r-4)] border border-[hsl(var(--color-hairline))]",
+        "bg-[hsl(var(--color-surface)/0.92)] backdrop-blur-[12px] px-3.5 py-3",
         "shadow-[var(--depth-3)]"
       )}
     >

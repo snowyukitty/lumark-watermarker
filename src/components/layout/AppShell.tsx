@@ -55,19 +55,19 @@ export const AppShell: React.FC = () => {
           )}
 
           {sidebarPanel === "presets" && (
-            <div className="region scroll-y min-w-0 flex-1">
+            <div key="presets" className="region scroll-y min-w-0 flex-1 anim-page-enter">
               <PresetList />
             </div>
           )}
 
           {sidebarPanel === "output" && (
-            <div className="region scroll-y min-w-0 flex-1">
+            <div key="output" className="region scroll-y min-w-0 flex-1 anim-page-enter">
               <OutputPage />
             </div>
           )}
 
           {sidebarPanel === "settings" && (
-            <div className="region scroll-y min-w-0 flex-1">
+            <div key="settings" className="region scroll-y min-w-0 flex-1 anim-page-enter">
               <SettingsPanel />
             </div>
           )}
