@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useCallback } from "react";
 import { useLumarkStore } from "../../lib/store";
 import { Textarea } from "../ui/Textarea";
 import { Slider } from "../ui/Slider";
@@ -7,6 +7,7 @@ import { useT } from "../../lib/i18n";
 import type { WatermarkPosition } from "../../lib/types";
 import { isCustomPosition } from "../../lib/types";
 import { cn } from "../../lib/utils";
+import { Pipette } from "lucide-react";
 
 /**
  * Curated swatch palette for the visible-mark colour.
@@ -45,6 +46,8 @@ function normalizeHex(input: string): string {
   return input.trim().toLowerCase();
 }
 
+const HAS_EYEDROPPER = typeof window !== "undefined" && "EyeDropper" in window;
+
 interface ColorFieldProps {
   label: string;
   value: string;
@@ -52,6 +55,18 @@ interface ColorFieldProps {
 }
 
 const ColorField: React.FC<ColorFieldProps> = ({ label, value, onChange }) => {
+  const handleEyedropper = useCallback(async () => {
+    if (!HAS_EYEDROPPER) return;
+    try {
+      // @ts-expect-error EyeDropper API is not yet in all TS libs
+      const dropper = new window.EyeDropper();
+      const result = await dropper.open();
+      if (result?.sRGBHex) onChange(result.sRGBHex);
+    } catch {
+      // User cancelled or API unavailable
+    }
+  }, [onChange]);
+
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between">
@@ -83,6 +98,16 @@ const ColorField: React.FC<ColorFieldProps> = ({ label, value, onChange }) => {
           onChange={(e) => onChange(e.target.value)}
           className="field-surface h-9 min-w-0 flex-1 rounded-[var(--r-3)] px-3 text-[12.5px] font-mono text-[hsl(var(--color-text))] focus:outline-none"
         />
+        {HAS_EYEDROPPER && (
+          <button
+            type="button"
+            onClick={handleEyedropper}
+            title="Pick color from screen"
+            className="field-surface flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--r-3)] text-[hsl(var(--color-text-3))] transition-colors hover:bg-[hsl(var(--color-surface-hover))] hover:text-[hsl(var(--color-text))]"
+          >
+            <Pipette size={13} strokeWidth={1.8} />
+          </button>
+        )}
       </div>
     </div>
   );

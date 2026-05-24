@@ -166,6 +166,14 @@ export const PreviewCanvas: React.FC = () => {
   const [wasmReady, setWasmReady] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
+  // U2: Undo ring buffer for Custom anchor positions.
+  const UNDO_MAX = 8;
+  const undoStackRef = useRef<{ x: number; y: number }[]>([]);
+
+  // U14: Keyboard nudge constants (fractional image coordinates).
+  const NUDGE_SMALL = 0.005;
+  const NUDGE_LARGE = 0.03;
+
   /**
    * Pointer state machine for drag-to-position:
    * - idle: no button down on the canvas
@@ -247,6 +255,15 @@ export const PreviewCanvas: React.FC = () => {
   // max-height calc(100vh - 180px)), so we measure the on-screen
   // rect — not offsetX/Y — to derive the image fraction the user
   // is pointing at.
+  const pushUndo = useCallback(() => {
+    const pos = config.position;
+    if (typeof pos === "object" && "custom" in pos) {
+      const stack = undoStackRef.current;
+      stack.push({ ...pos.custom });
+      if (stack.length > UNDO_MAX) stack.shift();
+    }
+  }, [config.position]);
+
   const applyPointerToPosition = useCallback(
     (clientX: number, clientY: number) => {
       const canvas = canvasRef.current;
@@ -255,9 +272,6 @@ export const PreviewCanvas: React.FC = () => {
       if (rect.width === 0 || rect.height === 0) return;
       const x = (clientX - rect.left) / rect.width;
       const y = (clientY - rect.top) / rect.height;
-      // No clamp — dragging off the canvas honours that the
-      // watermark really moved off-canvas (matches the engine's
-      // overflow contract for grid anchors too).
       setConfig({ position: { custom: { x, y } } });
     },
     [setConfig]
@@ -268,16 +282,14 @@ export const PreviewCanvas: React.FC = () => {
       if (e.button !== 0) return;
       e.preventDefault();
       e.currentTarget.setPointerCapture(e.pointerId);
-      // Park in `pending` — don't move the watermark yet. The
-      // commit happens on the first pointermove past
-      // DRAG_THRESHOLD_PX, so a casual inspection click is a no-op.
+      pushUndo();
       pointerStateRef.current = {
         kind: "pending",
         startX: e.clientX,
         startY: e.clientY,
       };
     },
-    []
+    [pushUndo]
   );
 
   const handlePointerMove = useCallback(
@@ -306,6 +318,50 @@ export const PreviewCanvas: React.FC = () => {
     },
     []
   );
+
+  // U2 + U14: Keyboard shortcuts for undo and nudge.
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (!(e.target instanceof HTMLElement)) return;
+      if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT") return;
+
+      const pos = config.position;
+      const isCustom = typeof pos === "object" && "custom" in pos;
+
+      // U2: Cmd/Ctrl+Z = undo custom anchor
+      const isMac = /Mac|iPhone|iPad|iPod/i.test(navigator.platform ?? "");
+      const primaryMod = isMac ? e.metaKey : e.ctrlKey;
+      if (primaryMod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "z") {
+        const stack = undoStackRef.current;
+        if (stack.length > 0) {
+          e.preventDefault();
+          const prev = stack.pop()!;
+          setConfig({ position: { custom: prev } });
+        }
+        return;
+      }
+
+      // U14: Alt+Arrow = nudge custom position
+      if (e.altKey && !primaryMod && isCustom) {
+        const step = e.shiftKey ? NUDGE_LARGE : NUDGE_SMALL;
+        const { x, y } = (pos as { custom: { x: number; y: number } }).custom;
+        let nx = x, ny = y;
+        switch (e.key) {
+          case "ArrowLeft":  nx -= step; break;
+          case "ArrowRight": nx += step; break;
+          case "ArrowUp":    ny -= step; break;
+          case "ArrowDown":  ny += step; break;
+          default: return;
+        }
+        e.preventDefault();
+        pushUndo();
+        setConfig({ position: { custom: { x: nx, y: ny } } });
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [config.position, setConfig, pushUndo]);
 
   // Coalesce WASM renders to one per animation frame. Drag bursts
   // can push setConfig faster than a single render completes (15-40
