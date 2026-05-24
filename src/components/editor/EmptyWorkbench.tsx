@@ -98,7 +98,7 @@ export const EmptyWorkbench: React.FC = () => {
           </div>
 
           <p className="t-meta mt-4 text-[11.5px] text-[hsl(var(--color-text-4))]">
-            {t("empty.dragHint")}
+            {t("empty.dragHintFolder")}
           </p>
 
           {hasRecent && (

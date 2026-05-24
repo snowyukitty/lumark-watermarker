@@ -1,11 +1,12 @@
-import React from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useLumarkStore } from "../../lib/store";
 import { Select } from "../ui/Select";
 import { Switch } from "../ui/Switch";
 import { useT } from "../../lib/i18n";
-import { cn } from "../../lib/utils";
+import { cn, formatFileSize } from "../../lib/utils";
 import type { OutputFormat, ThemeMode, LanguageCode } from "../../lib/types";
-import { Sun, Moon, Monitor } from "lucide-react";
+import { Sun, Moon, Monitor, FolderOpen, Trash2, ChevronDown, ChevronUp } from "lucide-react";
+import { getCacheInfo, clearCache, revealInOs, type CacheInfo } from "../../lib/tauri";
 
 /**
  * Modifier glyph for keyboard shortcuts. Mirrors the platform check
@@ -25,6 +26,136 @@ const SHORTCUTS: { keys: string[]; labelKey: string }[] = [
   { keys: [PRIMARY_MOD, "3"], labelKey: "settings.shortcutOutput" },
   { keys: [PRIMARY_MOD, "4"], labelKey: "settings.shortcutSettings" },
 ];
+
+const OFL_LICENSE = `Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Noto Sans'.
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+
+This license is available with a FAQ at: http://scripts.sil.org/OFL
+
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide development of collaborative font projects, to support the font creation efforts of academic and linguistic communities, and to provide a free and open framework in which fonts may be shared and improved in partnership with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and redistributed freely as long as they are not sold by themselves. The fonts, including any derivative works, can be bundled, embedded, redistributed and/or sold with any software provided that any reserved names are not used by derivative works.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining a copy of the Font Software, to use, study, copy, merge, embed, modify, redistribute, and sell modified and unmodified copies of the Font Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components, in Original or Modified Versions, may be sold by itself.
+2) Original or Modified Versions of the Font Software may be bundled, redistributed and/or sold with any software, provided that each copy contains the above copyright notice and this license.
+3) No Modified Version of the Font Software may use the Reserved Font Name(s) unless explicit written permission is granted by the corresponding Copyright Holder.
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font Software shall not be used to promote, endorse or advertise any Modified Version.
+5) The Font Software, modified or unmodified, in part or in whole, must be distributed entirely under this license, and must not be distributed under any other license.`;
+
+const CacheSection: React.FC = () => {
+  const t = useT();
+  const pushToast = useLumarkStore((s) => s.pushToast);
+  const [info, setInfo] = useState<CacheInfo | null>(null);
+
+  useEffect(() => {
+    getCacheInfo().then(setInfo).catch(() => {});
+  }, []);
+
+  const handleOpen = useCallback(async () => {
+    if (!info) return;
+    try {
+      await revealInOs(info.path);
+    } catch (e) {
+      console.error("Failed to open cache folder:", e);
+    }
+  }, [info]);
+
+  const handleClear = useCallback(async () => {
+    if (!window.confirm(t("settings.cacheClearConfirm"))) return;
+    try {
+      const freed = await clearCache();
+      pushToast({
+        kind: "success",
+        message: t("settings.cacheCleared", { size: formatFileSize(freed) }),
+      });
+      const updated = await getCacheInfo();
+      setInfo(updated);
+    } catch (e) {
+      console.error("Failed to clear cache:", e);
+    }
+  }, [t, pushToast]);
+
+  const sizeLabel = info
+    ? info.fileCount > 0
+      ? t("settings.cacheSize", {
+          count: info.fileCount,
+          size: formatFileSize(info.sizeBytes),
+        })
+      : t("settings.cacheEmpty")
+    : "…";
+
+  return (
+    <div className="pg-row">
+      <div className="min-w-0 max-w-[240px]">
+        <h2 className="t-h2">{t("settings.cache")}</h2>
+        <p className="t-meta mt-1 text-[12px]">{t("settings.cacheHint")}</p>
+        <p className="t-num mt-2 text-[11.5px] font-medium text-[hsl(var(--color-text-2))]">
+          {sizeLabel}
+        </p>
+      </div>
+      <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
+        <button
+          type="button"
+          onClick={handleOpen}
+          disabled={!info}
+          className="inline-flex items-center gap-1.5 rounded-[var(--r-3)] border border-[hsl(var(--color-hairline))] bg-[hsl(var(--color-surface))] px-3 py-1.5 text-[12px] font-medium text-[hsl(var(--color-text-2))] transition-colors hover:border-[hsl(var(--color-hairline-strong))] hover:bg-[hsl(var(--color-surface-hover))] disabled:opacity-45"
+        >
+          <FolderOpen size={11} strokeWidth={1.8} />
+          {t("settings.cacheOpen")}
+        </button>
+        <button
+          type="button"
+          onClick={handleClear}
+          disabled={!info || info.fileCount === 0}
+          className="inline-flex items-center gap-1.5 rounded-[var(--r-3)] border border-[hsl(var(--color-hairline))] bg-[hsl(var(--color-surface))] px-3 py-1.5 text-[12px] font-medium text-[hsl(var(--color-text-2))] transition-colors hover:border-[hsl(var(--color-danger)/0.4)] hover:bg-[hsl(var(--color-danger-tint))] hover:text-[hsl(var(--color-danger))] disabled:opacity-45"
+        >
+          <Trash2 size={11} strokeWidth={1.8} />
+          {t("settings.cacheClear")}
+        </button>
+      </div>
+    </div>
+  );
+};
+
+const LicensesSection: React.FC = () => {
+  const t = useT();
+  const [expanded, setExpanded] = useState(false);
+
+  return (
+    <div className="pg-row-stacked">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0 max-w-[240px]">
+          <h2 className="t-h2">{t("settings.licenses")}</h2>
+          <p className="t-meta mt-1 text-[12px]">{t("settings.licensesHint")}</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setExpanded(!expanded)}
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-[var(--r-3)] border border-[hsl(var(--color-hairline))] bg-[hsl(var(--color-surface))] px-3 py-1.5 text-[12px] font-medium text-[hsl(var(--color-text-2))] transition-colors hover:border-[hsl(var(--color-hairline-strong))] hover:bg-[hsl(var(--color-surface-hover))]"
+        >
+          {expanded ? (
+            <ChevronUp size={11} strokeWidth={1.8} />
+          ) : (
+            <ChevronDown size={11} strokeWidth={1.8} />
+          )}
+          {expanded ? t("settings.licensesHide") : t("settings.licensesShow")}
+        </button>
+      </div>
+      {expanded && (
+        <pre className="mt-4 max-h-[280px] overflow-y-auto whitespace-pre-wrap rounded-[var(--r-3)] border border-[hsl(var(--color-hairline-soft))] bg-[hsl(var(--color-field))] p-4 text-[11px] leading-[1.6] text-[hsl(var(--color-text-2))]">
+          {OFL_LICENSE}
+        </pre>
+      )}
+    </div>
+  );
+};
 
 export const SettingsPanel: React.FC = () => {
   const settings = useLumarkStore((s) => s.settings);
@@ -249,6 +380,12 @@ export const SettingsPanel: React.FC = () => {
             ))}
           </dl>
         </div>
+
+        {/* Cache management */}
+        <CacheSection />
+
+        {/* OSS Licenses */}
+        <LicensesSection />
 
         {/* Reset preferences */}
         <div className="pg-row">

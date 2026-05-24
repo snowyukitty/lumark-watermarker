@@ -262,6 +262,28 @@ const en: Dict = {
   "inspector.marginIgnoredCustom":
     "Margin doesn't apply to a Custom anchor.",
   "preview.dragHint": "Drag to move the watermark",
+
+  // Settings — cache management
+  "settings.cache": "Cache",
+  "settings.cacheHint":
+    "Lumark caches thumbnails and previews locally for speed.",
+  "settings.cacheSize": "{count} files · {size}",
+  "settings.cacheEmpty": "Cache is empty",
+  "settings.cacheOpen": "Open folder",
+  "settings.cacheClear": "Clear cache",
+  "settings.cacheClearConfirm":
+    "Delete all cached thumbnails and previews? They will be regenerated when you load images.",
+  "settings.cacheCleared": "Cleared {size} from cache",
+
+  // Settings — licenses
+  "settings.licenses": "Open-source licenses",
+  "settings.licensesHint":
+    "Lumark bundles Noto Sans TC under the SIL Open Font License v1.1.",
+  "settings.licensesShow": "Show license",
+  "settings.licensesHide": "Hide license",
+
+  // Drag-drop folder support
+  "empty.dragHintFolder": "…or drag images or folders anywhere into this window",
 };
 
 const ja: Dict = {
@@ -524,6 +546,23 @@ const ja: Dict = {
   "inspector.marginIgnoredCustom":
     "自由配置では余白は適用されません。",
   "preview.dragHint": "ドラッグで透かしを移動",
+
+  "settings.cache": "キャッシュ",
+  "settings.cacheHint":
+    "Lumark は高速表示のためにサムネイルとプレビューをローカルにキャッシュします。",
+  "settings.cacheSize": "{count} ファイル · {size}",
+  "settings.cacheEmpty": "キャッシュは空です",
+  "settings.cacheOpen": "フォルダを開く",
+  "settings.cacheClear": "キャッシュを消去",
+  "settings.cacheClearConfirm":
+    "キャッシュされたサムネイルとプレビューをすべて削除しますか?画像を読み込むと再生成されます。",
+  "settings.cacheCleared": "キャッシュから {size} を解放しました",
+  "settings.licenses": "オープンソースライセンス",
+  "settings.licensesHint":
+    "Lumark は Noto Sans TC を SIL Open Font License v1.1 のもとでバンドルしています。",
+  "settings.licensesShow": "ライセンスを表示",
+  "settings.licensesHide": "ライセンスを隠す",
+  "empty.dragHintFolder": "…または���ィンドウの任意���場所に画像やフォルダをドラッグ",
 };
 
 const zhTW: Dict = {
@@ -779,6 +818,23 @@ const zhTW: Dict = {
   "inspector.marginIgnoredCustom":
     "自由位置不會套用邊距。",
   "preview.dragHint": "拖曳以移動浮水印",
+
+  "settings.cache": "快取",
+  "settings.cacheHint":
+    "Lumark 在本機快取縮圖和預覽以加速顯示。",
+  "settings.cacheSize": "{count} 個檔案 · {size}",
+  "settings.cacheEmpty": "快取為空",
+  "settings.cacheOpen": "開啟資料夾",
+  "settings.cacheClear": "清除快取",
+  "settings.cacheClearConfirm":
+    "要刪除所有快取的縮圖和預覽嗎？載入圖片時會重新產生。",
+  "settings.cacheCleared": "已從快取清除 {size}",
+  "settings.licenses": "開放原始碼授權",
+  "settings.licensesHint":
+    "Lumark 以 SIL Open Font License v1.1 條款內嵌 Noto Sans TC 字型。",
+  "settings.licensesShow": "顯示授權條款",
+  "settings.licensesHide": "隱藏授權條款",
+  "empty.dragHintFolder": "…或者直接把圖片或資料夾拖到視窗任何地方",
 };
 
 const zhCN: Dict = {
@@ -1035,6 +1091,23 @@ const zhCN: Dict = {
   "inspector.marginIgnoredCustom":
     "自由位置不会应用边距。",
   "preview.dragHint": "拖动以移动水印",
+
+  "settings.cache": "缓存",
+  "settings.cacheHint":
+    "Lumark 在本地缓存缩略图和预览以加速显示。",
+  "settings.cacheSize": "{count} 个文件 · {size}",
+  "settings.cacheEmpty": "缓存为空",
+  "settings.cacheOpen": "打开文件夹",
+  "settings.cacheClear": "清除缓存",
+  "settings.cacheClearConfirm":
+    "要删除所有缓存的缩略图和预览吗？加载图片时会重新生成。",
+  "settings.cacheCleared": "已从缓存清除 {size}",
+  "settings.licenses": "开源许可",
+  "settings.licensesHint":
+    "Lumark 以 SIL Open Font License v1.1 条款内嵌 Noto Sans TC 字体。",
+  "settings.licensesShow": "显示许可证",
+  "settings.licensesHide": "隐藏许可证",
+  "empty.dragHintFolder": "…或者直接把图片或文件夹拖到窗口任何位置",
 };
 
 const dictionaries: Record<LanguageCode, Dict> = {

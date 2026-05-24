@@ -3,7 +3,6 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { useLumarkStore } from "../../lib/store";
 import { loadImages, openImageDialog, type SkippedFile } from "../../lib/tauri";
 import { translate } from "../../lib/i18n";
-import { isSupportedImage } from "../../lib/utils";
 
 /** Render the trailing filename of an absolute path. Cross-platform
  *  — Windows uses `\\`, POSIX uses `/`, drag-drop may produce either. */
@@ -61,7 +60,7 @@ export function useImageImport(enableDrop = false) {
 
           if (event.payload.type === "drop") {
             setDragging(false);
-            const paths = event.payload.paths.filter(isSupportedImage);
+            const paths = event.payload.paths;
             if (paths.length === 0) return;
 
             try {
@@ -106,10 +105,9 @@ export function useImageImport(enableDrop = false) {
    */
   const reopenPaths = useCallback(
     async (paths: string[]): Promise<string[]> => {
-      const supported = paths.filter(isSupportedImage);
-      if (supported.length === 0) return paths;
+      if (paths.length === 0) return paths;
       try {
-        const result = await loadImages(supported);
+        const result = await loadImages(paths);
         addImages(result.items);
         reportSkipped(result.skipped);
         const loaded = new Set(result.items.map((it) => it.path));

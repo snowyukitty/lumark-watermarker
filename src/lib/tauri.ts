@@ -128,6 +128,22 @@ export async function loadOptionalLatinBoldFont(): Promise<number[] | null> {
   return invoke<number[] | null>("load_optional_latin_bold_font");
 }
 
+// --- Cache management ---
+
+export interface CacheInfo {
+  path: string;
+  sizeBytes: number;
+  fileCount: number;
+}
+
+export async function getCacheInfo(): Promise<CacheInfo> {
+  return invoke<CacheInfo>("cache_info");
+}
+
+export async function clearCache(): Promise<number> {
+  return invoke<number>("clear_cache");
+}
+
 /** Save a custom preset. */
 export async function savePreset(preset: WatermarkPreset): Promise<void> {
   const current = await loadPresets();

@@ -15,6 +15,8 @@
 //! - It also makes the editor fast: a 24 MP PNG never reaches the
 //!   webview as a 24 MP PNG.
 
+use std::collections::HashSet;
+use std::ffi::OsStr;
 use std::fs;
 use std::fs::File;
 use std::io::BufWriter;
@@ -172,7 +174,53 @@ fn render_resized(
     Ok(())
 }
 
+const SUPPORTED_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "webp"];
+
+fn is_supported_ext(path: &Path) -> bool {
+    path.extension()
+        .and_then(OsStr::to_str)
+        .map(|e| SUPPORTED_EXTENSIONS.contains(&e.to_ascii_lowercase().as_str()))
+        .unwrap_or(false)
+}
+
+fn walk_directory(dir: &Path, out: &mut Vec<String>, seen: &mut HashSet<String>) {
+    let entries = match fs::read_dir(dir) {
+        Ok(e) => e,
+        Err(_) => return,
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            walk_directory(&path, out, seen);
+        } else if is_supported_ext(&path) {
+            let s = path.to_string_lossy().into_owned();
+            if seen.insert(s.clone()) {
+                out.push(s);
+            }
+        }
+    }
+}
+
+/// Expand input paths: directories become their recursive image children;
+/// plain files pass through unchanged.
+fn expand_paths(paths: &[String]) -> Vec<String> {
+    let mut result = Vec::new();
+    let mut seen = HashSet::new();
+    for p in paths {
+        let path = Path::new(p);
+        if path.is_dir() {
+            walk_directory(path, &mut result, &mut seen);
+        } else if seen.insert(p.clone()) {
+            result.push(p.clone());
+        }
+    }
+    result
+}
+
 /// Load images from filesystem paths.
+///
+/// Accepts both files and directories. Directories are walked
+/// recursively for supported image extensions (png, jpg, jpeg, webp).
 ///
 /// For each path returns metadata **and** writes two cache files
 /// (thumbnail + preview) under the app cache directory. The webview
@@ -188,7 +236,8 @@ pub fn load_images(app: AppHandle, paths: Vec<String>) -> Result<LoadImagesResul
     let mut items = Vec::new();
     let mut skipped = Vec::new();
 
-    for path_str in &paths {
+    let expanded = expand_paths(&paths);
+    for path_str in &expanded {
         let path = Path::new(path_str);
 
         let meta = match fs::metadata(path) {
