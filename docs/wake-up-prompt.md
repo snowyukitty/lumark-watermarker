@@ -44,7 +44,16 @@ tooltip pop animation, button press feedback (scale 0.97),
 glass-panel backdrop-blur on Inspector/TaskBar, page-enter
 transitions, enhanced canvas shadow + scale-in, position grid
 bounce feedback, thumbnail nudge, switch spring easing, slider
-thumb glow ring; all reduced-motion compliant.
+thumb glow ring; all reduced-motion compliant. **B.12 license +
+cache + folder import** at `0302b4a` — OSS licenses section in
+Settings (SIL OFL v1.1 for Noto Sans TC, collapsible, 4 locales),
+cache management (file count + size display, open folder, clear
+with confirmation), folder drag-to-import (Rust `load_images`
+recursively walks directories for supported extensions). **B.13
+precision placement + eyedropper** at `6149bb2` — undo ring buffer
+for Custom anchor (Cmd/Ctrl+Z, last 8 positions), Alt+Arrow
+keyboard nudge (0.5% / 3% with Shift), EyeDropper API pipette
+button on both fill and stroke color fields.
 
 The release workflow runs the same validation gates as `ci.yml`
 before bundling — so any tag that produces a Windows installer has
@@ -60,7 +69,7 @@ cleared `cargo test --workspace`, `pnpm qa:image`, and
 - pnpm check:ui-overflow: clean at 1280x800 and 1440x900
 - pnpm tauri build --bundles nsis: last verified 15.3 MiB on rc3
 - GitHub Actions CI on ui-v3-product-flow: pass
-- B.11 validated: `pnpm build` clean, `cargo test --workspace`
+- B.11–B.13 validated: `pnpm build` clean, `cargo test --workspace`
   75/75, `pnpm check:ui-overflow` clean at both resolutions
 
 Project is now a Cargo workspace:
