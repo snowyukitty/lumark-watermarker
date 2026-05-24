@@ -469,6 +469,38 @@ architecture changes. All animations honour `prefers-reduced-motion`.
 Validation: `pnpm build`: clean. `cargo test --workspace`: 75/75.
 `pnpm check:ui-overflow`: no overflow at 1280×800 or 1440×900.
 
+### 3.H — Shipped in B.12 (2026-05-24)
+
+**B.12 — license compliance + cache management + folder drag-to-import.**
+Three features from Bundle 2, all shipped together. No engine changes.
+
+- **U13 — OSS licenses page.** New "Open-source licenses" section in
+  Settings with the full SIL OFL v1.1 text for the bundled Noto Sans
+  TC font. Collapsible with a show/hide toggle. SIL OFL compliance
+  is satisfied — the license text is accessible in the UI. i18n
+  strings in all 4 locales.
+- **U9 — Cache management.** New "Cache" section in Settings. Shows
+  the number of cached files and total size (thumbnails, previews,
+  preset-previews). Two buttons: "Open folder" reveals `$APPCACHE`
+  in the OS file manager (reuses `reveal_in_os`); "Clear cache"
+  deletes all files in the three cache subdirectories with a
+  confirmation prompt and a success toast showing freed space.
+  New Tauri commands: `cache_info` and `clear_cache` in
+  `commands/cache.rs`.
+- **U7 — Folder drag-to-import.** Dropping a directory on the empty
+  workbench (or anywhere when the workspace is active) now
+  recursively walks it for supported image extensions
+  (png/jpg/jpeg/webp). The expansion happens on the Rust side in
+  `load_images` via `expand_paths` + `walk_directory`. The frontend
+  `useImageImport` no longer filters by extension on drop —
+  directories and unsupported files are handled cleanly by the Rust
+  command (directories get expanded; unsupported files get reported
+  in `skipped`). Empty workbench drag hint updated to mention
+  folders.
+
+Validation: `pnpm build`: clean. `cargo test --workspace`: 75/75.
+`pnpm check:ui-overflow`: no overflow at 1280×800 or 1440×900.
+
 ### 3.F — Next bundle candidates (no sprint pin, sized to pick cold)
 
 Numbered for cross-referencing with the audit (`B*` are real-bug
