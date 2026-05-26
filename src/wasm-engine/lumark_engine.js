@@ -1,6 +1,13 @@
 /* @ts-self-types="./lumark_engine.d.ts" */
 
 /**
+ * Clear the cached overlay image.
+ */
+export function clear_watermark_image() {
+    wasm.clear_watermark_image();
+}
+
+/**
  * Pre-warm the font cache. Optional but nice — call once on
  * app startup so the first real `render_watermark` doesn't pay
  * the (~10 ms) font-parse cost.
@@ -48,6 +55,36 @@ export function render_watermark(source_rgba, width, height, config_json) {
 }
 
 /**
+ * Render visible text watermark AND optional image overlay in
+ * one pass. Returns RGBA bytes ready for `putImageData`.
+ *
+ * `image_wm_config_json` can be an empty string to skip the
+ * image overlay (backward compatible with callers that only
+ * have text).
+ * @param {Uint8Array} source_rgba
+ * @param {number} width
+ * @param {number} height
+ * @param {string} visible_config_json
+ * @param {string} image_wm_config_json
+ * @returns {Uint8Array}
+ */
+export function render_watermark_v2(source_rgba, width, height, visible_config_json, image_wm_config_json) {
+    const ptr0 = passArray8ToWasm0(source_rgba, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ptr1 = passStringToWasm0(visible_config_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len1 = WASM_VECTOR_LEN;
+    const ptr2 = passStringToWasm0(image_wm_config_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len2 = WASM_VECTOR_LEN;
+    const ret = wasm.render_watermark_v2(ptr0, len0, width, height, ptr1, len1, ptr2, len2);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v4 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    return v4;
+}
+
+/**
  * Install optional Inter Bold bytes into the WASM font cache.
  *
  * Native export can discover `Inter-Bold.ttf` from the resources
@@ -62,6 +99,26 @@ export function set_latin_bold_font(bytes) {
     const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
     const len0 = WASM_VECTOR_LEN;
     const ret = wasm.set_latin_bold_font(ptr0, len0);
+    if (ret[1]) {
+        throw takeFromExternrefTable0(ret[0]);
+    }
+}
+
+/**
+ * Store a decoded RGBA overlay image in the WASM-side cache.
+ *
+ * The frontend decodes the logo via Canvas2D (faster than
+ * shipping a PNG decoder into WASM) and passes raw RGBA bytes
+ * here. The image is reused across `render_watermark_v2` calls
+ * until replaced or cleared.
+ * @param {Uint8Array} rgba_bytes
+ * @param {number} width
+ * @param {number} height
+ */
+export function set_watermark_image(rgba_bytes, width, height) {
+    const ptr0 = passArray8ToWasm0(rgba_bytes, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.set_watermark_image(ptr0, len0, width, height);
     if (ret[1]) {
         throw takeFromExternrefTable0(ret[0]);
     }

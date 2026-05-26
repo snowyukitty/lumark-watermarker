@@ -85,7 +85,7 @@ use serde::{Deserialize, Serialize};
 /// frontend duplicate of this constant is needed.
 pub const REFERENCE_EDGE: f32 = 1000.0;
 
-fn scale_to_image(slider: u32, image_w: u32, image_h: u32) -> u32 {
+pub fn scale_to_image(slider: u32, image_w: u32, image_h: u32) -> u32 {
     let short = image_w.min(image_h) as f32;
     let scaled = (slider as f32) * (short / REFERENCE_EDGE);
     scaled.round().max(1.0) as u32

@@ -1,0 +1,14 @@
+[package]
+name = "lumark-cli"
+version = "0.1.0"
+edition = "2021"
+description = "CLI for batch image watermarking — text + logo overlay."
+
+[[bin]]
+name = "lumark"
+path = "src/main.rs"
+
+[dependencies]
+lumark-engine = { path = "../engine" }
+image = { workspace = true }
+clap = { version = "4", features = ["derive"] }

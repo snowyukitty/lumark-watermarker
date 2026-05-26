@@ -1,5 +1,6 @@
 import React from "react";
 import { VisibleWatermarkPanel } from "../watermark/VisibleWatermarkPanel";
+import { ImageWatermarkPanel } from "../watermark/ImageWatermarkPanel";
 import { InvisibleWatermarkPanel } from "../watermark/InvisibleWatermarkPanel";
 import { useT } from "../../lib/i18n";
 
@@ -14,6 +15,7 @@ export const Inspector: React.FC = () => {
 
       <div className="scroll-y min-h-0 flex-1">
         <VisibleWatermarkPanel />
+        <ImageWatermarkPanel />
         <InvisibleWatermarkPanel />
       </div>
     </aside>

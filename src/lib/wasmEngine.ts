@@ -11,12 +11,15 @@
 
 import init, {
   init_fonts,
-  render_watermark,
+  render_watermark_v2,
   set_latin_bold_font,
+  set_watermark_image,
+  clear_watermark_image,
 } from "../wasm-engine/lumark_engine.js";
 import { loadOptionalLatinBoldFont } from "./tauri";
 
 let readyPromise: Promise<void> | null = null;
+let engineReady = false;
 
 /**
  * Resolve when the WASM module is loaded and the embedded font
@@ -33,38 +36,63 @@ export function ensureEngineReady(): Promise<void> {
         set_latin_bold_font(new Uint8Array(boldBytes));
       }
     } catch (e) {
-      // Optional font parity must never block the editor. If the
-      // command is unavailable (plain browser dev) or the drop-in is
-      // invalid, both sides still have the synthetic-bold fallback.
       console.warn(
         "[lumark] optional Inter Bold was not loaded for WASM preview",
         e
       );
     }
     init_fonts();
+    engineReady = true;
   })();
   return readyPromise;
 }
 
+export function isEngineReady(): boolean {
+  return engineReady;
+}
+
 /**
- * Render the watermark for one preview frame, in-webview, with
- * zero IPC. Synchronous after `ensureEngineReady()` has
- * resolved.
+ * Store a decoded RGBA overlay image in the WASM engine cache.
+ * Called once when the user picks a logo file; reused across
+ * renders until replaced or cleared.
  *
- * `sourceRgba` is the canvas pixel buffer from a Canvas2D
- * `getImageData(...).data` call. `width × height` must match
- * `sourceRgba.length / 4`. `configJson` is the serialized
- * `VisibleWatermarkConfig` (camelCase keys — the Rust side
- * deserializes via serde with `rename_all = "camelCase"`).
+ * No-op if the engine hasn't been initialized yet — the image
+ * will be loaded when the panel's effect re-runs after init.
+ */
+export function setWasmWatermarkImage(
+  rgbaBytes: Uint8Array,
+  width: number,
+  height: number
+): void {
+  if (!engineReady) return;
+  set_watermark_image(rgbaBytes, width, height);
+}
+
+/** Clear the cached overlay image. No-op before engine init. */
+export function clearWasmWatermarkImage(): void {
+  if (!engineReady) return;
+  clear_watermark_image();
+}
+
+/**
+ * Render text watermark + optional image overlay in one pass.
+ * Synchronous after `ensureEngineReady()` has resolved.
  *
- * Returns the rendered RGBA bytes, same shape, ready for
- * `putImageData`.
+ * `imageWmConfigJson` can be `""` to skip the image overlay
+ * (backward compat with text-only usage).
  */
 export function renderWatermarkInWasm(
   sourceRgba: Uint8Array,
   width: number,
   height: number,
-  configJson: string
+  visibleConfigJson: string,
+  imageWmConfigJson: string = ""
 ): Uint8Array {
-  return render_watermark(sourceRgba, width, height, configJson);
+  return render_watermark_v2(
+    sourceRgba,
+    width,
+    height,
+    visibleConfigJson,
+    imageWmConfigJson
+  );
 }

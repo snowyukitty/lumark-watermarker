@@ -293,10 +293,10 @@ large batches — gate behind a setting.
 
 ### 3.C — After Milestone C (and the EXIF / WebP work)
 
-**C1. Image watermark (PNG / SVG logo) (P0 for portfolio users).**
-New `VisibleConfig.logoPath?` + a placement that allows mixing text
-+ image. Engine needs a `composite_logo` step. UI: an image picker
-in the Style section.
+**C1. Image watermark (PNG / SVG logo) — SHIPPED (2026-05-27).**
+Implemented as `ImageWatermarkConfig` + `image_overlay.rs` engine
+module. GUI panel in Inspector + CLI via `lumark-cli` crate.
+Supports opacity, scale, 9-grid positioning, proportional scaling.
 
 **C2. Tile / repeat mode (P1 for verification users).**
 Diagonal repeated watermark for sensitive documents. Engine renders
@@ -313,10 +313,10 @@ A `Map<imagePath, Partial<VisibleConfig>>` override layer. The
 strip needs a small "edited" pill. The inspector switches to
 override mode when an image with overrides is selected.
 
-**C5. CLI mode (P2 for power users).**
-`lumark watermark --input <path|folder> --preset <id> --tokens
-purpose=X,date=Y --out <folder>`. The engine is already split
-correctly; this is a thin `clap`-based binary.
+**C5. CLI mode — SHIPPED (2026-05-27).**
+`lumark-cli` crate (`crates/cli`). Supports `--overlay` (image
+watermark) and `--text` (visible text) with full positioning,
+scale, opacity, format options. `cargo run -p lumark-cli -- --help`.
 
 **C6. EXIF-aware filename tokens (P2, after EXIF work).**
 `{date_taken}`, `{camera}`, `{lens}`. Requires reading EXIF in

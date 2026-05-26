@@ -29,6 +29,7 @@ use std::path::Path;
 use tauri::ipc::Channel;
 
 use lumark_engine::fonts::Fonts;
+use lumark_engine::image_overlay::{render_image_overlay, ImageWatermarkConfig};
 use lumark_engine::{
     export::{build_output_path, encode_to_path},
     visible::render,
@@ -72,11 +73,11 @@ fn log_line(msg: &str) {
 pub fn process_batch(
     image_paths: Vec<String>,
     visible_config: VisibleConfig,
+    image_watermark_config: ImageWatermarkConfig,
+    image_watermark_path: Option<String>,
     export_config: ExportConfig,
     on_progress: Channel<BatchProgress>,
 ) -> Vec<ProcessingResult> {
-    // Catch any panic inside the command so an unexpected crash becomes
-    // a per-image error string instead of a silently-aborted webview.
     let original_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(|info| {
         let msg = format!("RUST PANIC in process_batch: {info}");
@@ -87,6 +88,8 @@ pub fn process_batch(
         run_batch(
             image_paths.clone(),
             visible_config,
+            image_watermark_config,
+            image_watermark_path,
             export_config,
             on_progress,
         )
@@ -112,21 +115,24 @@ pub fn process_batch(
 fn run_batch(
     image_paths: Vec<String>,
     visible_config: VisibleConfig,
+    image_watermark_config: ImageWatermarkConfig,
+    image_watermark_path: Option<String>,
     export_config: ExportConfig,
     on_progress: Channel<BatchProgress>,
 ) -> Vec<ProcessingResult> {
     let total = image_paths.len();
     let mut results = Vec::with_capacity(total);
 
+    let has_text = !visible_config.visible_mark_text.trim().is_empty();
+    let has_image_wm = image_watermark_config.enabled && image_watermark_path.is_some();
+
     log_line(&format!(
-        "process_batch INVOKED: {total} image(s), format={:?}, out_dir={:?}, text={:?}",
+        "process_batch INVOKED: {total} image(s), format={:?}, out_dir={:?}, text={:?}, image_overlay={}",
         export_config.format, export_config.output_dir, visible_config.visible_mark_text,
+        if has_image_wm { "yes" } else { "no" },
     ));
 
-    // Pre-flight: output_dir must exist and be a directory. Use
-    // std::fs::metadata so the actual OS error (permission denied, path
-    // not UTF-8, network unreachable) is surfaced — not just a vague
-    // "doesn't exist".
+    // Pre-flight: output_dir must exist and be a directory.
     if export_config.output_dir.trim().is_empty() {
         let msg = "Output directory is not selected.".to_string();
         log_line(&format!("ABORT pre-flight: {msg}"));
@@ -152,14 +158,39 @@ fn run_batch(
         Ok(_) => { /* it's a directory — proceed */ }
     }
 
-    // Pre-flight: text must not be empty.
-    if visible_config.visible_mark_text.trim().is_empty() {
-        let msg = "Visible watermark text is empty. Enter some text first.".to_string();
+    // Pre-flight: at least one watermark must be active.
+    if !has_text && !has_image_wm {
+        let msg = "No watermark configured. Add text or enable image overlay.".to_string();
         log_line(&format!("ABORT pre-flight: {msg}"));
         return fail_all(&image_paths, &msg);
     }
 
-    // Load fonts.
+    // Load overlay image once if enabled.
+    let overlay_image = if has_image_wm {
+        let path = image_watermark_path.as_deref().unwrap();
+        log_line(&format!("loading overlay image: {path}"));
+        match image::open(path) {
+            Ok(img) => {
+                let rgba = img.to_rgba8();
+                log_line(&format!(
+                    "overlay loaded: {}×{} px",
+                    rgba.width(),
+                    rgba.height()
+                ));
+                Some(rgba)
+            }
+            Err(e) => {
+                let msg = format!("Cannot open overlay image: {e}");
+                log_line(&format!("ABORT overlay load: {msg}"));
+                return fail_all(&image_paths, &msg);
+            }
+        }
+    } else {
+        None
+    };
+
+    // Load fonts (only needed when text watermark is active, but
+    // load unconditionally for simplicity — Fonts::load() is cheap).
     let fonts = match Fonts::load() {
         Ok(f) => f,
         Err(e) => {
@@ -168,28 +199,41 @@ fn run_batch(
         }
     };
 
-    // Resolve regular + optional bold font for this text once.
-    let font = match fonts.font_for(&visible_config.visible_mark_text) {
-        Ok(f) => f,
-        Err(e) => {
-            log_line(&format!("ABORT font_for: {e}"));
-            return fail_all(&image_paths, &e);
-        }
+    let (font, bold_font) = if has_text {
+        let f = match fonts.font_for(&visible_config.visible_mark_text) {
+            Ok(f) => f,
+            Err(e) => {
+                log_line(&format!("ABORT font_for: {e}"));
+                return fail_all(&image_paths, &e);
+            }
+        };
+        let bf = fonts.bold_font_for(&visible_config.visible_mark_text);
+        log_line(&format!(
+            "fonts: regular={}, bold={}",
+            "Inter (variable, regular axis)",
+            if bf.is_some() {
+                "Inter-Bold.ttf (true bold; mirrored into WASM preview)"
+            } else {
+                "synthetic (2-pass offset)"
+            },
+        ));
+        (Some(f), bf)
+    } else {
+        (None, None)
     };
-    let bold_font = fonts.bold_font_for(&visible_config.visible_mark_text);
-    log_line(&format!(
-        "fonts: regular={}, bold={}",
-        "Inter (variable, regular axis)",
-        if bold_font.is_some() {
-            "Inter-Bold.ttf (true bold; mirrored into WASM preview)"
-        } else {
-            "synthetic (2-pass offset)"
-        },
-    ));
 
     for (i, image_path) in image_paths.iter().enumerate() {
         log_line(&format!("[{}/{}] processing: {image_path}", i + 1, total));
-        let result = process_one(image_path, &visible_config, &export_config, font, bold_font);
+        let result = process_one(
+            image_path,
+            &visible_config,
+            has_text,
+            &image_watermark_config,
+            overlay_image.as_ref(),
+            &export_config,
+            font,
+            bold_font,
+        );
         if result.success {
             log_line(&format!(
                 "[{}/{}] OK: wrote {}",
@@ -221,14 +265,15 @@ fn run_batch(
     results
 }
 
-/// Process one image through the full pipeline — open → render → build
-/// output path → encode. Returns a `ProcessingResult` with `success`
-/// and `output_path` set on success, or an `error` string on failure.
+/// Process one image: open → image overlay → text render → encode.
 fn process_one(
     image_path: &str,
     visible_config: &VisibleConfig,
+    has_text: bool,
+    image_wm_config: &ImageWatermarkConfig,
+    overlay_image: Option<&image::RgbaImage>,
     export_config: &ExportConfig,
-    font: &ab_glyph::FontVec,
+    font: Option<&ab_glyph::FontVec>,
     bold_font: Option<&ab_glyph::FontVec>,
 ) -> ProcessingResult {
     let source = match image::open(image_path) {
@@ -242,17 +287,40 @@ fn process_one(
             };
         }
     };
-    let rendered = match render(&source, visible_config, font, bold_font) {
-        Ok(img) => img,
-        Err(e) => {
+
+    let mut canvas = source.to_rgba8();
+
+    // Step 1: image overlay (logo/signature) — composited first so
+    // text sits on top.
+    if let Some(overlay) = overlay_image {
+        if let Err(e) = render_image_overlay(&mut canvas, overlay, image_wm_config) {
             return ProcessingResult {
                 source_path: image_path.to_string(),
                 output_path: String::new(),
                 success: false,
-                error: Some(format!("Render failed: {e}")),
+                error: Some(format!("Image overlay failed: {e}")),
             };
         }
+    }
+
+    // Step 2: text watermark.
+    let rendered = if has_text {
+        let text_source = image::DynamicImage::ImageRgba8(canvas);
+        match render(&text_source, visible_config, font.unwrap(), bold_font) {
+            Ok(img) => img,
+            Err(e) => {
+                return ProcessingResult {
+                    source_path: image_path.to_string(),
+                    output_path: String::new(),
+                    success: false,
+                    error: Some(format!("Text render failed: {e}")),
+                };
+            }
+        }
+    } else {
+        canvas
     };
+
     let out_path =
         match build_output_path(Path::new(image_path), export_config, export_config.format) {
             Ok(p) => p,
@@ -305,6 +373,10 @@ mod tests {
     use lumark_engine::export::{FilenameRule, OutputFormat};
     use lumark_engine::visible::WatermarkPosition;
 
+    fn no_image_wm() -> ImageWatermarkConfig {
+        ImageWatermarkConfig::default()
+    }
+
     #[test]
     fn process_one_writes_a_file_end_to_end() {
         let dir = std::env::temp_dir().join("lumark-batch-test");
@@ -339,8 +411,11 @@ mod tests {
         let result = process_one(
             &src_path.to_string_lossy(),
             &visible_cfg,
+            true,
+            &no_image_wm(),
+            None,
             &export_cfg,
-            &font,
+            Some(&font),
             None,
         );
 
@@ -376,6 +451,9 @@ mod tests {
                 margin: 4,
                 ..Default::default()
             },
+            true,
+            &no_image_wm(),
+            None,
             &ExportConfig {
                 output_dir: "Z:\\definitely\\does\\not\\exist".to_string(),
                 format: OutputFormat::Png,
@@ -384,7 +462,7 @@ mod tests {
                 filename_rule: FilenameRule::OriginalLumark,
                 filename_custom: String::new(),
             },
-            &font,
+            Some(&font),
             None,
         );
 
@@ -429,14 +507,59 @@ mod tests {
             let r = process_one(
                 &src_path.to_string_lossy(),
                 &visible_cfg,
+                true,
+                &no_image_wm(),
+                None,
                 &export_cfg,
-                &font,
+                Some(&font),
                 None,
             );
             assert!(r.success, "format {fmt:?} failed: {:?}", r.error);
             assert!(std::path::Path::new(&r.output_path).exists());
-            // Each format must clean up after itself for the next iteration.
             std::fs::remove_file(&r.output_path).ok();
         }
+    }
+
+    #[test]
+    fn process_one_with_image_overlay_only() {
+        let dir = std::env::temp_dir().join("lumark-overlay-test");
+        std::fs::create_dir_all(&dir).unwrap();
+        let src_path = dir.join("source.png");
+        RgbaImage::from_pixel(800, 600, Rgba([255, 255, 255, 255]))
+            .save(&src_path)
+            .unwrap();
+
+        let out_dir = dir.join("out-overlay");
+        std::fs::create_dir_all(&out_dir).unwrap();
+
+        let overlay = RgbaImage::from_pixel(50, 50, Rgba([255, 0, 0, 255]));
+        let iw_config = ImageWatermarkConfig {
+            enabled: true,
+            opacity: 100,
+            scale: 100,
+            position: WatermarkPosition::BottomRight,
+            margin: 10,
+        };
+        let export_cfg = ExportConfig {
+            output_dir: out_dir.to_string_lossy().into_owned(),
+            format: OutputFormat::Png,
+            quality: 100,
+            preserve_exif: false,
+            filename_rule: FilenameRule::OriginalLumark,
+            filename_custom: String::new(),
+        };
+
+        let r = process_one(
+            &src_path.to_string_lossy(),
+            &VisibleConfig::default(),
+            false,
+            &iw_config,
+            Some(&overlay),
+            &export_cfg,
+            None,
+            None,
+        );
+        assert!(r.success, "overlay-only export failed: {:?}", r.error);
+        assert!(std::path::Path::new(&r.output_path).exists());
     }
 }

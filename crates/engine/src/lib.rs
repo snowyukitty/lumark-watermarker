@@ -9,11 +9,13 @@
 //! filename / file I/O concerns); WASM consumers don't need it.
 
 pub mod fonts;
+pub mod image_overlay;
 pub mod visible;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub mod export;
 
+pub use image_overlay::ImageWatermarkConfig;
 pub use visible::{VisibleConfig, WatermarkPosition};
 
 #[cfg(not(target_arch = "wasm32"))]

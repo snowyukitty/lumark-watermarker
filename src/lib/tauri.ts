@@ -8,6 +8,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import type {
   ImageItem,
   VisibleWatermarkConfig,
+  ImageWatermarkConfig,
   ExportConfig,
   ProcessingResult,
   WatermarkPreset,
@@ -74,15 +75,14 @@ export async function revealInOs(path: string): Promise<void> {
 }
 
 /**
- * Process a batch of images. Reports per-image progress via `onProgress`
- * (a Tauri Channel) and returns the full `ProcessingResult[]` once done.
- *
- * Hidden-mark text is intentionally not passed — invisible embed lands
- * with Milestone C. Frontend should surface that to the user.
+ * Process a batch of images through the visible + image-overlay
+ * watermark pipeline.
  */
 export async function processBatch(
   imagePaths: string[],
   visibleConfig: VisibleWatermarkConfig,
+  imageWatermarkConfig: ImageWatermarkConfig,
+  imageWatermarkPath: string | null,
   exportConfig: ExportConfig,
   onProgress?: (p: BatchProgress) => void
 ): Promise<ProcessingResult[]> {
@@ -93,6 +93,8 @@ export async function processBatch(
   return invoke<ProcessingResult[]>("process_batch", {
     imagePaths,
     visibleConfig,
+    imageWatermarkConfig,
+    imageWatermarkPath: imageWatermarkPath || null,
     exportConfig,
     onProgress: channel,
   });
@@ -126,6 +128,25 @@ export async function renderPresetPreview(
  */
 export async function loadOptionalLatinBoldFont(): Promise<number[] | null> {
   return invoke<number[] | null>("load_optional_latin_bold_font");
+}
+
+/** Result of loading a watermark overlay image from disk. */
+export interface WatermarkImageBytes {
+  rgba: number[];
+  width: number;
+  height: number;
+}
+
+/**
+ * Load and decode an image file to raw RGBA bytes for the WASM
+ * overlay cache. Decodes on the Rust side so the frontend doesn't
+ * need to handle format detection. Returns null if the path is
+ * invalid or the file can't be decoded.
+ */
+export async function loadWatermarkImageBytes(
+  path: string
+): Promise<WatermarkImageBytes> {
+  return invoke<WatermarkImageBytes>("load_watermark_image_bytes", { path });
 }
 
 // --- Cache management ---

@@ -16,17 +16,18 @@ export type ExportEligibility =
  * Pure check: can the user start an export right now?
  *
  * - At least one image loaded
- * - Visible watermark text is non-empty after trim
+ * - At least one watermark active (visible text non-empty OR image overlay enabled)
  * - Output directory is selected
  */
 export function checkEligibility(
   imageCount: number,
   visibleMarkText: string,
+  imageWatermarkEnabled: boolean,
   outputDir: string
 ): ExportEligibility {
   if (imageCount === 0) return { ok: false, reasonKey: "export.needImages" };
-  if (!visibleMarkText.trim())
-    return { ok: false, reasonKey: "export.needText" };
+  if (!visibleMarkText.trim() && !imageWatermarkEnabled)
+    return { ok: false, reasonKey: "export.needWatermark" };
   if (!outputDir.trim())
     return { ok: false, reasonKey: "export.needFolder" };
   return { ok: true };
@@ -48,6 +49,8 @@ function shortenFolder(p: string): string {
 export function useExport() {
   const images = useLumarkStore((s) => s.images);
   const visibleConfig = useLumarkStore((s) => s.visibleConfig);
+  const imageWatermarkConfig = useLumarkStore((s) => s.imageWatermarkConfig);
+  const logoPath = useLumarkStore((s) => s.logoPath);
   const exportConfig = useLumarkStore((s) => s.exportConfig);
   const startExportRun = useLumarkStore((s) => s.startExportRun);
   const updateExportProgress = useLumarkStore((s) => s.updateExportProgress);
@@ -59,6 +62,7 @@ export function useExport() {
   const eligibility = checkEligibility(
     images.length,
     visibleConfig.visibleMarkText,
+    imageWatermarkConfig.enabled,
     exportConfig.outputDir
   );
 
@@ -71,6 +75,8 @@ export function useExport() {
       const results = await processBatch(
         paths,
         visibleConfig,
+        imageWatermarkConfig,
+        imageWatermarkConfig.enabled && logoPath ? logoPath : null,
         exportConfig,
         (p) => updateExportProgress(p)
       );
@@ -132,6 +138,8 @@ export function useExport() {
     exportRun.active,
     images,
     visibleConfig,
+    imageWatermarkConfig,
+    logoPath,
     exportConfig,
     startExportRun,
     updateExportProgress,

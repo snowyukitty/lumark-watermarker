@@ -1,6 +1,6 @@
 mod commands;
 
-use commands::{batch, cache, fonts, images, preset_previews, reveal};
+use commands::{batch, cache, fonts, images, preset_previews, reveal, watermark_image};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -14,6 +14,7 @@ pub fn run() {
             fonts::load_optional_latin_bold_font,
             cache::cache_info,
             cache::clear_cache,
+            watermark_image::load_watermark_image_bytes,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Lumark");

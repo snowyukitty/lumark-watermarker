@@ -157,6 +157,7 @@ export const PreviewCanvas: React.FC = () => {
   const selectedPath = useLumarkStore((s) => s.selectedImagePath);
   const images = useLumarkStore((s) => s.images);
   const config = useLumarkStore((s) => s.visibleConfig);
+  const imageWmConfig = useLumarkStore((s) => s.imageWatermarkConfig);
   const setConfig = useLumarkStore((s) => s.setVisibleConfig);
   const t = useT();
 
@@ -372,6 +373,7 @@ export const PreviewCanvas: React.FC = () => {
   // user's most recent state — never a stale snapshot.
   const renderInputsRef = useRef<{
     config: typeof config;
+    imageWmConfig: typeof imageWmConfig;
     renderBuffer: RenderBuffer;
     wasmReady: boolean;
   } | null>(null);
@@ -379,11 +381,9 @@ export const PreviewCanvas: React.FC = () => {
 
   useLayoutEffect(() => {
     renderInputsRef.current = renderBuffer
-      ? { config, renderBuffer, wasmReady }
+      ? { config, imageWmConfig, renderBuffer, wasmReady }
       : null;
 
-    // Frame already pending — its callback will read the latest
-    // inputs from the ref. Nothing else to do here.
     if (frameIdRef.current !== null) return;
     if (!wasmReady || !renderBuffer || !canvasRef.current) return;
 
@@ -402,7 +402,8 @@ export const PreviewCanvas: React.FC = () => {
           inputs.renderBuffer.data,
           inputs.renderBuffer.width,
           inputs.renderBuffer.height,
-          JSON.stringify(inputs.config)
+          JSON.stringify(inputs.config),
+          JSON.stringify(inputs.imageWmConfig)
         );
         const id = new ImageData(
           new Uint8ClampedArray(out.buffer, out.byteOffset, out.byteLength),
@@ -415,7 +416,7 @@ export const PreviewCanvas: React.FC = () => {
         setRenderError(e instanceof Error ? e.message : String(e));
       }
     });
-  }, [wasmReady, renderBuffer, config]);
+  }, [wasmReady, renderBuffer, config, imageWmConfig]);
 
   // Cancel any in-flight frame on unmount so we don't reach into a
   // dead canvas. Per-effect cleanup is intentionally NOT used —

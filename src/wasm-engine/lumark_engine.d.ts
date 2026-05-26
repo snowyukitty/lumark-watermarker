@@ -2,6 +2,11 @@
 /* eslint-disable */
 
 /**
+ * Clear the cached overlay image.
+ */
+export function clear_watermark_image(): void;
+
+/**
  * Pre-warm the font cache. Optional but nice — call once on
  * app startup so the first real `render_watermark` doesn't pay
  * the (~10 ms) font-parse cost.
@@ -27,6 +32,16 @@ export function init_fonts(): void;
 export function render_watermark(source_rgba: Uint8Array, width: number, height: number, config_json: string): Uint8Array;
 
 /**
+ * Render visible text watermark AND optional image overlay in
+ * one pass. Returns RGBA bytes ready for `putImageData`.
+ *
+ * `image_wm_config_json` can be an empty string to skip the
+ * image overlay (backward compatible with callers that only
+ * have text).
+ */
+export function render_watermark_v2(source_rgba: Uint8Array, width: number, height: number, visible_config_json: string, image_wm_config_json: string): Uint8Array;
+
+/**
  * Install optional Inter Bold bytes into the WASM font cache.
  *
  * Native export can discover `Inter-Bold.ttf` from the resources
@@ -38,13 +53,26 @@ export function render_watermark(source_rgba: Uint8Array, width: number, height:
  */
 export function set_latin_bold_font(bytes: Uint8Array): void;
 
+/**
+ * Store a decoded RGBA overlay image in the WASM-side cache.
+ *
+ * The frontend decodes the logo via Canvas2D (faster than
+ * shipping a PNG decoder into WASM) and passes raw RGBA bytes
+ * here. The image is reused across `render_watermark_v2` calls
+ * until replaced or cleared.
+ */
+export function set_watermark_image(rgba_bytes: Uint8Array, width: number, height: number): void;
+
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
+    readonly clear_watermark_image: () => void;
     readonly init_fonts: () => [number, number];
     readonly render_watermark: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
+    readonly render_watermark_v2: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number, number];
     readonly set_latin_bold_font: (a: number, b: number) => [number, number];
+    readonly set_watermark_image: (a: number, b: number, c: number, d: number) => [number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __externref_table_dealloc: (a: number) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;

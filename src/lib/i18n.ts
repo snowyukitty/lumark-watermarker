@@ -62,6 +62,19 @@ const en: Dict = {
   "inspector.position": "Position",
   "inspector.margin": "Margin",
 
+  // Image watermark (logo/signature overlay)
+  "imageWm.title": "Image overlay",
+  "imageWm.enable": "Enable image overlay",
+  "imageWm.enableHint": "Composites a logo or signature image onto every export.",
+  "imageWm.chooseLogo": "Choose image…",
+  "imageWm.removeLogo": "Remove",
+  "imageWm.scale": "Scale",
+  "imageWm.opacity": "Opacity",
+  "imageWm.position": "Position",
+  "imageWm.margin": "Margin",
+  "imageWm.noLogo": "No image selected",
+  "imageWm.logoLoaded": "Logo loaded",
+
   // Hidden mark (beta)
   "hidden.title": "Hidden mark",
   "hidden.metaBeta": "Beta · not embedded yet",
@@ -88,6 +101,7 @@ const en: Dict = {
   // Export flow
   "export.needImages": "Load at least one image to export.",
   "export.needText": "Add visible watermark text first.",
+  "export.needWatermark": "Add text or enable image overlay first.",
   "export.needFolder": "Pick an output folder first.",
   "export.summary": "{ok} of {total} succeeded",
   "export.progress": "{current} of {total}",
@@ -340,6 +354,19 @@ const ja: Dict = {
   "inspector.position": "位置",
   "inspector.margin": "余白",
 
+  // Image watermark
+  "imageWm.title": "画像オーバーレイ",
+  "imageWm.enable": "画像オーバーレイを有効化",
+  "imageWm.enableHint": "すべての書き出し画像にロゴや署名画像を合成します。",
+  "imageWm.chooseLogo": "画像を選択…",
+  "imageWm.removeLogo": "削除",
+  "imageWm.scale": "スケール",
+  "imageWm.opacity": "不透明度",
+  "imageWm.position": "位置",
+  "imageWm.margin": "余白",
+  "imageWm.noLogo": "画像未選択",
+  "imageWm.logoLoaded": "ロゴを読み込みました",
+
   // Hidden mark (beta)
   "hidden.title": "非表示透かし",
   "hidden.metaBeta": "Beta · まだ書き込まれません",
@@ -366,6 +393,7 @@ const ja: Dict = {
   // Export flow
   "export.needImages": "書き出すには画像を 1 枚以上読み込んでください。",
   "export.needText": "まず表示透かしのテキストを入力してください。",
+  "export.needWatermark": "テキストを入力するか、画像オーバーレイを有効にしてください。",
   "export.needFolder": "先に出力フォルダを選択してください。",
   "export.summary": "{ok} / {total} 件成功",
   "export.progress": "{current} / {total}",
@@ -618,6 +646,19 @@ const zhTW: Dict = {
   "inspector.position": "位置",
   "inspector.margin": "邊距",
 
+  // Image watermark
+  "imageWm.title": "圖片浮水印",
+  "imageWm.enable": "啟用圖片浮水印",
+  "imageWm.enableHint": "將 Logo 或簽名圖片合成到每張匯出的圖片上。",
+  "imageWm.chooseLogo": "選擇圖片…",
+  "imageWm.removeLogo": "移除",
+  "imageWm.scale": "縮放",
+  "imageWm.opacity": "不透明度",
+  "imageWm.position": "位置",
+  "imageWm.margin": "邊距",
+  "imageWm.noLogo": "尚未選擇圖片",
+  "imageWm.logoLoaded": "已載入 Logo",
+
   // Hidden mark (beta)
   "hidden.title": "隱藏浮水印",
   "hidden.metaBeta": "Beta · 尚未真正寫入",
@@ -644,6 +685,7 @@ const zhTW: Dict = {
   // Export flow
   "export.needImages": "請先載入至少一張圖片再匯出。",
   "export.needText": "請先輸入可見浮水印的文字。",
+  "export.needWatermark": "請先輸入文字或啟用圖片浮水印。",
   "export.needFolder": "請先選擇輸出資料夾。",
   "export.summary": "{ok} / {total} 張成功",
   "export.progress": "{current} / {total}",
@@ -890,6 +932,19 @@ const zhCN: Dict = {
   "inspector.position": "位置",
   "inspector.margin": "边距",
 
+  // Image watermark
+  "imageWm.title": "图片水印",
+  "imageWm.enable": "启用图片水印",
+  "imageWm.enableHint": "将 Logo 或签名图片合成到每张导出的图片上。",
+  "imageWm.chooseLogo": "选择图片…",
+  "imageWm.removeLogo": "移除",
+  "imageWm.scale": "缩放",
+  "imageWm.opacity": "不透明度",
+  "imageWm.position": "位置",
+  "imageWm.margin": "边距",
+  "imageWm.noLogo": "尚未选择图片",
+  "imageWm.logoLoaded": "已载入 Logo",
+
   // Hidden mark (beta)
   "hidden.title": "隐藏水印",
   "hidden.metaBeta": "Beta · 尚未真正写入",
@@ -916,6 +971,7 @@ const zhCN: Dict = {
   // Export flow
   "export.needImages": "请先载入至少一张图片再导出。",
   "export.needText": "请先输入可见水印的文字。",
+  "export.needWatermark": "请先输入文字或启用图片水印。",
   "export.needFolder": "请先选择输出文件夹。",
   "export.summary": "{ok} / {total} 张成功",
   "export.progress": "{current} / {total}",

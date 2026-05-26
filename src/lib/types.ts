@@ -85,6 +85,20 @@ export interface VisibleWatermarkConfig {
   strokeOpacity: number;
 }
 
+// --- Image Watermark (Logo/Signature Overlay) Configuration ---
+export interface ImageWatermarkConfig {
+  /** Whether image overlay is enabled */
+  enabled: boolean;
+  /** Overlay opacity 0-100 */
+  opacity: number;
+  /** Scale as percentage of natural size at REFERENCE_EDGE (1-200) */
+  scale: number;
+  /** Position on 9-grid, or free Custom anchor */
+  position: WatermarkPosition;
+  /** Margin from edge (ignored for Custom anchor) */
+  margin: number;
+}
+
 // --- Invisible Watermark Configuration ---
 export type InvisibleWatermarkMode = "embed" | "extract";
 

@@ -18,21 +18,15 @@
 use ab_glyph::FontVec;
 use image::{DynamicImage, RgbaImage};
 use lumark_engine::fonts::Fonts;
+use lumark_engine::image_overlay::{render_image_overlay, ImageWatermarkConfig};
 use lumark_engine::visible::render;
 use lumark_engine::VisibleConfig;
 use std::cell::RefCell;
 use wasm_bindgen::prelude::*;
 
-// Thread-local font cache. WASM is single-threaded, so a
-// thread-local + RefCell is the right primitive — no Mutex
-// needed, no locking cost. `Fonts::load()` is the only thing
-// in the engine that allocates significant bytes (Inter
-// Variable ≈ 700 KB + NotoSansTC ≈ 5.7 MB after the OFL bundle
-// is decoded). Loading on every render would be wasteful; load
-// once, reuse forever. The optional Inter Bold drop-in is injected
-// from the native side once during frontend bootstrap, if present.
 thread_local! {
     static FONTS: RefCell<Option<Fonts>> = RefCell::new(None);
+    static WATERMARK_IMAGE: RefCell<Option<RgbaImage>> = RefCell::new(None);
 }
 
 fn with_fonts<F, R>(f: F) -> Result<R, String>
@@ -139,4 +133,115 @@ pub fn set_latin_bold_font(bytes: &[u8]) -> Result<(), JsValue> {
 #[wasm_bindgen]
 pub fn init_fonts() -> Result<(), JsValue> {
     with_fonts(|_| ()).map_err(|e| JsValue::from_str(&e))
+}
+
+/// Store a decoded RGBA overlay image in the WASM-side cache.
+///
+/// The frontend decodes the logo via Canvas2D (faster than
+/// shipping a PNG decoder into WASM) and passes raw RGBA bytes
+/// here. The image is reused across `render_watermark_v2` calls
+/// until replaced or cleared.
+#[wasm_bindgen]
+pub fn set_watermark_image(
+    rgba_bytes: &[u8],
+    width: u32,
+    height: u32,
+) -> Result<(), JsValue> {
+    let expected = (width as usize)
+        .checked_mul(height as usize)
+        .and_then(|n| n.checked_mul(4))
+        .ok_or_else(|| JsValue::from_str("Overlay dimensions overflow"))?;
+    if rgba_bytes.len() != expected {
+        return Err(JsValue::from_str(&format!(
+            "Overlay RGBA buffer mismatch: got {} bytes, expected {} ({}×{}×4)",
+            rgba_bytes.len(),
+            expected,
+            width,
+            height,
+        )));
+    }
+    let img = RgbaImage::from_raw(width, height, rgba_bytes.to_vec())
+        .ok_or_else(|| JsValue::from_str("Could not construct RgbaImage for overlay"))?;
+    WATERMARK_IMAGE.with(|cell| *cell.borrow_mut() = Some(img));
+    Ok(())
+}
+
+/// Clear the cached overlay image.
+#[wasm_bindgen]
+pub fn clear_watermark_image() {
+    WATERMARK_IMAGE.with(|cell| *cell.borrow_mut() = None);
+}
+
+/// Render visible text watermark AND optional image overlay in
+/// one pass. Returns RGBA bytes ready for `putImageData`.
+///
+/// `image_wm_config_json` can be an empty string to skip the
+/// image overlay (backward compatible with callers that only
+/// have text).
+#[wasm_bindgen]
+pub fn render_watermark_v2(
+    source_rgba: &[u8],
+    width: u32,
+    height: u32,
+    visible_config_json: &str,
+    image_wm_config_json: &str,
+) -> Result<Vec<u8>, JsValue> {
+    let expected_len = (width as usize)
+        .checked_mul(height as usize)
+        .and_then(|n| n.checked_mul(4))
+        .ok_or_else(|| JsValue::from_str("Image dimensions overflow"))?;
+    if source_rgba.len() != expected_len {
+        return Err(JsValue::from_str(&format!(
+            "RGBA buffer size mismatch: got {} bytes, expected {} ({} × {} × 4)",
+            source_rgba.len(),
+            expected_len,
+            width,
+            height
+        )));
+    }
+
+    let visible_config: VisibleConfig = serde_json::from_str(visible_config_json)
+        .map_err(|e| JsValue::from_str(&format!("Invalid visible config JSON: {e}")))?;
+
+    let image_wm_config: Option<ImageWatermarkConfig> = if image_wm_config_json.is_empty() {
+        None
+    } else {
+        Some(
+            serde_json::from_str(image_wm_config_json)
+                .map_err(|e| JsValue::from_str(&format!("Invalid image watermark config JSON: {e}")))?,
+        )
+    };
+
+    let buf = RgbaImage::from_raw(width, height, source_rgba.to_vec())
+        .ok_or_else(|| JsValue::from_str("Could not construct RgbaImage from buffer"))?;
+    let source = DynamicImage::ImageRgba8(buf);
+    let mut canvas = source.to_rgba8();
+
+    // Step 1: image overlay (logo/signature) — composited first so
+    // text sits on top for readability.
+    if let Some(ref iw_cfg) = image_wm_config {
+        if iw_cfg.enabled {
+            WATERMARK_IMAGE.with(|cell| {
+                if let Some(ref overlay) = *cell.borrow() {
+                    let _ = render_image_overlay(&mut canvas, overlay, iw_cfg);
+                }
+            });
+        }
+    }
+
+    // Step 2: text watermark.
+    let has_text = !visible_config.visible_mark_text.trim().is_empty();
+    if has_text {
+        let text_source = DynamicImage::ImageRgba8(canvas);
+        let rendered = with_fonts(|fonts| {
+            let font = fonts.font_for(&visible_config.visible_mark_text)?;
+            let bold_font = fonts.bold_font_for(&visible_config.visible_mark_text);
+            render(&text_source, &visible_config, font, bold_font)
+        })
+        .map_err(|e| JsValue::from_str(&e))?
+        .map_err(|e| JsValue::from_str(&e))?;
+        return Ok(rendered.into_raw());
+    }
+
+    Ok(canvas.into_raw())
 }

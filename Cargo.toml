@@ -4,6 +4,7 @@ members = [
     "src-tauri",
     "crates/engine",
     "crates/engine-wasm",
+    "crates/cli",
 ]
 
 # Workspace-wide dep versions to keep native + wasm consumers

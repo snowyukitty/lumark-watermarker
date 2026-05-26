@@ -19,6 +19,7 @@ import { persist, createJSONStorage } from "zustand/middleware";
 import type {
   ImageItem,
   VisibleWatermarkConfig,
+  ImageWatermarkConfig,
   InvisibleWatermarkConfig,
   ExportConfig,
   ProcessingResult,
@@ -54,6 +55,14 @@ export const defaultVisibleConfig: VisibleWatermarkConfig = {
   strokeWidth: 0,
   strokeColor: "#000000",
   strokeOpacity: 100,
+};
+
+const defaultImageWatermarkConfig: ImageWatermarkConfig = {
+  enabled: false,
+  opacity: 80,
+  scale: 100,
+  position: "bottom-right",
+  margin: 24,
 };
 
 const defaultInvisibleConfig: InvisibleWatermarkConfig = {
@@ -131,6 +140,17 @@ function sanitizeVisibleConfig(value: unknown): VisibleWatermarkConfig {
     strokeWidth: asNumber(raw.strokeWidth, defaultVisibleConfig.strokeWidth),
     strokeColor: asString(raw.strokeColor, defaultVisibleConfig.strokeColor),
     strokeOpacity: asNumber(raw.strokeOpacity, defaultVisibleConfig.strokeOpacity),
+  };
+}
+
+function sanitizeImageWatermarkConfig(value: unknown): ImageWatermarkConfig {
+  const raw = isRecord(value) ? value : {};
+  return {
+    ...defaultImageWatermarkConfig,
+    enabled: asBoolean(raw.enabled, defaultImageWatermarkConfig.enabled),
+    opacity: asNumber(raw.opacity, defaultImageWatermarkConfig.opacity),
+    scale: asNumber(raw.scale, defaultImageWatermarkConfig.scale),
+    margin: asNumber(raw.margin, defaultImageWatermarkConfig.margin),
   };
 }
 
@@ -228,6 +248,8 @@ function mergePersistedState(
     settings: sanitizeSettings(persisted.settings),
     exportConfig: sanitizeExportConfig(persisted.exportConfig),
     visibleConfig: sanitizeVisibleConfig(persisted.visibleConfig),
+    imageWatermarkConfig: sanitizeImageWatermarkConfig(persisted.imageWatermarkConfig),
+    logoPath: asString(persisted.logoPath, ""),
     invisibleConfig: sanitizeInvisibleConfig(persisted.invisibleConfig),
     tokenValues: sanitizeTokenValues(persisted.tokenValues),
     recentImagePaths: sanitizeRecentImagePaths(persisted.recentImagePaths),
@@ -258,6 +280,15 @@ interface LumarkStore {
   // Visible watermark
   visibleConfig: VisibleWatermarkConfig;
   setVisibleConfig: (config: Partial<VisibleWatermarkConfig>) => void;
+
+  // Image watermark (logo/signature overlay)
+  imageWatermarkConfig: ImageWatermarkConfig;
+  setImageWatermarkConfig: (config: Partial<ImageWatermarkConfig>) => void;
+
+  // Path to the logo file on disk (persisted so the logo reloads on restart).
+  // Transient bytes are managed by the WASM engine and PreviewCanvas.
+  logoPath: string;
+  setLogoPath: (path: string) => void;
 
   // Invisible watermark
   invisibleConfig: InvisibleWatermarkConfig;
@@ -331,6 +362,8 @@ type PersistedSlice = Pick<
   | "settings"
   | "exportConfig"
   | "visibleConfig"
+  | "imageWatermarkConfig"
+  | "logoPath"
   | "invisibleConfig"
   | "tokenValues"
   | "recentImagePaths"
@@ -413,6 +446,17 @@ export const useLumarkStore = create<LumarkStore>()(
           visibleConfig: { ...state.visibleConfig, ...config },
         })),
 
+      // --- Image Watermark (persisted) ---
+      imageWatermarkConfig: defaultImageWatermarkConfig,
+      setImageWatermarkConfig: (config) =>
+        set((state) => ({
+          imageWatermarkConfig: { ...state.imageWatermarkConfig, ...config },
+        })),
+
+      // --- Logo path (persisted) ---
+      logoPath: "",
+      setLogoPath: (path) => set({ logoPath: path }),
+
       // --- Invisible Watermark (persisted) ---
       invisibleConfig: defaultInvisibleConfig,
       setInvisibleConfig: (config) =>
@@ -460,6 +504,8 @@ export const useLumarkStore = create<LumarkStore>()(
           settings: { ...defaultSettings, language: detectLanguage() },
           exportConfig: defaultExportConfig,
           visibleConfig: defaultVisibleConfig,
+          imageWatermarkConfig: defaultImageWatermarkConfig,
+          logoPath: "",
           invisibleConfig: defaultInvisibleConfig,
           tokenValues: getDefaultTokenValues(),
           recentImagePaths: [],
@@ -542,6 +588,8 @@ export const useLumarkStore = create<LumarkStore>()(
         settings: state.settings,
         exportConfig: state.exportConfig,
         visibleConfig: state.visibleConfig,
+        imageWatermarkConfig: state.imageWatermarkConfig,
+        logoPath: state.logoPath,
         invisibleConfig: state.invisibleConfig,
         tokenValues: state.tokenValues,
         recentImagePaths: state.recentImagePaths,
