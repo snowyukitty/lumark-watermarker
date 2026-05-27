@@ -259,6 +259,9 @@ function mergePersistedState(
     invisibleConfig: sanitizeInvisibleConfig(persisted.invisibleConfig),
     tokenValues: sanitizeTokenValues(persisted.tokenValues),
     recentImagePaths: sanitizeRecentImagePaths(persisted.recentImagePaths),
+    recentColors: Array.isArray(persisted.recentColors)
+      ? (persisted.recentColors as unknown[]).filter((c): c is string => typeof c === "string").slice(0, 6)
+      : [],
     stripCollapsed: asBoolean(persisted.stripCollapsed, currentState.stripCollapsed),
   };
 }
@@ -332,6 +335,10 @@ interface LumarkStore {
   setSidebarPanel: (panel: SidebarPanel) => void;
   setDragging: (dragging: boolean) => void;
 
+  // Recent colors (persisted, up to 6)
+  recentColors: string[];
+  pushRecentColor: (hex: string) => void;
+
   // Persisted: whether the workspace thumbnail strip is collapsed to a rail.
   stripCollapsed: boolean;
   setStripCollapsed: (collapsed: boolean) => void;
@@ -373,6 +380,7 @@ type PersistedSlice = Pick<
   | "invisibleConfig"
   | "tokenValues"
   | "recentImagePaths"
+  | "recentColors"
   | "stripCollapsed"
 >;
 
@@ -562,6 +570,19 @@ export const useLumarkStore = create<LumarkStore>()(
       setSidebarPanel: (panel) => set({ sidebarPanel: panel }),
       setDragging: (dragging) => set({ isDragging: dragging }),
 
+      // --- Recent colors (persisted) ---
+      recentColors: [],
+      pushRecentColor: (hex) =>
+        set((state) => {
+          const norm = hex.toLowerCase();
+          const recent = state.recentColors.filter(
+            (c) => c.toLowerCase() !== norm
+          );
+          recent.unshift(hex);
+          while (recent.length > 6) recent.pop();
+          return { recentColors: recent };
+        }),
+
       // --- Strip collapsed (persisted across sessions) ---
       stripCollapsed: false,
       setStripCollapsed: (collapsed) => set({ stripCollapsed: collapsed }),
@@ -599,6 +620,7 @@ export const useLumarkStore = create<LumarkStore>()(
         invisibleConfig: state.invisibleConfig,
         tokenValues: state.tokenValues,
         recentImagePaths: state.recentImagePaths,
+        recentColors: state.recentColors,
         stripCollapsed: state.stripCollapsed,
       }),
     }

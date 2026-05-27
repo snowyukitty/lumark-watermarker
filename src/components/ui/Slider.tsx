@@ -7,6 +7,8 @@ interface SliderProps {
   min: number;
   max: number;
   step?: number;
+  /** When set, holding Shift while dragging snaps to this increment. */
+  shiftSnap?: number;
   unit?: string;
   disabled?: boolean;
   onChange: (value: number) => void;
@@ -19,6 +21,7 @@ export const Slider: React.FC<SliderProps> = ({
   min,
   max,
   step = 1,
+  shiftSnap,
   unit = "",
   disabled = false,
   onChange,
@@ -28,9 +31,13 @@ export const Slider: React.FC<SliderProps> = ({
 
   const handleChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
-      onChange(Number(e.target.value));
+      let v = Number(e.target.value);
+      if (shiftSnap && e.nativeEvent instanceof MouseEvent && e.nativeEvent.shiftKey) {
+        v = Math.round(v / shiftSnap) * shiftSnap;
+      }
+      onChange(v);
     },
-    [onChange]
+    [onChange, shiftSnap]
   );
 
   return (

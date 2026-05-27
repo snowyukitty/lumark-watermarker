@@ -162,12 +162,63 @@ const Palette: React.FC<PaletteProps> = ({ active, onPick, label }) => {
   );
 };
 
+const RecentColors: React.FC<{
+  colors: string[];
+  active: string;
+  onPick: (hex: string) => void;
+}> = ({ colors, active, onPick }) => {
+  if (colors.length === 0) return null;
+  const norm = normalizeHex(active);
+  return (
+    <div className="flex items-center gap-1.5">
+      {colors.map((c, i) => {
+        const selected = normalizeHex(c) === norm;
+        return (
+          <button
+            key={`${c}-${i}`}
+            type="button"
+            onClick={() => onPick(c)}
+            title={c.toUpperCase()}
+            className={cn(
+              "h-5 w-5 shrink-0 rounded-[var(--r-2)] transition-transform hover:scale-110",
+              selected &&
+                "outline outline-2 outline-[hsl(var(--color-ink))] outline-offset-[1px]"
+            )}
+            style={{
+              background: c,
+              boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.1)",
+            }}
+          />
+        );
+      })}
+    </div>
+  );
+};
+
 export const VisibleWatermarkPanel: React.FC = () => {
   const config = useLumarkStore((s) => s.visibleConfig);
   const setConfig = useLumarkStore((s) => s.setVisibleConfig);
+  const recentColors = useLumarkStore((s) => s.recentColors);
+  const pushRecentColor = useLumarkStore((s) => s.pushRecentColor);
   const t = useT();
   const isCustom = isCustomPosition(config.position);
   const strokeOn = config.strokeWidth > 0;
+
+  const handleColorChange = useCallback(
+    (c: string) => {
+      setConfig({ color: c });
+      pushRecentColor(c);
+    },
+    [setConfig, pushRecentColor]
+  );
+
+  const handleStrokeColorChange = useCallback(
+    (c: string) => {
+      setConfig({ strokeColor: c });
+      pushRecentColor(c);
+    },
+    [setConfig, pushRecentColor]
+  );
 
   return (
     <div className="flex min-w-0 flex-col">
@@ -195,13 +246,19 @@ export const VisibleWatermarkPanel: React.FC = () => {
           <ColorField
             label={t("inspector.color")}
             value={config.color}
-            onChange={(c) => setConfig({ color: c })}
+            onChange={handleColorChange}
           />
 
           <Palette
             active={config.color}
-            onPick={(c) => setConfig({ color: c })}
+            onPick={handleColorChange}
             label={t("inspector.palette")}
+          />
+
+          <RecentColors
+            colors={recentColors}
+            active={config.color}
+            onPick={handleColorChange}
           />
 
           <Slider
@@ -218,6 +275,7 @@ export const VisibleWatermarkPanel: React.FC = () => {
             value={config.rotation}
             min={-180}
             max={180}
+            shiftSnap={15}
             unit="°"
             onChange={(v) => setConfig({ rotation: v })}
           />
@@ -252,13 +310,19 @@ export const VisibleWatermarkPanel: React.FC = () => {
           <ColorField
             label={t("inspector.strokeColor")}
             value={config.strokeColor}
-            onChange={(c) => setConfig({ strokeColor: c })}
+            onChange={handleStrokeColorChange}
           />
 
           <Palette
             active={config.strokeColor}
-            onPick={(c) => setConfig({ strokeColor: c })}
+            onPick={handleStrokeColorChange}
             label={t("inspector.palette")}
+          />
+
+          <RecentColors
+            colors={recentColors}
+            active={config.strokeColor}
+            onPick={handleStrokeColorChange}
           />
 
           <Slider

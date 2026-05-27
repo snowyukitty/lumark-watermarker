@@ -1,51 +1,18 @@
-import React, { useCallback, useState } from "react";
-import { convertFileSrc } from "@tauri-apps/api/core";
+import React, { useCallback } from "react";
 import { cn } from "../../lib/utils";
 import { useLumarkStore } from "../../lib/store";
 import { formatFileSize } from "../../lib/utils";
 import { useImageImport } from "./useImageImport";
 import { useT } from "../../lib/i18n";
+import { WatermarkedThumb } from "./WatermarkedThumb";
 import {
   ChevronLeft,
   ChevronRight,
-  ImageOff,
   Plus,
   Trash2,
   Upload,
   X,
 } from "lucide-react";
-
-/**
- * 48-px square thumbnail. `object-contain` so the entire image is
- * visible — for a watermarking tool the user needs to identify which
- * file they're picking, and a center-cropped square hides edges. If
- * the cached thumbnail JPG is missing for any reason, a placeholder
- * icon is shown instead of a broken-image icon.
- */
-const Thumb: React.FC<{ src?: string; alt: string; size?: number }> = ({
-  src,
-  alt,
-  size,
-}) => {
-  const [failed, setFailed] = useState(false);
-  if (!src || failed) {
-    return (
-      <div className="flex h-full w-full items-center justify-center bg-[hsl(var(--color-surface-3))] text-[hsl(var(--color-text-4))]">
-        <ImageOff size={size ?? 14} strokeWidth={1.6} />
-      </div>
-    );
-  }
-  return (
-    <img
-      src={convertFileSrc(src)}
-      alt={alt}
-      className="block h-full w-full object-contain"
-      loading="lazy"
-      draggable={false}
-      onError={() => setFailed(true)}
-    />
-  );
-};
 
 export const Workspace: React.FC = () => {
   const images = useLumarkStore((s) => s.images);
@@ -116,7 +83,7 @@ export const Workspace: React.FC = () => {
                         "outline outline-2 outline-[hsl(var(--color-ink))] outline-offset-[-2px]"
                     )}
                   >
-                    <Thumb src={img.thumbnailPath} alt={img.name} size={12} />
+                    <WatermarkedThumb thumbnailPath={img.thumbnailPath} alt={img.name} size={12} />
                   </button>
                 </li>
               );
@@ -206,7 +173,7 @@ export const Workspace: React.FC = () => {
                         "outline outline-2 outline-[hsl(var(--color-ink))] outline-offset-[-2px]"
                     )}
                   >
-                    <Thumb src={img.thumbnailPath} alt={img.name} />
+                    <WatermarkedThumb thumbnailPath={img.thumbnailPath} alt={img.name} />
                   </div>
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <p
