@@ -195,6 +195,50 @@ pub fn encode_to_path(
     Ok(())
 }
 
+/// Encode an RGBA image to an in-memory buffer and return its size.
+/// Used for honest file-size estimates without writing to disk.
+pub fn encode_to_memory_size(
+    image: &RgbaImage,
+    format: OutputFormat,
+    quality: u32,
+) -> Result<u64, String> {
+    let mut buf: Vec<u8> = Vec::new();
+    match format {
+        OutputFormat::Png => {
+            image
+                .write_with_encoder(image::codecs::png::PngEncoder::new(&mut buf))
+                .map_err(|e| format!("PNG encode failed: {e}"))?;
+        }
+        OutputFormat::Jpg => {
+            let mut rgb = image::RgbImage::new(image.width(), image.height());
+            for (x, y, p) in image.enumerate_pixels() {
+                let a = p.0[3] as f32 / 255.0;
+                let r = (p.0[0] as f32 * a + 255.0 * (1.0 - a)).round() as u8;
+                let g = (p.0[1] as f32 * a + 255.0 * (1.0 - a)).round() as u8;
+                let b = (p.0[2] as f32 * a + 255.0 * (1.0 - a)).round() as u8;
+                rgb.put_pixel(x, y, image::Rgb([r, g, b]));
+            }
+            let q = quality.clamp(1, 100) as u8;
+            let encoder = JpegEncoder::new_with_quality(&mut buf, q);
+            encoder
+                .write_image(
+                    rgb.as_raw(),
+                    rgb.width(),
+                    rgb.height(),
+                    image::ExtendedColorType::Rgb8,
+                )
+                .map_err(|e| format!("JPG encode failed: {e}"))?;
+        }
+        OutputFormat::Webp => {
+            let dyn_img = image::DynamicImage::ImageRgba8(image.clone());
+            dyn_img
+                .write_to(&mut std::io::Cursor::new(&mut buf), ImageFormat::WebP)
+                .map_err(|e| format!("WebP encode failed: {e}"))?;
+        }
+    }
+    Ok(buf.len() as u64)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1,5 +1,6 @@
 pub mod batch;
 pub mod cache;
+pub mod estimate;
 pub mod extract;
 pub mod fonts;
 pub mod images;

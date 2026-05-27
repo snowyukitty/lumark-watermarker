@@ -1,6 +1,6 @@
-import React, { useCallback, useMemo } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLumarkStore } from "../../lib/store";
-import { openFolderDialog, revealInOs } from "../../lib/tauri";
+import { openFolderDialog, revealInOs, estimateFileSize } from "../../lib/tauri";
 import { useExport } from "../../lib/useExport";
 import { Select } from "../ui/Select";
 import { Slider } from "../ui/Slider";
@@ -8,7 +8,7 @@ import { Input } from "../ui/Input";
 import { Switch } from "../ui/Switch";
 import { Button } from "../ui/Button";
 import { useT } from "../../lib/i18n";
-import { cn } from "../../lib/utils";
+import { cn, formatFileSize } from "../../lib/utils";
 import type { OutputFormat, FilenameRule } from "../../lib/types";
 import {
   AlertTriangle,
@@ -66,6 +66,24 @@ export const OutputPage: React.FC = () => {
     invisibleConfig.enabled &&
     invisibleConfig.mode === "embed" &&
     invisibleConfig.hiddenMarkText.trim().length > 0;
+
+  const [sizeEstimate, setSizeEstimate] = useState<number | null>(null);
+  const estimateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const firstImagePath = images.length > 0 ? images[0].path : null;
+
+  useEffect(() => {
+    setSizeEstimate(null);
+    if (!firstImagePath) return;
+    if (estimateTimerRef.current) clearTimeout(estimateTimerRef.current);
+    estimateTimerRef.current = setTimeout(() => {
+      estimateFileSize(firstImagePath, config.format, config.quality)
+        .then((bytes) => setSizeEstimate(bytes))
+        .catch(() => setSizeEstimate(null));
+    }, 500);
+    return () => {
+      if (estimateTimerRef.current) clearTimeout(estimateTimerRef.current);
+    };
+  }, [firstImagePath, config.format, config.quality]);
 
   const isQualityDisabled =
     config.format === "png" || config.format === "webp";
@@ -204,6 +222,11 @@ export const OutputPage: React.FC = () => {
                 disabled={isQualityDisabled}
                 onChange={(v) => setConfig({ quality: v })}
               />
+              {sizeEstimate !== null && (
+                <p className="t-num mt-2 text-[11px] text-[hsl(var(--color-text-2))]">
+                  {t("output.sizeEstimate", { size: formatFileSize(sizeEstimate) })}
+                </p>
+              )}
               {config.format === "webp" && (
                 <p className="t-meta mt-2 text-[11px]">
                   {t("output.webpLossless")}

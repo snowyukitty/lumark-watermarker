@@ -177,6 +177,24 @@ export async function clearCache(): Promise<number> {
   return invoke<number>("clear_cache");
 }
 
+// --- File-size estimation ---
+
+/**
+ * Estimate the output file size by encoding one image to a memory
+ * buffer at the given format and quality. Returns bytes.
+ */
+export async function estimateFileSize(
+  imagePath: string,
+  format: string,
+  quality: number
+): Promise<number> {
+  return invoke<number>("estimate_file_size", {
+    imagePath,
+    format,
+    quality,
+  });
+}
+
 // --- Watermark profiles ---
 
 export interface WatermarkProfile {

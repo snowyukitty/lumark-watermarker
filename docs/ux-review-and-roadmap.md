@@ -678,24 +678,17 @@ the focus is shipping the v0.1 installer.
 
 ---
 
-## 4. Open questions for the maintainer
+## 4. Open questions (all resolved)
 
-1. **Are we OK adding image-watermark support before Milestone C?**
-   The brief says "visible text watermark" for B; logo watermark is
-   a natural B.5 / B.6, but it's scope creep if you'd rather invest
-   in C first.
+1. **Image watermark before Milestone C?** → Yes. C1 shipped
+   (2026-05-27) as `ImageWatermarkConfig` + `image_overlay.rs`.
 
-2. **Per-image overrides vs single global config.**
-   The current model is "one watermark for the whole batch". Some
-   users will want per-image adjustments. We can keep the single
-   global config and let per-image overrides be a power-user opt-in,
-   or we can model every image as having its own config from day
-   one. Worth deciding before B.3 lands.
+2. **Per-image overrides vs single global config?** → Opt-in
+   per-image. C4 shipped (2026-05-27) with a Global / Per-image
+   toggle in the Inspector.
 
-3. **CLI mode priority.**
-   A CLI binary opens up scripting (CI watermark pipelines) and
-   matches ImageMagick's reach. But it doubles the test surface.
-   Park it or schedule it?
+3. **CLI mode priority?** → Shipped. C5 as `lumark-cli` crate
+   (2026-05-27).
 
 4. **Where do we draw the line vs becoming "Lightroom Lite"?**
    Drag-to-position + image watermark + tile + per-image overrides

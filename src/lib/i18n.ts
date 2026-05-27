@@ -215,6 +215,7 @@ const en: Dict = {
     "Load images in the workspace to see what will be exported.",
   "output.readyQueued":
     "{count} {imageWord} queued · {format} · {filename}",
+  "output.sizeEstimate": "Estimated ~{size} per image",
   "output.formatPng": "PNG",
   "output.formatJpg": "JPG",
   "output.formatWebp": "WebP",
@@ -549,6 +550,7 @@ const ja: Dict = {
     "ワークスペースに画像を読み込むと、書き出される内容が表示されます。",
   "output.readyQueued":
     "{count}{imageWord} を準備 · {format} · {filename}",
+  "output.sizeEstimate": "推定 〜{size} / 画像",
   "output.formatPng": "PNG",
   "output.formatJpg": "JPG",
   "output.formatWebp": "WebP",
@@ -875,6 +877,7 @@ const zhTW: Dict = {
     "請先在工作區載入圖片,以查看將會匯出的內容。",
   "output.readyQueued":
     "已準備 {count} {imageWord} · {format} · {filename}",
+  "output.sizeEstimate": "預估每張約 {size}",
   "output.formatPng": "PNG",
   "output.formatJpg": "JPG",
   "output.formatWebp": "WebP",
@@ -1199,6 +1202,7 @@ const zhCN: Dict = {
     "请先在工作区载入图片,以查看将会导出的内容。",
   "output.readyQueued":
     "已准备 {count} {imageWord} · {format} · {filename}",
+  "output.sizeEstimate": "预估每张约 {size}",
   "output.formatPng": "PNG",
   "output.formatJpg": "JPG",
   "output.formatWebp": "WebP",
