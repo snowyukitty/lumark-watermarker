@@ -260,12 +260,19 @@ backwards-compat deserialization).
   ships the font + `OFL.txt` with packaged builds.
 - A3 in `docs/ux-review-and-roadmap.md` marked shipped.
 
-### Milestone C — Not started
+### Milestone C — Shipped (LSB steganography)
 
-- PNG-only invisible-watermark LSB prototype: embed + extract, CRC,
-  capacity check, round-trip tests.
-- Real embed of `hiddenMarkText` (currently configuration-only and
-  separate from `visibleMarkText`).
+- `crates/engine/src/steganography.rs`: `lsb_embed`, `lsb_extract`,
+  `lsb_capacity`. Magic header `LMSG`, sequential R/G/B LSB scan,
+  3 bits/pixel. 7 unit tests (including PNG roundtrip survival and
+  JPEG destruction documentation).
+- Batch pipeline embeds when `invisibleConfig.enabled && mode ===
+  "embed"` with non-empty text. Output format forced to PNG.
+- `extract_hidden_mark` Tauri command for extraction.
+- Frontend panel: embed mode (text + capacity + PNG-only notice),
+  extract mode (file picker + result display).
+- All "Milestone C" / "Beta" strings replaced with real LSB
+  descriptions across all 4 locales.
 
 ## Development Commands
 
@@ -277,7 +284,7 @@ pnpm build:exe                      # one-shot: wasm:build + NSIS installer
                                     # writes <repo>/target/release/bundle/nsis/Lumark_*.exe
                                     # (~15 MiB) and prints the absolute path + sha256
 cd src-tauri ; cargo check          # type-check the Rust side
-cargo test --workspace              # 83 / 83 currently pass
+cargo test --workspace              # 89 / 89 currently pass
 pnpm check:ui-overflow              # headless 1280×800 + 1440×900 layout check
 ```
 
@@ -304,7 +311,7 @@ official RC / final builds.
 - `pnpm install --frozen-lockfile` passes.
 - `pnpm wasm:build` passes.
 - `pnpm build` passes.
-- `cargo test --workspace` passes — **83 / 83**.
+- `cargo test --workspace` passes — **89 / 89**.
 - `pnpm qa:image` passes.
 - `pnpm check:ui-overflow` clean at 1280×800 and 1440×900.
 - `pnpm tauri build --bundles nsis` passes (15.3 MiB NSIS installer).

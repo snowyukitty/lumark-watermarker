@@ -63,7 +63,9 @@ export const OutputPage: React.FC = () => {
   const { eligibility, startExport, exportRun } = useExport();
 
   const hiddenMarkPresent =
-    invisibleConfig.enabled && invisibleConfig.hiddenMarkText.trim().length > 0;
+    invisibleConfig.enabled &&
+    invisibleConfig.mode === "embed" &&
+    invisibleConfig.hiddenMarkText.trim().length > 0;
 
   const isQualityDisabled =
     config.format === "png" || config.format === "webp";

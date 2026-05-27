@@ -75,28 +75,34 @@ const en: Dict = {
   "imageWm.noLogo": "No image selected",
   "imageWm.logoLoaded": "Logo loaded",
 
-  // Hidden mark (beta)
+  // Hidden mark (LSB steganography)
   "hidden.title": "Hidden mark",
-  "hidden.metaBeta": "Beta · not embedded yet",
+  "hidden.metaLsb": "LSB · PNG only",
   "hidden.about":
-    "Stores a separate hiddenMarkText value. Real embed/extract arrives in Milestone C.",
+    "Embeds invisible text data in image pixels using LSB steganography. Only survives lossless formats (PNG). Destroyed by JPEG/lossy WebP.",
   "hidden.enable": "Enable hidden mark",
-  "hidden.enableHint": "Configuration only in v0.1.",
+  "hidden.enableHint": "Embeds text in pixel data during export. Output is forced to PNG.",
   "hidden.mode": "Mode",
   "hidden.modeEmbed": "Embed",
   "hidden.modeExtract": "Extract",
   "hidden.text": "Hidden text",
   "hidden.textPlaceholder": "Text to embed invisibly…",
   "hidden.textHint": "Independent from the visible watermark text.",
-  "hidden.extractNotice":
-    "Extraction is not yet implemented. The workflow is configured here in advance.",
+  "hidden.pngNotice":
+    "Hidden mark requires lossless encoding. Output will be saved as PNG regardless of your format setting.",
+  "hidden.extractChoose": "Choose image…",
+  "hidden.extractButton": "Extract",
+  "hidden.extractResult": "Extracted text",
+  "hidden.extractEmpty": "No hidden message found in this image.",
+  "hidden.extractError": "Extraction failed: {error}",
+  "hidden.capacity": "Capacity: ~{bytes} characters",
 
   // Action bar
   "action.image": "image",
   "action.images": "images",
   "action.export": "Export",
   "action.exporting": "Exporting…",
-  "action.exportComing": "Hidden mark embed ships with Milestone C",
+  "action.exportComing": "Enable hidden mark in the Inspector to embed invisible text",
 
   // Export flow
   "export.needImages": "Load at least one image to export.",
@@ -106,7 +112,7 @@ const en: Dict = {
   "export.summary": "{ok} of {total} succeeded",
   "export.progress": "{current} of {total}",
   "export.hiddenMarkNote":
-    "Hidden mark text is stored but not embedded — embedding lands in Milestone C.",
+    "Hidden mark is enabled — output will be saved as PNG to preserve LSB data.",
   "export.successOne": "Wrote {path}",
   "export.failedOne": "Failed",
   "export.openFolder": "Reveal folder",
@@ -237,7 +243,7 @@ const en: Dict = {
   "settings.experimentalHint":
     "Shown early. Stays off until the implementation is real.",
   "settings.invisibleLabel": "Invisible watermark processing",
-  "settings.invisibleHint": "Real embed/extract arrives with Milestone C.",
+  "settings.invisibleHint": "LSB steganography embeds hidden text in PNG pixels.",
   "settings.shortcuts": "Keyboard shortcuts",
   "settings.shortcutsHint":
     "Ignored while typing in a form field. Use the primary modifier for your platform.",
@@ -367,28 +373,34 @@ const ja: Dict = {
   "imageWm.noLogo": "画像未選択",
   "imageWm.logoLoaded": "ロゴを読み込みました",
 
-  // Hidden mark (beta)
+  // Hidden mark (LSB steganography)
   "hidden.title": "非表示透かし",
-  "hidden.metaBeta": "Beta · まだ書き込まれません",
+  "hidden.metaLsb": "LSB · PNG のみ",
   "hidden.about":
-    "hiddenMarkText を独立して保存します。実際の埋め込み/抽出は Milestone C で実装予定です。",
+    "LSB ステガノグラフィで画像のピクセルに非表示テキストを埋め込みます。可逆形式（PNG）でのみ保持されます。JPEG / 非可逆 WebP では失われます。",
   "hidden.enable": "非表示透かしを有効化",
-  "hidden.enableHint": "v0.1 では設定のみ保持されます。",
+  "hidden.enableHint": "書き出し時にピクセルデータにテキストを埋め込みます。出力は PNG に強制されます。",
   "hidden.mode": "モード",
   "hidden.modeEmbed": "埋め込み",
   "hidden.modeExtract": "抽出",
   "hidden.text": "非表示テキスト",
   "hidden.textPlaceholder": "見えない形で埋め込む文字…",
   "hidden.textHint": "表示透かしのテキストとは独立しています。",
-  "hidden.extractNotice":
-    "抽出はまだ実装されていません。ここではワークフローのみ準備します。",
+  "hidden.pngNotice":
+    "非表示透かしは可逆エンコーディングが必要です。形式設定にかかわらず、出力は PNG として保存されます。",
+  "hidden.extractChoose": "画像を選択…",
+  "hidden.extractButton": "抽出する",
+  "hidden.extractResult": "抽出テキスト",
+  "hidden.extractEmpty": "この画像に非表示メッセージは見つかりませんでした。",
+  "hidden.extractError": "抽出に失敗: {error}",
+  "hidden.capacity": "容量: 約 {bytes} 文字",
 
   // Action bar
   "action.image": "枚",
   "action.images": "枚",
   "action.export": "書き出す",
   "action.exporting": "書き出し中…",
-  "action.exportComing": "非表示透かしの埋め込みは Milestone C で提供予定",
+  "action.exportComing": "非表示テキストを埋め込むには Inspector で有効化してください",
 
   // Export flow
   "export.needImages": "書き出すには画像を 1 枚以上読み込んでください。",
@@ -398,7 +410,7 @@ const ja: Dict = {
   "export.summary": "{ok} / {total} 件成功",
   "export.progress": "{current} / {total}",
   "export.hiddenMarkNote":
-    "非表示テキストは保持されますが、埋め込みは Milestone C で対応予定です。",
+    "非表示透かしが有効 — LSB データを保持するため出力は PNG として保存されます。",
   "export.successOne": "{path} に書き出しました",
   "export.failedOne": "失敗",
   "export.openFolder": "フォルダを開く",
@@ -535,7 +547,7 @@ const ja: Dict = {
     "先行表示のみ。実装が整うまで無効のままです。",
   "settings.invisibleLabel": "非表示透かしの処理",
   "settings.invisibleHint":
-    "実際の埋め込み/抽出は Milestone C で提供予定です。",
+    "LSB ステガノグラフィで非表示テキストを PNG ピクセルに埋め込みます。",
   "settings.shortcuts": "キーボードショートカット",
   "settings.shortcutsHint":
     "入力欄を編集中は無効になります。プラットフォームの主要修飾キーを使います。",
@@ -659,28 +671,34 @@ const zhTW: Dict = {
   "imageWm.noLogo": "尚未選擇圖片",
   "imageWm.logoLoaded": "已載入 Logo",
 
-  // Hidden mark (beta)
+  // Hidden mark (LSB steganography)
   "hidden.title": "隱藏浮水印",
-  "hidden.metaBeta": "Beta · 尚未真正寫入",
+  "hidden.metaLsb": "LSB · 僅限 PNG",
   "hidden.about":
-    "獨立保存 hiddenMarkText 欄位。真正的嵌入/擷取功能將在 Milestone C 推出。",
+    "使用 LSB 隱寫術將不可見的文字資料嵌入圖片像素中。僅在無損格式（PNG）中保留。JPEG / 有損 WebP 會破壞嵌入資料。",
   "hidden.enable": "啟用隱藏浮水印",
-  "hidden.enableHint": "v0.1 僅作為設定保留。",
+  "hidden.enableHint": "匯出時將文字嵌入像素資料中。輸出強制為 PNG。",
   "hidden.mode": "模式",
   "hidden.modeEmbed": "嵌入",
   "hidden.modeExtract": "擷取",
   "hidden.text": "隱藏文字",
   "hidden.textPlaceholder": "要隱藏寫入的文字…",
   "hidden.textHint": "與可見浮水印文字完全獨立。",
-  "hidden.extractNotice":
-    "擷取功能尚未實作。此面板僅先把流程準備好。",
+  "hidden.pngNotice":
+    "隱藏浮水印需要無損編碼。無論您的格式設定為何，輸出都會儲存為 PNG。",
+  "hidden.extractChoose": "選擇圖片…",
+  "hidden.extractButton": "擷取",
+  "hidden.extractResult": "擷取到的文字",
+  "hidden.extractEmpty": "在此圖片中未找到隱藏訊息。",
+  "hidden.extractError": "擷取失敗：{error}",
+  "hidden.capacity": "容量：約 {bytes} 個字元",
 
   // Action bar
   "action.image": "張圖片",
   "action.images": "張圖片",
   "action.export": "匯出",
   "action.exporting": "正在匯出…",
-  "action.exportComing": "隱藏浮水印嵌入將在 Milestone C 提供",
+  "action.exportComing": "在 Inspector 中啟用隱藏浮水印以嵌入不可見文字",
 
   // Export flow
   "export.needImages": "請先載入至少一張圖片再匯出。",
@@ -690,7 +708,7 @@ const zhTW: Dict = {
   "export.summary": "{ok} / {total} 張成功",
   "export.progress": "{current} / {total}",
   "export.hiddenMarkNote":
-    "隱藏浮水印文字會被保留,但嵌入功能將在 Milestone C 提供。",
+    "隱藏浮水印已啟用 — 輸出將儲存為 PNG 以保留 LSB 資料。",
   "export.successOne": "已寫入 {path}",
   "export.failedOne": "失敗",
   "export.openFolder": "開啟資料夾",
@@ -821,7 +839,7 @@ const zhTW: Dict = {
   "settings.experimentalHint":
     "預先展示,但會等到實作完成才開啟。",
   "settings.invisibleLabel": "隱藏浮水印處理",
-  "settings.invisibleHint": "真正的嵌入/擷取將在 Milestone C 提供。",
+  "settings.invisibleHint": "LSB 隱寫術將隱藏文字嵌入 PNG 像素中。",
   "settings.shortcuts": "鍵盤快捷鍵",
   "settings.shortcutsHint":
     "在輸入欄位內輸入時不會觸發。使用您系統的主要修飾鍵。",
@@ -945,28 +963,34 @@ const zhCN: Dict = {
   "imageWm.noLogo": "尚未选择图片",
   "imageWm.logoLoaded": "已载入 Logo",
 
-  // Hidden mark (beta)
+  // Hidden mark (LSB steganography)
   "hidden.title": "隐藏水印",
-  "hidden.metaBeta": "Beta · 尚未真正写入",
+  "hidden.metaLsb": "LSB · 仅限 PNG",
   "hidden.about":
-    "独立保存 hiddenMarkText 字段。真正的嵌入/提取功能将在 Milestone C 推出。",
+    "使用 LSB 隐写术将不可见的文字数据嵌入图片像素中。仅在无损格式（PNG）中保留。JPEG / 有损 WebP 会破坏嵌入数据。",
   "hidden.enable": "启用隐藏水印",
-  "hidden.enableHint": "v0.1 仅作为设置保留。",
+  "hidden.enableHint": "导出时将文字嵌入像素数据中。输出强制为 PNG。",
   "hidden.mode": "模式",
   "hidden.modeEmbed": "嵌入",
   "hidden.modeExtract": "提取",
   "hidden.text": "隐藏文字",
   "hidden.textPlaceholder": "需要隐藏写入的文字…",
   "hidden.textHint": "与可见水印文字完全独立。",
-  "hidden.extractNotice":
-    "提取功能尚未实现。此面板只先把流程准备好。",
+  "hidden.pngNotice":
+    "隐藏水印需要无损编码。无论您的格式设置如何，输出都会保存为 PNG。",
+  "hidden.extractChoose": "选择图片…",
+  "hidden.extractButton": "提取",
+  "hidden.extractResult": "提取到的文字",
+  "hidden.extractEmpty": "在此图片中未找到隐藏消息。",
+  "hidden.extractError": "提取失败：{error}",
+  "hidden.capacity": "容量：约 {bytes} 个字符",
 
   // Action bar
   "action.image": "张图片",
   "action.images": "张图片",
   "action.export": "导出",
   "action.exporting": "正在导出…",
-  "action.exportComing": "隐藏水印嵌入将在 Milestone C 提供",
+  "action.exportComing": "在 Inspector 中启用隐藏水印以嵌入不可见文字",
 
   // Export flow
   "export.needImages": "请先载入至少一张图片再导出。",
@@ -976,7 +1000,7 @@ const zhCN: Dict = {
   "export.summary": "{ok} / {total} 张成功",
   "export.progress": "{current} / {total}",
   "export.hiddenMarkNote":
-    "隐藏水印文字会被保留,但嵌入功能将在 Milestone C 提供。",
+    "隐藏水印已启用 — 输出将保存为 PNG 以保留 LSB 数据。",
   "export.successOne": "已写入 {path}",
   "export.failedOne": "失败",
   "export.openFolder": "打开文件夹",
@@ -1108,7 +1132,7 @@ const zhCN: Dict = {
   "settings.experimentalHint":
     "提前展示,但会等到实现完成才开启。",
   "settings.invisibleLabel": "隐藏水印处理",
-  "settings.invisibleHint": "真正的嵌入/提取将在 Milestone C 提供。",
+  "settings.invisibleHint": "LSB 隐写术将隐藏文字嵌入 PNG 像素中。",
   "settings.shortcuts": "键盘快捷键",
   "settings.shortcutsHint":
     "在输入框内输入时不会触发。使用您系统的主要修饰键。",

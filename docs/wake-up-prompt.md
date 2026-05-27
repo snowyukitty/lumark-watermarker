@@ -53,7 +53,16 @@ recursively walks directories for supported extensions). **B.13
 precision placement + eyedropper** at `6149bb2` — undo ring buffer
 for Custom anchor (Cmd/Ctrl+Z, last 8 positions), Alt+Arrow
 keyboard nudge (0.5% / 3% with Shift), EyeDropper API pipette
-button on both fill and stroke color fields.
+button on both fill and stroke color fields. **C1+C5 image
+watermark + CLI** at `dfb011d` — image overlay engine module
+(`image_overlay.rs`), WASM `render_watermark_v2` with overlay
+cache, GUI panel in Inspector, batch integration (logo loaded once,
+composited before text), `lumark-cli` crate with clap. **Milestone
+C LSB steganography** — `steganography.rs` engine module with
+`lsb_embed`/`lsb_extract`/`lsb_capacity`, batch pipeline
+integration (forces PNG output), `extract_hidden_mark` Tauri
+command, full frontend panel (embed + extract modes), i18n across
+all 4 locales. 7 new tests.
 
 The release workflow runs the same validation gates as `ci.yml`
 before bundling — so any tag that produces a Windows installer has
@@ -63,20 +72,18 @@ cleared `cargo test --workspace`, `pnpm qa:image`, and
 - pnpm install --frozen-lockfile: pass
 - pnpm wasm:build: pass
 - pnpm build: pass
-- cargo test --workspace: 75 / 75 pass (was 83 pre-B.10; -8 = the
-  deleted live_preview cache-key tests)
+- cargo test --workspace: 89 / 89 pass
 - pnpm qa:image: pass
 - pnpm check:ui-overflow: clean at 1280x800 and 1440x900
 - pnpm tauri build --bundles nsis: last verified 15.3 MiB on rc3
 - GitHub Actions CI on ui-v3-product-flow: pass
-- B.11–B.13 validated: `pnpm build` clean, `cargo test --workspace`
-  75/75, `pnpm check:ui-overflow` clean at both resolutions
 
 Project is now a Cargo workspace:
 
    /              workspace root (Cargo.toml + Cargo.lock)
    /crates/engine        pure watermark engine, dual-target (native + wasm32)
    /crates/engine-wasm   thin wasm-bindgen wrapper
+   /crates/cli           CLI batch tool (lumark-cli)
    /src-tauri            Tauri 2 backend; depends on lumark-engine
    /src                  React frontend; imports the WASM module
    /src/wasm-engine      wasm-pack output (committed to repo)
@@ -146,8 +153,8 @@ approval:
 - Store image paths and metadata, not full-resolution base64.
 - Keep visibleMarkText and hiddenMarkText separate.
 - Tauri commands accept imagePath, not imageId.
-- Invisible watermark stays configuration-only until Milestone C
-  is explicitly approved and started.
+- Invisible watermark uses LSB steganography (PNG-only). Embed
+  forces PNG output; lossy formats destroy the data.
 - EXIF preservation stays disabled in v0.1.
 - WebP stays lossless-only via the image crate.
 - The webview only loads files through the Tauri asset protocol
@@ -184,43 +191,28 @@ image error. PANIC lines = engine bug worth a fix.
 
 DEFAULT NEXT-STEP OPTIONS:
 
-A. B.10.2 precision-placement bundle (recommended). The drag-to-
-   position story landed in B.9 / B.10.1 but is still missing
-   undo, keyboard nudge, and a watermark hover bbox. From
-   docs/ux-review-and-roadmap.md §3.F Bundle 1:
-   - U2 — undo Custom anchor (Cmd/Ctrl+Z, ring buffer of last ~5
-     positions; pure frontend).
-   - U14 — Alt/Shift+arrow keyboard nudge of Custom anchor (pure
-     frontend; ~30 lines).
-   - U3 — watermark bbox hover handle. Needs the engine to expose
-     a `compute_watermark_bbox` WASM export; remember to run
-     `pnpm wasm:build` after the engine edit (the editor preview
-     will lie otherwise).
+A. C2 — Tile / repeat mode. Diagonal repeated watermark for
+   anti-screenshot use cases (the strongest "verification"
+   pattern). Engine renders text once into a tile, then tiles
+   across the canvas at the chosen angle. UI: a switch + spacing
+   slider. Requires engine change + `pnpm wasm:build`.
 
-   Smaller scope: U2 + U14 only (no engine change).
+B. U3 — Watermark hover handle. Dashed outline + 4-corner handles
+   when the canvas is hovered, with cursor:move inside the bbox.
+   Needs the engine to expose `compute_watermark_bbox` WASM
+   export. Remember to run `pnpm wasm:build` after.
 
-A'. B.10.3 license + cache hygiene (Bundle 2). U13 OSS licenses
-    page (SIL OFL compliance for the bundled Noto Sans TC),
-    U9 open/clear cache folder, U7 folder drag-to-import. No
-    engine change.
-
-A''. B.10.4 color picker polish (Bundle 3). U5 eyedropper, recent
-     colors memory. Pure frontend.
-
-B. Remaining release hardening — code signing, macOS packaging /
+C. Remaining release hardening — code signing, macOS packaging /
    notarization, and human installer smoke before sharing a build.
    Windows NSIS packaging, CI, snapshot artifacts on every push,
    release notes, and unsigned artifact upload workflow are
    already in place.
 
-C. Milestone C planning — invisible watermark LSB embed and
-   extract. Requires design first; do NOT start implementation
-   without approval.
+D. B3 — Watermark profiles save/load. Serialize watermark config
+   to JSON files. Power-user feature. No engine change.
 
-See `docs/ux-review-and-roadmap.md` §3.E (just shipped) and §3.F
-(next-bundle candidates with file paths + sizing) before opening
-files. If unclear, pick Option A (or A' / A''); confirm with the
-human which sub-bundle first.
+See `docs/ux-review-and-roadmap.md` §3.F (next-bundle candidates)
+and §3.J (what just shipped) before opening files.
 
 WHEN YOU ARE DONE:
 
@@ -231,8 +223,7 @@ WHEN YOU ARE DONE:
   - branch and commit hash
   - validation results
   - files changed
-  - whether Milestone C was touched (it must not be unless
-    approved)
+  - whether Milestone C (steganography) was modified
   - whether crates/engine/ was changed AND whether you ran
     pnpm wasm:build to refresh the WASM bundle
   - one paragraph on the next reasonable step

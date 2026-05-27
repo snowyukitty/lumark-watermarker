@@ -1,7 +1,5 @@
 /* ============================================================
    Lumark — Tauri IPC Wrappers
-   Milestone B: visible export commands are real.
-   Milestone C: invisible watermark commands remain stubs.
    ============================================================ */
 import { invoke, Channel } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -9,6 +7,7 @@ import type {
   ImageItem,
   VisibleWatermarkConfig,
   ImageWatermarkConfig,
+  InvisibleWatermarkConfig,
   ExportConfig,
   ProcessingResult,
   WatermarkPreset,
@@ -75,14 +74,15 @@ export async function revealInOs(path: string): Promise<void> {
 }
 
 /**
- * Process a batch of images through the visible + image-overlay
- * watermark pipeline.
+ * Process a batch of images through the visible + image-overlay +
+ * invisible (LSB steganography) watermark pipeline.
  */
 export async function processBatch(
   imagePaths: string[],
   visibleConfig: VisibleWatermarkConfig,
   imageWatermarkConfig: ImageWatermarkConfig,
   imageWatermarkPath: string | null,
+  invisibleConfig: InvisibleWatermarkConfig,
   exportConfig: ExportConfig,
   onProgress?: (p: BatchProgress) => void
 ): Promise<ProcessingResult[]> {
@@ -95,6 +95,7 @@ export async function processBatch(
     visibleConfig,
     imageWatermarkConfig,
     imageWatermarkPath: imageWatermarkPath || null,
+    invisibleConfig,
     exportConfig,
     onProgress: channel,
   });
@@ -147,6 +148,16 @@ export async function loadWatermarkImageBytes(
   path: string
 ): Promise<WatermarkImageBytes> {
   return invoke<WatermarkImageBytes>("load_watermark_image_bytes", { path });
+}
+
+// --- Hidden mark extraction (LSB steganography) ---
+
+/**
+ * Extract a hidden LSB watermark from an image file.
+ * Returns the extracted text, or rejects with an error message.
+ */
+export async function extractHiddenMark(imagePath: string): Promise<string> {
+  return invoke<string>("extract_hidden_mark", { imagePath });
 }
 
 // --- Cache management ---

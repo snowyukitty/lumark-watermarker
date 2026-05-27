@@ -1,7 +1,6 @@
 /* ============================================================
    Lumark — useExport
-   Triggers the real Rust visible-watermark batch and updates store.
-   Hidden-mark embed is intentionally not invoked here — Milestone C.
+   Triggers the real Rust watermark batch and updates store.
    ============================================================ */
 import { useCallback } from "react";
 import { useLumarkStore } from "./store";
@@ -16,17 +15,18 @@ export type ExportEligibility =
  * Pure check: can the user start an export right now?
  *
  * - At least one image loaded
- * - At least one watermark active (visible text non-empty OR image overlay enabled)
+ * - At least one watermark active (visible text, image overlay, or hidden mark embed)
  * - Output directory is selected
  */
 export function checkEligibility(
   imageCount: number,
   visibleMarkText: string,
   imageWatermarkEnabled: boolean,
+  hiddenMarkActive: boolean,
   outputDir: string
 ): ExportEligibility {
   if (imageCount === 0) return { ok: false, reasonKey: "export.needImages" };
-  if (!visibleMarkText.trim() && !imageWatermarkEnabled)
+  if (!visibleMarkText.trim() && !imageWatermarkEnabled && !hiddenMarkActive)
     return { ok: false, reasonKey: "export.needWatermark" };
   if (!outputDir.trim())
     return { ok: false, reasonKey: "export.needFolder" };
@@ -51,6 +51,7 @@ export function useExport() {
   const visibleConfig = useLumarkStore((s) => s.visibleConfig);
   const imageWatermarkConfig = useLumarkStore((s) => s.imageWatermarkConfig);
   const logoPath = useLumarkStore((s) => s.logoPath);
+  const invisibleConfig = useLumarkStore((s) => s.invisibleConfig);
   const exportConfig = useLumarkStore((s) => s.exportConfig);
   const startExportRun = useLumarkStore((s) => s.startExportRun);
   const updateExportProgress = useLumarkStore((s) => s.updateExportProgress);
@@ -59,10 +60,16 @@ export function useExport() {
   const pushToast = useLumarkStore((s) => s.pushToast);
   const language = useLumarkStore((s) => s.settings.language);
 
+  const hiddenMarkActive =
+    invisibleConfig.enabled &&
+    invisibleConfig.mode === "embed" &&
+    !!invisibleConfig.hiddenMarkText.trim();
+
   const eligibility = checkEligibility(
     images.length,
     visibleConfig.visibleMarkText,
     imageWatermarkConfig.enabled,
+    hiddenMarkActive,
     exportConfig.outputDir
   );
 
@@ -77,6 +84,7 @@ export function useExport() {
         visibleConfig,
         imageWatermarkConfig,
         imageWatermarkConfig.enabled && logoPath ? logoPath : null,
+        invisibleConfig,
         exportConfig,
         (p) => updateExportProgress(p)
       );
@@ -140,6 +148,7 @@ export function useExport() {
     visibleConfig,
     imageWatermarkConfig,
     logoPath,
+    invisibleConfig,
     exportConfig,
     startExportRun,
     updateExportProgress,

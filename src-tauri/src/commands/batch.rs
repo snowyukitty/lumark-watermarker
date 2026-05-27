@@ -30,11 +30,20 @@ use tauri::ipc::Channel;
 
 use lumark_engine::fonts::Fonts;
 use lumark_engine::image_overlay::{render_image_overlay, ImageWatermarkConfig};
+use lumark_engine::steganography::lsb_embed;
 use lumark_engine::{
-    export::{build_output_path, encode_to_path},
+    export::{build_output_path, encode_to_path, OutputFormat},
     visible::render,
     ExportConfig, VisibleConfig,
 };
+
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InvisibleWatermarkConfig {
+    pub enabled: bool,
+    pub mode: String,
+    pub hidden_mark_text: String,
+}
 
 #[derive(Debug, Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -75,6 +84,7 @@ pub fn process_batch(
     visible_config: VisibleConfig,
     image_watermark_config: ImageWatermarkConfig,
     image_watermark_path: Option<String>,
+    invisible_config: InvisibleWatermarkConfig,
     export_config: ExportConfig,
     on_progress: Channel<BatchProgress>,
 ) -> Vec<ProcessingResult> {
@@ -90,6 +100,7 @@ pub fn process_batch(
             visible_config,
             image_watermark_config,
             image_watermark_path,
+            invisible_config,
             export_config,
             on_progress,
         )
@@ -117,6 +128,7 @@ fn run_batch(
     visible_config: VisibleConfig,
     image_watermark_config: ImageWatermarkConfig,
     image_watermark_path: Option<String>,
+    invisible_config: InvisibleWatermarkConfig,
     export_config: ExportConfig,
     on_progress: Channel<BatchProgress>,
 ) -> Vec<ProcessingResult> {
@@ -125,11 +137,15 @@ fn run_batch(
 
     let has_text = !visible_config.visible_mark_text.trim().is_empty();
     let has_image_wm = image_watermark_config.enabled && image_watermark_path.is_some();
+    let has_hidden = invisible_config.enabled
+        && invisible_config.mode == "embed"
+        && !invisible_config.hidden_mark_text.trim().is_empty();
 
     log_line(&format!(
-        "process_batch INVOKED: {total} image(s), format={:?}, out_dir={:?}, text={:?}, image_overlay={}",
+        "process_batch INVOKED: {total} image(s), format={:?}, out_dir={:?}, text={:?}, image_overlay={}, hidden_mark={}",
         export_config.format, export_config.output_dir, visible_config.visible_mark_text,
         if has_image_wm { "yes" } else { "no" },
+        if has_hidden { "yes" } else { "no" },
     ));
 
     // Pre-flight: output_dir must exist and be a directory.
@@ -159,8 +175,8 @@ fn run_batch(
     }
 
     // Pre-flight: at least one watermark must be active.
-    if !has_text && !has_image_wm {
-        let msg = "No watermark configured. Add text or enable image overlay.".to_string();
+    if !has_text && !has_image_wm && !has_hidden {
+        let msg = "No watermark configured. Add text, enable image overlay, or enable hidden mark.".to_string();
         log_line(&format!("ABORT pre-flight: {msg}"));
         return fail_all(&image_paths, &msg);
     }
@@ -222,6 +238,12 @@ fn run_batch(
         (None, None)
     };
 
+    let hidden_text = if has_hidden {
+        Some(invisible_config.hidden_mark_text.as_str())
+    } else {
+        None
+    };
+
     for (i, image_path) in image_paths.iter().enumerate() {
         log_line(&format!("[{}/{}] processing: {image_path}", i + 1, total));
         let result = process_one(
@@ -230,6 +252,7 @@ fn run_batch(
             has_text,
             &image_watermark_config,
             overlay_image.as_ref(),
+            hidden_text,
             &export_config,
             font,
             bold_font,
@@ -265,13 +288,14 @@ fn run_batch(
     results
 }
 
-/// Process one image: open → image overlay → text render → encode.
+/// Process one image: open → image overlay → text render → lsb embed → encode.
 fn process_one(
     image_path: &str,
     visible_config: &VisibleConfig,
     has_text: bool,
     image_wm_config: &ImageWatermarkConfig,
     overlay_image: Option<&image::RgbaImage>,
+    hidden_text: Option<&str>,
     export_config: &ExportConfig,
     font: Option<&ab_glyph::FontVec>,
     bold_font: Option<&ab_glyph::FontVec>,
@@ -304,7 +328,7 @@ fn process_one(
     }
 
     // Step 2: text watermark.
-    let rendered = if has_text {
+    let mut rendered = if has_text {
         let text_source = image::DynamicImage::ImageRgba8(canvas);
         match render(&text_source, visible_config, font.unwrap(), bold_font) {
             Ok(img) => img,
@@ -321,8 +345,27 @@ fn process_one(
         canvas
     };
 
+    // Step 3: LSB steganography — embed hidden text.
+    // Forces output format to PNG (LSB is destroyed by lossy encoding).
+    let effective_format = if hidden_text.is_some() {
+        OutputFormat::Png
+    } else {
+        export_config.format
+    };
+
+    if let Some(text) = hidden_text {
+        if let Err(e) = lsb_embed(&mut rendered, text) {
+            return ProcessingResult {
+                source_path: image_path.to_string(),
+                output_path: String::new(),
+                success: false,
+                error: Some(format!("Hidden mark embed failed: {e}")),
+            };
+        }
+    }
+
     let out_path =
-        match build_output_path(Path::new(image_path), export_config, export_config.format) {
+        match build_output_path(Path::new(image_path), export_config, effective_format) {
             Ok(p) => p,
             Err(e) => {
                 return ProcessingResult {
@@ -336,7 +379,7 @@ fn process_one(
     if let Err(e) = encode_to_path(
         &rendered,
         &out_path,
-        export_config.format,
+        effective_format,
         export_config.quality,
     ) {
         return ProcessingResult {
@@ -414,6 +457,7 @@ mod tests {
             true,
             &no_image_wm(),
             None,
+            None,
             &export_cfg,
             Some(&font),
             None,
@@ -453,6 +497,7 @@ mod tests {
             },
             true,
             &no_image_wm(),
+            None,
             None,
             &ExportConfig {
                 output_dir: "Z:\\definitely\\does\\not\\exist".to_string(),
@@ -510,6 +555,7 @@ mod tests {
                 true,
                 &no_image_wm(),
                 None,
+                None,
                 &export_cfg,
                 Some(&font),
                 None,
@@ -555,6 +601,7 @@ mod tests {
             false,
             &iw_config,
             Some(&overlay),
+            None,
             &export_cfg,
             None,
             None,

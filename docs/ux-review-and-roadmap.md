@@ -518,6 +518,42 @@ Validation: `pnpm build`: clean. `cargo test --workspace`: 75/75.
 
 Validation: `pnpm build`: clean. `pnpm check:ui-overflow`: clean.
 
+### 3.J — Shipped: Milestone C LSB Steganography (2026-05-27)
+
+**Milestone C — invisible watermark embed + extract.** Full LSB
+steganography pipeline:
+
+- **Engine:** `crates/engine/src/steganography.rs` with `lsb_embed`,
+  `lsb_extract`, `lsb_capacity`. Magic header `LMSG`, 4-byte
+  big-endian length, sequential R/G/B LSB scan (3 bits/pixel, alpha
+  skipped). 7 unit tests: ASCII roundtrip, Unicode roundtrip, no
+  message detection, capacity overflow, PNG roundtrip survival,
+  JPEG destruction documentation, capacity calculation.
+- **Batch pipeline:** `process_batch` accepts `invisibleConfig`. When
+  embed mode is active with non-empty text, `lsb_embed` runs after
+  text render, and output format is forced to PNG (LSB is destroyed
+  by lossy encoding).
+- **Extract command:** `extract_hidden_mark` Tauri command in
+  `commands/extract.rs`. Opens an image, calls `lsb_extract`,
+  returns the text or a clear error.
+- **Frontend:** `InvisibleWatermarkPanel` rewritten from stub to real
+  UI. Embed mode: text input + capacity indicator + PNG-only notice.
+  Extract mode: file picker + extract button + result display with
+  clear error states. `useExport` passes `invisibleConfig` through
+  the batch call; eligibility check updated to accept hidden-mark-only
+  exports.
+- **i18n:** All "Beta / Milestone C" strings replaced with real LSB
+  descriptions across en / ja / zh-TW / zh-CN. New keys:
+  `hidden.metaLsb`, `hidden.pngNotice`, `hidden.extractChoose`,
+  `hidden.extractButton`, `hidden.extractResult`, `hidden.extractEmpty`,
+  `hidden.extractError`, `hidden.capacity`.
+- **Output page:** `hiddenMarkNote` now shows "output will be saved as
+  PNG to preserve LSB data" when hidden mark embed is active.
+
+Validation: `cargo test --workspace`: **89/89** (was 82; +7
+steganography). `pnpm build`: clean. `pnpm wasm:build`: clean.
+`pnpm qa:image`: clean.
+
 ### 3.F — Next bundle candidates (no sprint pin, sized to pick cold)
 
 Numbered for cross-referencing with the audit (`B*` are real-bug

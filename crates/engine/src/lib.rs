@@ -10,6 +10,7 @@
 
 pub mod fonts;
 pub mod image_overlay;
+pub mod steganography;
 pub mod visible;
 
 #[cfg(not(target_arch = "wasm32"))]
