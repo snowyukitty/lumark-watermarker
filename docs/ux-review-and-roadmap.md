@@ -287,11 +287,12 @@ Currently we drop *files*. Drop a folder and walk it for supported
 extensions. Frontend changes only; the existing `load_images`
 handles the rest.
 
-**B5. Live thumbnail re-render on watermark change (P2).**
-Background thread re-renders each thumbnail every ~300 ms after the
-user stops typing/sliding. Lets the user spot-check the watermark
-across the batch without clicking through. Could be expensive on
-large batches — gate behind a setting.
+**B5. Live thumbnail re-render — SHIPPED (2026-05-27).**
+`WatermarkedThumb` component renders each strip thumbnail through
+the WASM engine (debounced 350ms, 160px render edge, source
+buffer cached per path). Falls back to plain `<img>` when no
+watermark is configured or engine isn't ready. Per-image overrides
+are reflected in thumbnails.
 
 ### 3.C — After Milestone C (and the EXIF / WebP work)
 
@@ -310,12 +311,16 @@ slider in the Inspector. i18n across all 4 locales.
 **C3. Multi-watermark stack (P2).**
 Logo + text + tile all at once. Requires a list-of-watermarks
 abstraction in `VisibleConfig`. Major refactor; only worth it after
-C1 + C2 ship.
+C1 + C2 ship. Note: logo + text already stack (image overlay
+composites before text); C3 is about multiple independent text
+layers.
 
-**C4. Per-image overrides (P2).**
-A `Map<imagePath, Partial<VisibleConfig>>` override layer. The
-strip needs a small "edited" pill. The inspector switches to
-override mode when an image with overrides is selected.
+**C4. Per-image overrides — SHIPPED (2026-05-27).**
+Toggle in Inspector header switches between Global and Per-image
+mode. Transient `imageOverrides: Record<string, Partial<VisibleConfig>>`
+in the store. Preview, thumbnails, and export all merge
+`{ ...globalConfig, ...override }` per image. Dot indicator on
+overridden thumbnail tiles. i18n across all 4 locales.
 
 **C5. CLI mode — SHIPPED (2026-05-27).**
 `lumark-cli` crate (`crates/cli`). Supports `--overlay` (image
@@ -642,15 +647,15 @@ the focus is shipping the v0.1 installer.
   encoding of one image at the chosen quality to be honest; the
   obvious shortcut (estimate from byte size × ratio) lies for JPG.
   Park until the export pipeline can emit a cheap dry-run size.
-- **U11 — Rotation snap at 15° with Shift.** Trivial but
-  low-frequency. Park.
+- **U11 — Rotation snap at 15° with Shift — SHIPPED (2026-05-27).**
+  `shiftSnap` prop on Slider; wired to rotation at 15° increments.
 - **U12 — Font size min 8.** Trivial but no clear use case
   demanded. Park.
 - **U15 — Strip virtualization.** Real problem only at 200+
   images; defer until a user hits it.
-- **U16 — Save current watermark as preset.** Needs custom-preset
-  category UI on the Presets page; non-trivial. Park until
-  presets get a broader pass.
+- **U16 — Save current watermark as preset — SHIPPED (2026-05-27).**
+  "Save as preset" section on Presets page with name input. Creates
+  custom preset from current text + style + hidden text.
 
 ### 3.D — Quality-of-life backlog (no sprint pin)
 
