@@ -12,6 +12,7 @@ const DEBOUNCE_MS = 350;
 
 interface Props {
   thumbnailPath?: string;
+  imagePath?: string;
   alt: string;
   size?: number;
 }
@@ -65,12 +66,17 @@ async function loadThumbBuffer(
 
 export const WatermarkedThumb: React.FC<Props> = ({
   thumbnailPath,
+  imagePath,
   alt,
   size,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const config = useLumarkStore((s) => s.visibleConfig);
+  const globalConfig = useLumarkStore((s) => s.visibleConfig);
+  const imageOverrides = useLumarkStore((s) => s.imageOverrides);
   const imageWmConfig = useLumarkStore((s) => s.imageWatermarkConfig);
+
+  const override = imagePath ? imageOverrides[imagePath] : undefined;
+  const config = override ? { ...globalConfig, ...override } : globalConfig;
   const [failed, setFailed] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 

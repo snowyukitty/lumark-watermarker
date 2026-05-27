@@ -21,6 +21,7 @@ export const Workspace: React.FC = () => {
   const clearImages = useLumarkStore((s) => s.clearImages);
   const selectImage = useLumarkStore((s) => s.selectImage);
   const isDragging = useLumarkStore((s) => s.isDragging);
+  const imageOverrides = useLumarkStore((s) => s.imageOverrides);
   const collapsed = useLumarkStore((s) => s.stripCollapsed);
   const setCollapsed = useLumarkStore((s) => s.setStripCollapsed);
   const { openFiles } = useImageImport(true);
@@ -83,7 +84,7 @@ export const Workspace: React.FC = () => {
                         "outline outline-2 outline-[hsl(var(--color-ink))] outline-offset-[-2px]"
                     )}
                   >
-                    <WatermarkedThumb thumbnailPath={img.thumbnailPath} alt={img.name} size={12} />
+                    <WatermarkedThumb thumbnailPath={img.thumbnailPath} imagePath={img.path} alt={img.name} size={12} />
                   </button>
                 </li>
               );
@@ -173,7 +174,12 @@ export const Workspace: React.FC = () => {
                         "outline outline-2 outline-[hsl(var(--color-ink))] outline-offset-[-2px]"
                     )}
                   >
-                    <WatermarkedThumb thumbnailPath={img.thumbnailPath} alt={img.name} />
+                    <WatermarkedThumb thumbnailPath={img.thumbnailPath} imagePath={img.path} alt={img.name} />
+                    {img.path in imageOverrides && (
+                      <span className="absolute bottom-0.5 right-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[hsl(var(--color-ink))] text-[7px] font-bold text-[hsl(var(--color-surface))]">
+                        *
+                      </span>
+                    )}
                   </div>
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <p

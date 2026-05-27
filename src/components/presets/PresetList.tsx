@@ -2,8 +2,9 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { useLumarkStore, defaultVisibleConfig } from "../../lib/store";
 import { replaceTokens, TOKEN_DEFINITIONS } from "../../lib/tokens";
-import { renderPresetPreview } from "../../lib/tauri";
+import { renderPresetPreview, savePreset } from "../../lib/tauri";
 import { Input } from "../ui/Input";
+import { Button } from "../ui/Button";
 import { useT } from "../../lib/i18n";
 import { cn } from "../../lib/utils";
 import type {
@@ -11,7 +12,7 @@ import type {
   TokenField,
   VisibleWatermarkConfig,
 } from "../../lib/types";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, Plus } from "lucide-react";
 
 type PreviewState =
   | { kind: "loading" }
@@ -22,14 +23,19 @@ export const PresetList: React.FC = () => {
   const presets = useLumarkStore((s) => s.presets);
   const tokenValues = useLumarkStore((s) => s.tokenValues);
   const setTokenValues = useLumarkStore((s) => s.setTokenValues);
+  const visibleConfig = useLumarkStore((s) => s.visibleConfig);
+  const invisibleConfig = useLumarkStore((s) => s.invisibleConfig);
   const setVisibleConfig = useLumarkStore((s) => s.setVisibleConfig);
   const setInvisibleConfig = useLumarkStore((s) => s.setInvisibleConfig);
+  const addCustomPreset = useLumarkStore((s) => s.addCustomPreset);
   const setSidebarPanel = useLumarkStore((s) => s.setSidebarPanel);
+  const pushToast = useLumarkStore((s) => s.pushToast);
   const t = useT();
 
   const [appliedPreset, setAppliedPreset] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [previews, setPreviews] = useState<Record<string, PreviewState>>({});
+  const [savePresetName, setSavePresetName] = useState("");
 
   const grouped = useMemo(() => {
     const groups: Record<string, WatermarkPreset[]> = {};
@@ -280,7 +286,52 @@ export const PresetList: React.FC = () => {
         ))}
       </div>
 
-      <p className="mt-12 text-[11.5px] text-[hsl(var(--color-text-3))]">
+      <section className="mt-10 rounded-[var(--r-4)] border border-[hsl(var(--color-hairline))] bg-[hsl(var(--color-surface))] p-5">
+        <h3 className="t-h3 mb-2">{t("presets.saveTitle")}</h3>
+        <p className="mb-4 text-[12px] leading-[1.55] text-[hsl(var(--color-text-3))]">
+          {t("presets.saveHint")}
+        </p>
+        <div className="flex items-end gap-3">
+          <div className="min-w-0 flex-1">
+            <Input
+              label={t("presets.saveName")}
+              placeholder={t("presets.saveNamePlaceholder")}
+              value={savePresetName}
+              onChange={(e) => setSavePresetName(e.target.value)}
+            />
+          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={!savePresetName.trim() || !visibleConfig.visibleMarkText.trim()}
+            onClick={async () => {
+              const name = savePresetName.trim();
+              if (!name) return;
+              const id = `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+              const { visibleMarkText, ...styleOverrides } = visibleConfig;
+              const preset: WatermarkPreset = {
+                id,
+                name,
+                category: "custom",
+                visibleTemplate: visibleMarkText,
+                hiddenTemplate: invisibleConfig.hiddenMarkText,
+                requiredTokens: [],
+                isBuiltIn: false,
+                configOverrides: styleOverrides,
+              };
+              addCustomPreset(preset);
+              await savePreset(preset).catch(() => {});
+              setSavePresetName("");
+              pushToast({ kind: "success", message: t("presets.saveSuccess") });
+            }}
+          >
+            <Plus size={13} />
+            {t("presets.saveAction")}
+          </Button>
+        </div>
+      </section>
+
+      <p className="mt-8 text-[11.5px] text-[hsl(var(--color-text-3))]">
         {t("presets.footer")}
       </p>
     </div>

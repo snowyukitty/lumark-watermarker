@@ -4,7 +4,8 @@ import { ImageWatermarkPanel } from "../watermark/ImageWatermarkPanel";
 import { InvisibleWatermarkPanel } from "../watermark/InvisibleWatermarkPanel";
 import { useT } from "../../lib/i18n";
 import { useLumarkStore } from "../../lib/store";
-import { Save, FolderOpen } from "lucide-react";
+import { cn } from "../../lib/utils";
+import { Save, FolderOpen, User, Globe } from "lucide-react";
 import {
   saveProfile,
   loadProfile,
@@ -14,6 +15,13 @@ import {
 
 export const Inspector: React.FC = () => {
   const t = useT();
+  const selectedPath = useLumarkStore((s) => s.selectedImagePath);
+  const imageOverrides = useLumarkStore((s) => s.imageOverrides);
+  const setImageOverride = useLumarkStore((s) => s.setImageOverride);
+  const clearImageOverride = useLumarkStore((s) => s.clearImageOverride);
+
+  const hasOverride = selectedPath ? selectedPath in imageOverrides : false;
+
   const visibleConfig = useLumarkStore((s) => s.visibleConfig);
   const imageWatermarkConfig = useLumarkStore((s) => s.imageWatermarkConfig);
   const invisibleConfig = useLumarkStore((s) => s.invisibleConfig);
@@ -101,6 +109,41 @@ export const Inspector: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {selectedPath && (
+        <div className="flex shrink-0 items-center gap-2 border-t border-[hsl(var(--color-hairline))] px-5 py-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              if (hasOverride) {
+                clearImageOverride(selectedPath);
+              } else {
+                setImageOverride(selectedPath, {});
+              }
+            }}
+            className={cn(
+              "flex items-center gap-1.5 rounded-[var(--r-2)] px-2.5 py-1 text-[11px] font-medium transition-colors",
+              hasOverride
+                ? "bg-[hsl(var(--color-ink)/0.1)] text-[hsl(var(--color-ink))]"
+                : "text-[hsl(var(--color-text-3))] hover:bg-[hsl(var(--color-surface-hover))] hover:text-[hsl(var(--color-text-2))]"
+            )}
+          >
+            {hasOverride ? (
+              <User size={12} strokeWidth={1.8} />
+            ) : (
+              <Globe size={12} strokeWidth={1.8} />
+            )}
+            {hasOverride
+              ? t("inspector.perImage")
+              : t("inspector.global")}
+          </button>
+          {hasOverride && (
+            <span className="text-[10.5px] text-[hsl(var(--color-text-3))]">
+              {t("inspector.perImageHint")}
+            </span>
+          )}
+        </div>
+      )}
 
       <div className="scroll-y min-h-0 flex-1">
         <VisibleWatermarkPanel />

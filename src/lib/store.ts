@@ -329,6 +329,15 @@ interface LumarkStore {
   finishExportRun: (results: ProcessingResult[], error?: string) => void;
   clearExportRun: () => void;
 
+  // Per-image watermark overrides (transient — not persisted).
+  // When a user customizes the watermark for a specific image, the
+  // partial override is stored here keyed by image path. Export and
+  // preview merge: { ...globalConfig, ...override }.
+  imageOverrides: Record<string, Partial<VisibleWatermarkConfig>>;
+  setImageOverride: (path: string, override: Partial<VisibleWatermarkConfig>) => void;
+  clearImageOverride: (path: string) => void;
+  clearAllOverrides: () => void;
+
   // UI State (transient — not persisted)
   sidebarPanel: SidebarPanel;
   isDragging: boolean;
@@ -563,6 +572,23 @@ export const useLumarkStore = create<LumarkStore>()(
         set({
           exportRun: { active: false, progress: null, results: [], error: null },
         }),
+
+      // --- Per-image overrides (transient) ---
+      imageOverrides: {},
+      setImageOverride: (path, override) =>
+        set((state) => ({
+          imageOverrides: {
+            ...state.imageOverrides,
+            [path]: { ...(state.imageOverrides[path] ?? {}), ...override },
+          },
+        })),
+      clearImageOverride: (path) =>
+        set((state) => {
+          const next = { ...state.imageOverrides };
+          delete next[path];
+          return { imageOverrides: next };
+        }),
+      clearAllOverrides: () => set({ imageOverrides: {} }),
 
       // --- UI (transient) ---
       sidebarPanel: "workspace",

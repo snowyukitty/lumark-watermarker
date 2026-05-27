@@ -158,9 +158,28 @@ async function loadSourceAsRenderBuffer(
 export const PreviewCanvas: React.FC = () => {
   const selectedPath = useLumarkStore((s) => s.selectedImagePath);
   const images = useLumarkStore((s) => s.images);
-  const config = useLumarkStore((s) => s.visibleConfig);
+  const globalConfig = useLumarkStore((s) => s.visibleConfig);
+  const imageOverrides = useLumarkStore((s) => s.imageOverrides);
   const imageWmConfig = useLumarkStore((s) => s.imageWatermarkConfig);
-  const setConfig = useLumarkStore((s) => s.setVisibleConfig);
+  const setGlobalConfig = useLumarkStore((s) => s.setVisibleConfig);
+  const setImageOverride = useLumarkStore((s) => s.setImageOverride);
+
+  const hasOverride = selectedPath ? selectedPath in imageOverrides : false;
+  const override = selectedPath ? imageOverrides[selectedPath] : undefined;
+  const config = useMemo(
+    () => (hasOverride ? { ...globalConfig, ...override } : globalConfig),
+    [globalConfig, override, hasOverride]
+  );
+  const setConfig = useCallback(
+    (patch: Partial<typeof globalConfig>) => {
+      if (hasOverride && selectedPath) {
+        setImageOverride(selectedPath, patch);
+      } else {
+        setGlobalConfig(patch);
+      }
+    },
+    [hasOverride, selectedPath, setGlobalConfig, setImageOverride]
+  );
   const t = useT();
 
   const [loadError, setLoadError] = useState<string | null>(null);

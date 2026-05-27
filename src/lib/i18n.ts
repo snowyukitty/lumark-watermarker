@@ -145,6 +145,15 @@ const en: Dict = {
   "presets.previewLoading": "Rendering preview…",
   "presets.previewUnavailable": "Preview unavailable",
 
+  // Save as preset
+  "presets.saveTitle": "Save as preset",
+  "presets.saveHint":
+    "Save your current watermark text and style as a custom preset you can reuse later.",
+  "presets.saveName": "Preset name",
+  "presets.saveNamePlaceholder": "e.g. Portfolio mark",
+  "presets.saveAction": "Save",
+  "presets.saveSuccess": "Preset saved",
+
   // Toasts
   "toast.dismiss": "Dismiss",
   "toast.exportOne": "Exported {count} image to {folder}",
@@ -282,6 +291,11 @@ const en: Dict = {
   "inspector.marginIgnoredCustom":
     "Margin doesn't apply to a Custom anchor.",
   "preview.dragHint": "Drag to move the watermark",
+
+  // Per-image overrides
+  "inspector.global": "Global",
+  "inspector.perImage": "Per-image",
+  "inspector.perImageHint": "Changes apply to this image only",
 
   // Profiles
   "profile.save": "Save profile",
@@ -460,6 +474,15 @@ const ja: Dict = {
   "presets.previewLoading": "プレビューを生成中…",
   "presets.previewUnavailable": "プレビューを利用できません",
 
+  // Save as preset
+  "presets.saveTitle": "プリセットとして保存",
+  "presets.saveHint":
+    "現在の透かしテキストとスタイルをカスタムプリセットとして保存し、後で再利用できます。",
+  "presets.saveName": "プリセット名",
+  "presets.saveNamePlaceholder": "例: ポートフォリオ用",
+  "presets.saveAction": "保存",
+  "presets.saveSuccess": "プリセットを保存しました",
+
   // Toasts
   "toast.dismiss": "閉じる",
   "toast.exportOne": "{count} 枚の画像を {folder} に書き出しました",
@@ -603,6 +626,11 @@ const ja: Dict = {
   "inspector.marginIgnoredCustom":
     "自由配置では余白は適用されません。",
   "preview.dragHint": "ドラッグで透かしを移動",
+
+  // Per-image overrides
+  "inspector.global": "全体設定",
+  "inspector.perImage": "個別設定",
+  "inspector.perImageHint": "変更はこの画像のみに適用されます",
 
   // Profiles
   "profile.save": "プロファイルを保存",
@@ -775,6 +803,15 @@ const zhTW: Dict = {
   "presets.previewLoading": "正在生成預覽…",
   "presets.previewUnavailable": "預覽暫不可用",
 
+  // Save as preset
+  "presets.saveTitle": "儲存為範本",
+  "presets.saveHint":
+    "將目前的浮水印文字和樣式儲存為自訂範本，以便日後重複使用。",
+  "presets.saveName": "範本名稱",
+  "presets.saveNamePlaceholder": "例：作品集標記",
+  "presets.saveAction": "儲存",
+  "presets.saveSuccess": "範本已儲存",
+
   // Toasts
   "toast.dismiss": "關閉",
   "toast.exportOne": "已將 {count} 張圖片匯出到 {folder}",
@@ -912,6 +949,11 @@ const zhTW: Dict = {
   "inspector.marginIgnoredCustom":
     "自由位置不會套用邊距。",
   "preview.dragHint": "拖曳以移動浮水印",
+
+  // Per-image overrides
+  "inspector.global": "全域",
+  "inspector.perImage": "個別設定",
+  "inspector.perImageHint": "變更僅套用至此圖片",
 
   // Profiles
   "profile.save": "儲存設定檔",
@@ -1084,6 +1126,15 @@ const zhCN: Dict = {
   "presets.previewLoading": "正在生成预览…",
   "presets.previewUnavailable": "预览暂不可用",
 
+  // Save as preset
+  "presets.saveTitle": "保存为模板",
+  "presets.saveHint":
+    "将当前的水印文字和样式保存为自定义模板，以便日后重复使用。",
+  "presets.saveName": "模板名称",
+  "presets.saveNamePlaceholder": "例：作品集标记",
+  "presets.saveAction": "保存",
+  "presets.saveSuccess": "模板已保存",
+
   // Toasts
   "toast.dismiss": "关闭",
   "toast.exportOne": "已将 {count} 张图片导出到 {folder}",
@@ -1222,6 +1273,11 @@ const zhCN: Dict = {
   "inspector.marginIgnoredCustom":
     "自由位置不会应用边距。",
   "preview.dragHint": "拖动以移动水印",
+
+  // Per-image overrides
+  "inspector.global": "全局",
+  "inspector.perImage": "单张设定",
+  "inspector.perImageHint": "变更仅应用于此图片",
 
   // Profiles
   "profile.save": "保存配置文件",

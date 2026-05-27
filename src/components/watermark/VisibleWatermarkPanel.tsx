@@ -196,11 +196,31 @@ const RecentColors: React.FC<{
 };
 
 export const VisibleWatermarkPanel: React.FC = () => {
-  const config = useLumarkStore((s) => s.visibleConfig);
-  const setConfig = useLumarkStore((s) => s.setVisibleConfig);
+  const globalConfig = useLumarkStore((s) => s.visibleConfig);
+  const setGlobalConfig = useLumarkStore((s) => s.setVisibleConfig);
+  const selectedPath = useLumarkStore((s) => s.selectedImagePath);
+  const imageOverrides = useLumarkStore((s) => s.imageOverrides);
+  const setImageOverride = useLumarkStore((s) => s.setImageOverride);
   const recentColors = useLumarkStore((s) => s.recentColors);
   const pushRecentColor = useLumarkStore((s) => s.pushRecentColor);
   const t = useT();
+
+  const hasOverride = selectedPath ? selectedPath in imageOverrides : false;
+  const override = selectedPath ? imageOverrides[selectedPath] : undefined;
+  const config = hasOverride
+    ? { ...globalConfig, ...override }
+    : globalConfig;
+  const setConfig = useCallback(
+    (patch: Partial<typeof globalConfig>) => {
+      if (hasOverride && selectedPath) {
+        setImageOverride(selectedPath, patch);
+      } else {
+        setGlobalConfig(patch);
+      }
+    },
+    [hasOverride, selectedPath, setGlobalConfig, setImageOverride]
+  );
+
   const isCustom = isCustomPosition(config.position);
   const strokeOn = config.strokeWidth > 0;
 

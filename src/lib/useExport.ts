@@ -6,6 +6,7 @@ import { useCallback } from "react";
 import { useLumarkStore } from "./store";
 import { processBatch, revealInOs } from "./tauri";
 import { translate } from "./i18n";
+import type { ProcessingResult } from "./types";
 
 export type ExportEligibility =
   | { ok: true }
@@ -52,6 +53,7 @@ export function useExport() {
   const imageWatermarkConfig = useLumarkStore((s) => s.imageWatermarkConfig);
   const logoPath = useLumarkStore((s) => s.logoPath);
   const invisibleConfig = useLumarkStore((s) => s.invisibleConfig);
+  const imageOverrides = useLumarkStore((s) => s.imageOverrides);
   const exportConfig = useLumarkStore((s) => s.exportConfig);
   const startExportRun = useLumarkStore((s) => s.startExportRun);
   const updateExportProgress = useLumarkStore((s) => s.updateExportProgress);
@@ -79,15 +81,43 @@ export function useExport() {
     const outputDir = exportConfig.outputDir;
     startExportRun(paths.length);
     try {
-      const results = await processBatch(
-        paths,
-        visibleConfig,
-        imageWatermarkConfig,
-        imageWatermarkConfig.enabled && logoPath ? logoPath : null,
-        invisibleConfig,
-        exportConfig,
-        (p) => updateExportProgress(p)
-      );
+      const hasAnyOverride = paths.some((p) => p in imageOverrides);
+
+      let results: ProcessingResult[];
+      if (!hasAnyOverride) {
+        results = await processBatch(
+          paths,
+          visibleConfig,
+          imageWatermarkConfig,
+          imageWatermarkConfig.enabled && logoPath ? logoPath : null,
+          invisibleConfig,
+          exportConfig,
+          (p) => updateExportProgress(p)
+        );
+      } else {
+        results = [];
+        for (let i = 0; i < paths.length; i++) {
+          const p = paths[i];
+          const effectiveConfig = p in imageOverrides
+            ? { ...visibleConfig, ...imageOverrides[p] }
+            : visibleConfig;
+          const r = await processBatch(
+            [p],
+            effectiveConfig,
+            imageWatermarkConfig,
+            imageWatermarkConfig.enabled && logoPath ? logoPath : null,
+            invisibleConfig,
+            exportConfig,
+          );
+          results.push(...r);
+          updateExportProgress({
+            current: i + 1,
+            total: paths.length,
+            lastPath: p,
+            lastOk: r[0]?.success ?? false,
+          });
+        }
+      }
       // Defensive: if the command returns no results for a non-empty
       // input batch, that's a silent backend failure — surface it
       // instead of letting the UI look successful with no output.
@@ -149,6 +179,7 @@ export function useExport() {
     imageWatermarkConfig,
     logoPath,
     invisibleConfig,
+    imageOverrides,
     exportConfig,
     startExportRun,
     updateExportProgress,
