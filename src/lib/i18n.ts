@@ -283,6 +283,14 @@ const en: Dict = {
     "Margin doesn't apply to a Custom anchor.",
   "preview.dragHint": "Drag to move the watermark",
 
+  // Profiles
+  "profile.save": "Save profile",
+  "profile.load": "Load profile",
+  "profile.saved": "Profile saved",
+  "profile.loaded": "Profile loaded",
+  "profile.saveError": "Could not save profile: {error}",
+  "profile.loadError": "Could not load profile: {error}",
+
   // Tile/repeat
   "inspector.tile": "Tile / repeat",
   "inspector.tileEnable": "Repeat across image",
@@ -596,6 +604,14 @@ const ja: Dict = {
     "自由配置では余白は適用されません。",
   "preview.dragHint": "ドラッグで透かしを移動",
 
+  // Profiles
+  "profile.save": "プロファイルを保存",
+  "profile.load": "プロファイルを読み込む",
+  "profile.saved": "プロファイルを保存しました",
+  "profile.loaded": "プロファイルを読み込みました",
+  "profile.saveError": "プロファイルを保存できませんでした: {error}",
+  "profile.loadError": "プロファイルを読み込めませんでした: {error}",
+
   // Tile/repeat
   "inspector.tile": "タイル / 繰り返し",
   "inspector.tileEnable": "画像全体に繰り返す",
@@ -896,6 +912,14 @@ const zhTW: Dict = {
   "inspector.marginIgnoredCustom":
     "自由位置不會套用邊距。",
   "preview.dragHint": "拖曳以移動浮水印",
+
+  // Profiles
+  "profile.save": "儲存設定檔",
+  "profile.load": "載入設定檔",
+  "profile.saved": "設定檔已儲存",
+  "profile.loaded": "設定檔已載入",
+  "profile.saveError": "無法儲存設定檔：{error}",
+  "profile.loadError": "無法載入設定檔：{error}",
 
   // Tile/repeat
   "inspector.tile": "平鋪 / 重複",
@@ -1198,6 +1222,14 @@ const zhCN: Dict = {
   "inspector.marginIgnoredCustom":
     "自由位置不会应用边距。",
   "preview.dragHint": "拖动以移动水印",
+
+  // Profiles
+  "profile.save": "保存配置文件",
+  "profile.load": "加载配置文件",
+  "profile.saved": "配置文件已保存",
+  "profile.loaded": "配置文件已加载",
+  "profile.saveError": "无法保存配置文件：{error}",
+  "profile.loadError": "无法加载配置文件：{error}",
 
   // Tile/repeat
   "inspector.tile": "平铺 / 重复",

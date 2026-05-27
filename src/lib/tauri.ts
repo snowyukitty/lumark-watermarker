@@ -2,7 +2,7 @@
    Lumark — Tauri IPC Wrappers
    ============================================================ */
 import { invoke, Channel } from "@tauri-apps/api/core";
-import { open } from "@tauri-apps/plugin-dialog";
+import { open, save } from "@tauri-apps/plugin-dialog";
 import type {
   ImageItem,
   VisibleWatermarkConfig,
@@ -10,6 +10,7 @@ import type {
   InvisibleWatermarkConfig,
   ExportConfig,
   ProcessingResult,
+  TokenValues,
   WatermarkPreset,
 } from "./types";
 
@@ -174,6 +175,46 @@ export async function getCacheInfo(): Promise<CacheInfo> {
 
 export async function clearCache(): Promise<number> {
   return invoke<number>("clear_cache");
+}
+
+// --- Watermark profiles ---
+
+export interface WatermarkProfile {
+  name: string;
+  visibleConfig: VisibleWatermarkConfig;
+  imageWatermarkConfig: ImageWatermarkConfig;
+  invisibleConfig: InvisibleWatermarkConfig;
+  tokenValues: TokenValues;
+}
+
+export async function saveProfile(
+  path: string,
+  profile: WatermarkProfile
+): Promise<void> {
+  return invoke<void>("save_profile", { path, profile });
+}
+
+export async function loadProfile(path: string): Promise<WatermarkProfile> {
+  return invoke<WatermarkProfile>("load_profile", { path });
+}
+
+/** Open file-save dialog for profiles. */
+export async function saveProfileDialog(): Promise<string | null> {
+  const result = await save({
+    filters: [{ name: "Lumark Profile", extensions: ["lumark"] }],
+    defaultPath: "watermark.lumark",
+  });
+  return result;
+}
+
+/** Open file picker for loading a profile. */
+export async function openProfileDialog(): Promise<string | null> {
+  const result = await open({
+    multiple: false,
+    filters: [{ name: "Lumark Profile", extensions: ["lumark"] }],
+  });
+  if (result === null) return null;
+  return Array.isArray(result) ? result[0] : result;
 }
 
 /** Save a custom preset. */

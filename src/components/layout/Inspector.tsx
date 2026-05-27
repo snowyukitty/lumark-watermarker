@@ -1,16 +1,105 @@
-import React from "react";
+import React, { useCallback, useState } from "react";
 import { VisibleWatermarkPanel } from "../watermark/VisibleWatermarkPanel";
 import { ImageWatermarkPanel } from "../watermark/ImageWatermarkPanel";
 import { InvisibleWatermarkPanel } from "../watermark/InvisibleWatermarkPanel";
 import { useT } from "../../lib/i18n";
+import { useLumarkStore } from "../../lib/store";
+import { Save, FolderOpen } from "lucide-react";
+import {
+  saveProfile,
+  loadProfile,
+  saveProfileDialog,
+  openProfileDialog,
+} from "../../lib/tauri";
 
 export const Inspector: React.FC = () => {
   const t = useT();
+  const visibleConfig = useLumarkStore((s) => s.visibleConfig);
+  const imageWatermarkConfig = useLumarkStore((s) => s.imageWatermarkConfig);
+  const invisibleConfig = useLumarkStore((s) => s.invisibleConfig);
+  const tokenValues = useLumarkStore((s) => s.tokenValues);
+  const setVisibleConfig = useLumarkStore((s) => s.setVisibleConfig);
+  const setImageWatermarkConfig = useLumarkStore((s) => s.setImageWatermarkConfig);
+  const setInvisibleConfig = useLumarkStore((s) => s.setInvisibleConfig);
+  const setTokenValues = useLumarkStore((s) => s.setTokenValues);
+  const pushToast = useLumarkStore((s) => s.pushToast);
+  const [busy, setBusy] = useState(false);
+
+  const handleSave = useCallback(async () => {
+    setBusy(true);
+    try {
+      const path = await saveProfileDialog();
+      if (!path) return;
+      await saveProfile(path, {
+        name: path.split(/[/\\]/).pop()?.replace(/\.lumark$/, "") ?? "profile",
+        visibleConfig,
+        imageWatermarkConfig,
+        invisibleConfig,
+        tokenValues,
+      });
+      pushToast({ kind: "success", message: t("profile.saved") });
+    } catch (e) {
+      pushToast({
+        kind: "error",
+        message: t("profile.saveError", {
+          error: e instanceof Error ? e.message : String(e),
+        }),
+      });
+    } finally {
+      setBusy(false);
+    }
+  }, [visibleConfig, imageWatermarkConfig, invisibleConfig, tokenValues, pushToast, t]);
+
+  const handleLoad = useCallback(async () => {
+    setBusy(true);
+    try {
+      const path = await openProfileDialog();
+      if (!path) return;
+      const profile = await loadProfile(path);
+      if (profile.visibleConfig) setVisibleConfig(profile.visibleConfig);
+      if (profile.imageWatermarkConfig) setImageWatermarkConfig(profile.imageWatermarkConfig);
+      if (profile.invisibleConfig) setInvisibleConfig(profile.invisibleConfig);
+      if (profile.tokenValues) setTokenValues(profile.tokenValues);
+      pushToast({ kind: "success", message: t("profile.loaded") });
+    } catch (e) {
+      pushToast({
+        kind: "error",
+        message: t("profile.loadError", {
+          error: e instanceof Error ? e.message : String(e),
+        }),
+      });
+    } finally {
+      setBusy(false);
+    }
+  }, [setVisibleConfig, setImageWatermarkConfig, setInvisibleConfig, setTokenValues, pushToast, t]);
+
   return (
     <aside className="area-inspector region glass-panel flex h-full min-h-0 flex-col divide-l anim-scale-in">
-      <div className="flex shrink-0 flex-col gap-1 px-5 pb-4 pt-5">
-        <span className="t-kicker">{t("inspector.kicker")}</span>
-        <h2 className="t-h1">{t("inspector.title")}</h2>
+      <div className="flex shrink-0 items-start justify-between gap-2 px-5 pb-4 pt-5">
+        <div className="flex flex-col gap-1">
+          <span className="t-kicker">{t("inspector.kicker")}</span>
+          <h2 className="t-h1">{t("inspector.title")}</h2>
+        </div>
+        <div className="flex shrink-0 gap-1 pt-1">
+          <button
+            type="button"
+            onClick={handleLoad}
+            disabled={busy}
+            title={t("profile.load")}
+            className="flex h-7 w-7 items-center justify-center rounded-[var(--r-2)] text-[hsl(var(--color-text-3))] transition-colors hover:bg-[hsl(var(--color-surface-hover))] hover:text-[hsl(var(--color-text))]"
+          >
+            <FolderOpen size={14} strokeWidth={1.6} />
+          </button>
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={busy}
+            title={t("profile.save")}
+            className="flex h-7 w-7 items-center justify-center rounded-[var(--r-2)] text-[hsl(var(--color-text-3))] transition-colors hover:bg-[hsl(var(--color-surface-hover))] hover:text-[hsl(var(--color-text))]"
+          >
+            <Save size={14} strokeWidth={1.6} />
+          </button>
+        </div>
       </div>
 
       <div className="scroll-y min-h-0 flex-1">
