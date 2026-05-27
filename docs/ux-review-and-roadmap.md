@@ -643,10 +643,10 @@ the focus is shipping the v0.1 installer.
 **Out of the next bundle (deliberate park).**
 
 - **U6 (recent colors only)** — folded into Bundle 3.
-- **U8 — file-size estimate on Output page.** Needs sample
-  encoding of one image at the chosen quality to be honest; the
-  obvious shortcut (estimate from byte size × ratio) lies for JPG.
-  Park until the export pipeline can emit a cheap dry-run size.
+- **U8 — file-size estimate — SHIPPED (2026-05-27).** Honest
+  dry-run encoding via `encode_to_memory_size`. Shows "Estimated
+  ~X per image" on the Output page, debounced on format/quality
+  changes.
 - **U11 — Rotation snap at 15° with Shift — SHIPPED (2026-05-27).**
   `shiftSnap` prop on Slider; wired to rotation at 15° increments.
 - **U12 — Font size min 8 — SHIPPED (2026-05-27).** Slider min
@@ -663,15 +663,19 @@ the focus is shipping the v0.1 installer.
   (2026-05-27). `BoldFontCache` reads the optional bold once at
   Tauri startup and stores validated bytes in managed state. Both
   native export and WASM preview read from the same cache.
-- Color picker eyedropper from the preview canvas.
+- ~~Color picker eyedropper from the preview canvas~~ — SHIPPED
+  (2026-05-27). Crosshair button next to fill/stroke color fields
+  activates canvas pipette mode. Click on the canvas to sample a
+  pixel; cursor switches to crosshair while active.
 - "Golden ratio" snap targets in addition to the 9-grid.
 - Snap-to-corner of detected text/face areas (later, post-CV work).
 - ~~Multi-select in the thumbnail strip~~ — SHIPPED (2026-05-27).
   Ctrl/Cmd+click toggles selection; export processes only the
   selected subset when non-empty.
-- Filename token preview on the Output page (already partially done;
-  add `{purpose}` etc. for cases where presets emit dynamic
-  filenames).
+- ~~Filename token preview on the Output page~~ — already present
+  via `previewName()`. Live preview updates on every rule/format
+  change. Preset token substitution in filenames deferred until the
+  filename rule model supports dynamic tokens.
 - Export a watermarked PDF (single-page) for legal docs.
 - Live preview of font-weight changes (currently fixed at 700 in
   the renderer).

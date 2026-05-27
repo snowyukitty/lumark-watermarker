@@ -343,6 +343,11 @@ interface LumarkStore {
   clearImageOverride: (path: string) => void;
   clearAllOverrides: () => void;
 
+  // Canvas pipette — when set, next canvas click samples a pixel
+  // and writes the hex to this callback, then clears itself.
+  canvasPipetteTarget: ((hex: string) => void) | null;
+  setCanvasPipetteTarget: (cb: ((hex: string) => void) | null) => void;
+
   // UI State (transient — not persisted)
   sidebarPanel: SidebarPanel;
   isDragging: boolean;
@@ -608,6 +613,10 @@ export const useLumarkStore = create<LumarkStore>()(
           return { imageOverrides: next };
         }),
       clearAllOverrides: () => set({ imageOverrides: {} }),
+
+      // --- Canvas pipette (transient) ---
+      canvasPipetteTarget: null,
+      setCanvasPipetteTarget: (cb) => set({ canvasPipetteTarget: cb }),
 
       // --- UI (transient) ---
       sidebarPanel: "workspace",

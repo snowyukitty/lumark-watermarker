@@ -8,7 +8,7 @@ import { useT } from "../../lib/i18n";
 import type { WatermarkPosition } from "../../lib/types";
 import { isCustomPosition } from "../../lib/types";
 import { cn } from "../../lib/utils";
-import { Pipette } from "lucide-react";
+import { Pipette, Crosshair } from "lucide-react";
 
 /**
  * Curated swatch palette for the visible-mark colour.
@@ -53,9 +53,11 @@ interface ColorFieldProps {
   label: string;
   value: string;
   onChange: (next: string) => void;
+  onCanvasPick?: () => void;
+  canvasPickActive?: boolean;
 }
 
-const ColorField: React.FC<ColorFieldProps> = ({ label, value, onChange }) => {
+const ColorField: React.FC<ColorFieldProps> = ({ label, value, onChange, onCanvasPick, canvasPickActive }) => {
   const handleEyedropper = useCallback(async () => {
     if (!HAS_EYEDROPPER) return;
     try {
@@ -107,6 +109,21 @@ const ColorField: React.FC<ColorFieldProps> = ({ label, value, onChange }) => {
             className="field-surface flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--r-3)] text-[hsl(var(--color-text-3))] transition-colors hover:bg-[hsl(var(--color-surface-hover))] hover:text-[hsl(var(--color-text))]"
           >
             <Pipette size={13} strokeWidth={1.8} />
+          </button>
+        )}
+        {onCanvasPick && (
+          <button
+            type="button"
+            onClick={onCanvasPick}
+            title="Pick color from canvas"
+            className={cn(
+              "field-surface flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--r-3)] transition-colors",
+              canvasPickActive
+                ? "bg-[hsl(var(--color-ink)/0.12)] text-[hsl(var(--color-ink))]"
+                : "text-[hsl(var(--color-text-3))] hover:bg-[hsl(var(--color-surface-hover))] hover:text-[hsl(var(--color-text))]"
+            )}
+          >
+            <Crosshair size={13} strokeWidth={1.8} />
           </button>
         )}
       </div>
@@ -203,6 +220,8 @@ export const VisibleWatermarkPanel: React.FC = () => {
   const setImageOverride = useLumarkStore((s) => s.setImageOverride);
   const recentColors = useLumarkStore((s) => s.recentColors);
   const pushRecentColor = useLumarkStore((s) => s.pushRecentColor);
+  const canvasPipetteTarget = useLumarkStore((s) => s.canvasPipetteTarget);
+  const setCanvasPipetteTarget = useLumarkStore((s) => s.setCanvasPipetteTarget);
   const t = useT();
 
   const hasOverride = selectedPath ? selectedPath in imageOverrides : false;
@@ -267,6 +286,12 @@ export const VisibleWatermarkPanel: React.FC = () => {
             label={t("inspector.color")}
             value={config.color}
             onChange={handleColorChange}
+            onCanvasPick={() => {
+              setCanvasPipetteTarget((hex: string) => {
+                handleColorChange(hex);
+              });
+            }}
+            canvasPickActive={canvasPipetteTarget !== null}
           />
 
           <Palette
@@ -331,6 +356,12 @@ export const VisibleWatermarkPanel: React.FC = () => {
             label={t("inspector.strokeColor")}
             value={config.strokeColor}
             onChange={handleStrokeColorChange}
+            onCanvasPick={() => {
+              setCanvasPipetteTarget((hex: string) => {
+                handleStrokeColorChange(hex);
+              });
+            }}
+            canvasPickActive={canvasPipetteTarget !== null}
           />
 
           <Palette

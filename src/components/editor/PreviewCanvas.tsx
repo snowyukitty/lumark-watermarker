@@ -182,6 +182,9 @@ export const PreviewCanvas: React.FC = () => {
   );
   const t = useT();
 
+  const canvasPipetteTarget = useLumarkStore((s) => s.canvasPipetteTarget);
+  const setCanvasPipetteTarget = useLumarkStore((s) => s.setCanvasPipetteTarget);
+
   const [loadError, setLoadError] = useState<string | null>(null);
   const [renderError, setRenderError] = useState<string | null>(null);
   const [renderBuffer, setRenderBuffer] = useState<RenderBuffer | null>(null);
@@ -305,6 +308,32 @@ export const PreviewCanvas: React.FC = () => {
   const handlePointerDown = useCallback(
     (e: React.PointerEvent<HTMLCanvasElement>) => {
       if (e.button !== 0) return;
+
+      if (canvasPipetteTarget) {
+        e.preventDefault();
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+        const px = Math.round((e.clientX - rect.left) * scaleX);
+        const py = Math.round((e.clientY - rect.top) * scaleY);
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        const pixel = ctx.getImageData(
+          Math.max(0, Math.min(px, canvas.width - 1)),
+          Math.max(0, Math.min(py, canvas.height - 1)),
+          1,
+          1
+        ).data;
+        const hex = `#${[pixel[0], pixel[1], pixel[2]]
+          .map((c) => c.toString(16).padStart(2, "0"))
+          .join("")}`;
+        canvasPipetteTarget(hex);
+        setCanvasPipetteTarget(null);
+        return;
+      }
+
       e.preventDefault();
       e.currentTarget.setPointerCapture(e.pointerId);
       pushUndo();
@@ -314,7 +343,7 @@ export const PreviewCanvas: React.FC = () => {
         startY: e.clientY,
       };
     },
-    [pushUndo]
+    [pushUndo, canvasPipetteTarget, setCanvasPipetteTarget]
   );
 
   const handlePointerMove = useCallback(
@@ -559,7 +588,7 @@ export const PreviewCanvas: React.FC = () => {
                 onPointerUp={handlePointerUp}
                 onPointerCancel={handlePointerUp}
                 title={t("preview.dragHint")}
-                className="block max-h-[calc(100vh-180px)] max-w-full cursor-move touch-none object-contain select-none"
+                className={`block max-h-[calc(100vh-180px)] max-w-full touch-none object-contain select-none ${canvasPipetteTarget ? "cursor-crosshair" : "cursor-move"}`}
                 style={{
                   width: `${renderBuffer.width}px`,
                   height: `${renderBuffer.height}px`,
