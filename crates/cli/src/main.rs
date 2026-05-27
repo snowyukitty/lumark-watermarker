@@ -1,17 +1,23 @@
 use clap::Parser;
 use image::RgbaImage;
-use lumark_engine::export::{build_output_path, encode_to_path, ExportConfig, FilenameRule, OutputFormat};
+use lumark_engine::export::{
+    build_output_path, encode_to_path, ExportConfig, FilenameRule, OutputFormat,
+};
 use lumark_engine::fonts::Fonts;
 use lumark_engine::image_overlay::{render_image_overlay, ImageWatermarkConfig};
-use lumark_engine::visible::{render, VisibleConfig, WatermarkPosition};
+use lumark_engine::steganography::lsb_embed;
+use lumark_engine::visible::{render, TileConfig, VisibleConfig, WatermarkPosition};
 use std::path::Path;
 use std::process;
 
-/// Lumark CLI — batch image watermarking with text and/or logo overlay.
+/// Lumark CLI — batch image watermarking with text, logo overlay,
+/// invisible steganography, tile mode, and PDF output.
 ///
 /// Examples:
-///   lumark --overlay logo.png --position bottom-right input/*.jpg
-///   lumark --text "© 2026" --overlay sig.png -o ./out photo1.jpg photo2.png
+///   lumark --overlay logo.png --text "© 2026" input/*.jpg
+///   lumark --text SAMPLE --tile --rotation -30 -f pdf photos/*.png
+///   lumark --overlay logo.png --hidden-text "ID:12345" -f png *.jpg
+///   lumark --hidden-text "confidential" --text "DRAFT" photo.png
 #[derive(Parser)]
 #[command(name = "lumark", version, about)]
 struct Cli {
@@ -23,11 +29,11 @@ struct Cli {
     #[arg(short, long, default_value = "lumark_output")]
     output: String,
 
-    /// Output format: png, jpg, webp
+    /// Output format: png, jpg, webp, pdf
     #[arg(short, long, default_value = "png")]
     format: String,
 
-    /// JPG quality 1-100 (ignored for PNG/WebP)
+    /// JPG/PDF quality 1-100 (ignored for PNG/WebP)
     #[arg(long, default_value_t = 92)]
     quality: u32,
 
@@ -81,6 +87,20 @@ struct Cli {
     /// Text margin from edge (default: 24)
     #[arg(long, default_value_t = 24)]
     text_margin: u32,
+
+    // --- Tile mode ---
+    /// Tile/repeat watermark text across the entire image
+    #[arg(long)]
+    tile: bool,
+
+    /// Tile spacing at 1000px reference edge (default: 200)
+    #[arg(long, default_value_t = 200)]
+    tile_spacing: u32,
+
+    // --- Invisible watermark (LSB steganography) ---
+    /// Hidden text to embed via LSB steganography. Forces PNG output.
+    #[arg(long)]
+    hidden_text: Option<String>,
 }
 
 fn parse_position(s: &str) -> Result<WatermarkPosition, String> {
@@ -103,6 +123,7 @@ fn parse_format(s: &str) -> Result<OutputFormat, String> {
         "png" => Ok(OutputFormat::Png),
         "jpg" | "jpeg" => Ok(OutputFormat::Jpg),
         "webp" => Ok(OutputFormat::Webp),
+        "pdf" => Ok(OutputFormat::Pdf),
         other => Err(format!("unknown format: {other}")),
     }
 }
@@ -112,9 +133,10 @@ fn main() {
 
     let has_overlay = cli.overlay.is_some();
     let has_text = cli.text.as_ref().map_or(false, |t| !t.trim().is_empty());
+    let has_hidden = cli.hidden_text.as_ref().map_or(false, |t| !t.trim().is_empty());
 
-    if !has_overlay && !has_text {
-        eprintln!("error: provide --overlay and/or --text");
+    if !has_overlay && !has_text && !has_hidden {
+        eprintln!("error: provide --overlay, --text, and/or --hidden-text");
         process::exit(1);
     }
 
@@ -126,13 +148,17 @@ fn main() {
         }
     };
 
-    // Ensure output directory exists.
+    // Hidden text forces PNG — LSB data is destroyed by lossy encoding.
+    let effective_format = if has_hidden { OutputFormat::Png } else { format };
+    if has_hidden && format != OutputFormat::Png {
+        eprintln!("note: --hidden-text forces PNG output (LSB data is destroyed by lossy encoding)");
+    }
+
     if let Err(e) = std::fs::create_dir_all(&cli.output) {
         eprintln!("error: cannot create output dir: {e}");
         process::exit(1);
     }
 
-    // Load overlay image once.
     let overlay_image: Option<RgbaImage> = if let Some(ref path) = cli.overlay {
         match image::open(path) {
             Ok(img) => Some(img.to_rgba8()),
@@ -156,7 +182,6 @@ fn main() {
         margin: cli.overlay_margin,
     };
 
-    // Load fonts once.
     let fonts = Fonts::load().unwrap_or_else(|e| {
         eprintln!("error: font load: {e}");
         process::exit(1);
@@ -175,12 +200,16 @@ fn main() {
             process::exit(1);
         }),
         margin: cli.text_margin,
+        tile: TileConfig {
+            enabled: cli.tile,
+            spacing: cli.tile_spacing,
+        },
         ..Default::default()
     };
 
     let export_config = ExportConfig {
         output_dir: cli.output.clone(),
-        format,
+        format: effective_format,
         quality: cli.quality,
         preserve_exif: false,
         filename_rule: FilenameRule::OriginalLumark,
@@ -226,7 +255,7 @@ fn main() {
         }
 
         // Step 2: text watermark
-        let final_image = if has_text {
+        let mut rendered = if has_text {
             let src = image::DynamicImage::ImageRgba8(canvas);
             match render(&src, &visible_config, font.unwrap(), bold_font) {
                 Ok(img) => img,
@@ -239,16 +268,26 @@ fn main() {
             canvas
         };
 
-        // Step 3: encode
-        let out_path = match build_output_path(Path::new(input), &export_config, format) {
-            Ok(p) => p,
-            Err(e) => {
-                eprintln!("FAIL path ({e})");
+        // Step 3: invisible watermark (LSB steganography)
+        if has_hidden {
+            let hidden = cli.hidden_text.as_deref().unwrap();
+            if let Err(e) = lsb_embed(&mut rendered, hidden) {
+                eprintln!("FAIL hidden ({e})");
                 continue;
             }
-        };
+        }
 
-        if let Err(e) = encode_to_path(&final_image, &out_path, format, cli.quality) {
+        // Step 4: encode
+        let out_path =
+            match build_output_path(Path::new(input), &export_config, effective_format) {
+                Ok(p) => p,
+                Err(e) => {
+                    eprintln!("FAIL path ({e})");
+                    continue;
+                }
+            };
+
+        if let Err(e) = encode_to_path(&rendered, &out_path, effective_format, cli.quality) {
             eprintln!("FAIL encode ({e})");
             continue;
         }

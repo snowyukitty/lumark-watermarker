@@ -284,7 +284,7 @@ pnpm build:exe                      # one-shot: wasm:build + NSIS installer
                                     # writes <repo>/target/release/bundle/nsis/Lumark_*.exe
                                     # (~15 MiB) and prints the absolute path + sha256
 cd src-tauri ; cargo check          # type-check the Rust side
-cargo test --workspace              # 89 / 89 currently pass
+cargo test --workspace              # 90 / 90 currently pass
 pnpm check:ui-overflow              # headless 1280×800 + 1440×900 layout check
 ```
 
@@ -311,7 +311,7 @@ official RC / final builds.
 - `pnpm install --frozen-lockfile` passes.
 - `pnpm wasm:build` passes.
 - `pnpm build` passes.
-- `cargo test --workspace` passes — **89 / 89**.
+- `cargo test --workspace` passes — **90 / 90**.
 - `pnpm qa:image` passes.
 - `pnpm check:ui-overflow` clean at 1280×800 and 1440×900.
 - `pnpm tauri build --bundles nsis` passes (15.3 MiB NSIS installer).

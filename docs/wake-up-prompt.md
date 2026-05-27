@@ -72,7 +72,7 @@ cleared `cargo test --workspace`, `pnpm qa:image`, and
 - pnpm install --frozen-lockfile: pass
 - pnpm wasm:build: pass
 - pnpm build: pass
-- cargo test --workspace: 89 / 89 pass
+- cargo test --workspace: 90 / 90 pass
 - pnpm qa:image: pass
 - pnpm check:ui-overflow: clean at 1280x800 and 1440x900
 - pnpm tauri build --bundles nsis: last verified 15.3 MiB on rc3
@@ -189,30 +189,24 @@ an Export click = JS exception before invoke(); look at DevTools
 Console. ABORT lines = output folder problem. FAIL lines = per-
 image error. PANIC lines = engine bug worth a fix.
 
+STATUS: v0.1 feature-complete. The roadmap
+(`docs/ux-review-and-roadmap.md`) has every item either shipped or
+explicitly deferred to v0.2 with a technical rationale.
+
+CLI supports all features including steganography:
+  lumark --overlay logo.png --hidden-text "ID:123" *.jpg
+  lumark --text SAMPLE --tile -f pdf photos/*.png
+
 DEFAULT NEXT-STEP OPTIONS:
 
-A. C2 — Tile / repeat mode. Diagonal repeated watermark for
-   anti-screenshot use cases (the strongest "verification"
-   pattern). Engine renders text once into a tile, then tiles
-   across the canvas at the chosen angle. UI: a switch + spacing
-   slider. Requires engine change + `pnpm wasm:build`.
-
-B. U3 — Watermark hover handle. Dashed outline + 4-corner handles
-   when the canvas is hovered, with cursor:move inside the bbox.
-   Needs the engine to expose `compute_watermark_bbox` WASM
-   export. Remember to run `pnpm wasm:build` after.
-
-C. Remaining release hardening — code signing, macOS packaging /
+A. Release hardening — code signing, macOS packaging /
    notarization, and human installer smoke before sharing a build.
-   Windows NSIS packaging, CI, snapshot artifacts on every push,
-   release notes, and unsigned artifact upload workflow are
+   Windows NSIS packaging, CI, and unsigned artifact upload are
    already in place.
 
-D. B3 — Watermark profiles save/load. Serialize watermark config
-   to JSON files. Power-user feature. No engine change.
-
-See `docs/ux-review-and-roadmap.md` §3.F (next-bundle candidates)
-and §3.J (what just shipped) before opening files.
+B. v0.2 planning — font variation axis support (swc or
+   rustybuzz), EXIF preservation + tokens, multi-text-layer
+   stack. These are the three items explicitly deferred from v0.1.
 
 WHEN YOU ARE DONE:
 
