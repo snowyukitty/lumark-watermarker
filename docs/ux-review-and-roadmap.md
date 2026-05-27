@@ -649,8 +649,8 @@ the focus is shipping the v0.1 installer.
   Park until the export pipeline can emit a cheap dry-run size.
 - **U11 — Rotation snap at 15° with Shift — SHIPPED (2026-05-27).**
   `shiftSnap` prop on Slider; wired to rotation at 15° increments.
-- **U12 — Font size min 8.** Trivial but no clear use case
-  demanded. Park.
+- **U12 — Font size min 8 — SHIPPED (2026-05-27).** Slider min
+  lowered from 12 to 8.
 - **U15 — Strip virtualization.** Real problem only at 200+
   images; defer until a user hits it.
 - **U16 — Save current watermark as preset — SHIPPED (2026-05-27).**
@@ -659,25 +659,16 @@ the focus is shipping the v0.1 installer.
 
 ### 3.D — Quality-of-life backlog (no sprint pin)
 
-- **Inter-Bold drop-in: single startup snapshot.** Native export
-  currently re-reads `Inter-Bold.ttf` from disk on every operation
-  (`Fonts::load()` is called per batch / preset preview / live
-  preview); the WASM live preview reads it once at webview bootstrap
-  and pins those bytes. A user who drops in `Inter-Bold.ttf`
-  mid-session ends up with true-bold exports and synthetic-bold
-  previews until restart. Clean follow-up: read the optional bold
-  once in Tauri `setup()`, cache the validated bytes in
-  Tauri-managed state, and have both the export commands and the
-  `load_optional_latin_bold_font` IPC read from that cache. Then
-  "drop-ins require restart" is symmetric, the disk walk happens
-  once per app lifetime, and the WYSIWYG promise holds without
-  documentation caveats. Until that lands, the restart rule is
-  documented in `src-tauri/resources/fonts/README.md` and
-  `docs/release-smoke-checklist.md`.
+- ~~Inter-Bold drop-in: single startup snapshot~~ — SHIPPED
+  (2026-05-27). `BoldFontCache` reads the optional bold once at
+  Tauri startup and stores validated bytes in managed state. Both
+  native export and WASM preview read from the same cache.
 - Color picker eyedropper from the preview canvas.
 - "Golden ratio" snap targets in addition to the 9-grid.
 - Snap-to-corner of detected text/face areas (later, post-CV work).
-- Multi-select in the thumbnail strip (process subset, not all).
+- ~~Multi-select in the thumbnail strip~~ — SHIPPED (2026-05-27).
+  Ctrl/Cmd+click toggles selection; export processes only the
+  selected subset when non-empty.
 - Filename token preview on the Output page (already partially done;
   add `{purpose}` etc. for cases where presets emit dynamic
   filenames).
