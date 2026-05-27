@@ -676,7 +676,11 @@ the focus is shipping the v0.1 installer.
   via `previewName()`. Live preview updates on every rule/format
   change. Preset token substitution in filenames deferred until the
   filename rule model supports dynamic tokens.
-- Export a watermarked PDF (single-page) for legal docs.
+- ~~Export a watermarked PDF~~ — SHIPPED (2026-05-27). PDF is a
+  first-class output format alongside PNG/JPG/WebP. Embeds the
+  watermarked image as JPEG inside minimal PDF syntax — no
+  third-party dependency. Quality slider controls the embedded
+  JPEG compression.
 - Live preview of font-weight changes (currently fixed at 700 in
   the renderer).
 

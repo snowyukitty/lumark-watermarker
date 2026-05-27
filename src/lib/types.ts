@@ -121,7 +121,7 @@ export interface InvisibleWatermarkConfig {
 }
 
 // --- Export Configuration ---
-export type OutputFormat = "png" | "jpg" | "webp";
+export type OutputFormat = "png" | "jpg" | "webp" | "pdf";
 export type FilenameRule =
   | "original_lumark"
   | "original_date"

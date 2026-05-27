@@ -107,6 +107,7 @@ export const OutputPage: React.FC = () => {
       { value: "png", label: t("output.formatPng"), note: t("output.formatPngNote") },
       { value: "jpg", label: t("output.formatJpg"), note: t("output.formatJpgNote") },
       { value: "webp", label: t("output.formatWebp"), note: t("output.formatWebpNote") },
+      { value: "pdf", label: t("output.formatPdf"), note: t("output.formatPdfNote") },
     ];
 
   const imageWord =
@@ -175,7 +176,7 @@ export const OutputPage: React.FC = () => {
             <p className="t-meta mt-1 text-[12px]">{t("output.formatHint")}</p>
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-3">
-            <div className="grid grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-2 gap-2.5 min-[760px]:grid-cols-4">
               {FORMAT_OPTIONS.map((option) => {
                 const active = config.format === option.value;
                 return (

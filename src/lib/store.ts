@@ -177,7 +177,7 @@ function sanitizeInvisibleConfig(value: unknown): InvisibleWatermarkConfig {
 function sanitizeExportConfig(value: unknown): ExportConfig {
   const raw = isRecord(value) ? value : {};
   const format =
-    raw.format === "png" || raw.format === "jpg" || raw.format === "webp"
+    raw.format === "png" || raw.format === "jpg" || raw.format === "webp" || raw.format === "pdf"
       ? raw.format
       : defaultExportConfig.format;
   const filenameRule =
@@ -207,7 +207,8 @@ function sanitizeSettings(value: unknown): AppSettings {
   const defaultFormat =
     raw.defaultFormat === "png" ||
     raw.defaultFormat === "jpg" ||
-    raw.defaultFormat === "webp"
+    raw.defaultFormat === "webp" ||
+    raw.defaultFormat === "pdf"
       ? raw.defaultFormat
       : defaultSettings.defaultFormat;
   const language =

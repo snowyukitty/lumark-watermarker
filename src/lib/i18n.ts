@@ -222,6 +222,8 @@ const en: Dict = {
   "output.formatPngNote": "Lossless",
   "output.formatJpgNote": "Quality-based",
   "output.formatWebpNote": "Lossless only",
+  "output.formatPdf": "PDF",
+  "output.formatPdfNote": "Single page",
 
   // Settings
   "settings.kicker": "Preferences",
@@ -557,6 +559,8 @@ const ja: Dict = {
   "output.formatPngNote": "可逆",
   "output.formatJpgNote": "品質ベース",
   "output.formatWebpNote": "可逆のみ",
+  "output.formatPdf": "PDF",
+  "output.formatPdfNote": "単ページ",
 
   // Settings
   "settings.kicker": "環境設定",
@@ -884,6 +888,8 @@ const zhTW: Dict = {
   "output.formatPngNote": "無損",
   "output.formatJpgNote": "依品質",
   "output.formatWebpNote": "僅無損",
+  "output.formatPdf": "PDF",
+  "output.formatPdfNote": "單頁",
 
   // Settings
   "settings.kicker": "偏好設定",
@@ -1209,6 +1215,8 @@ const zhCN: Dict = {
   "output.formatPngNote": "无损",
   "output.formatJpgNote": "按品质",
   "output.formatWebpNote": "仅无损",
+  "output.formatPdf": "PDF",
+  "output.formatPdfNote": "单页",
 
   // Settings
   "settings.kicker": "偏好设置",

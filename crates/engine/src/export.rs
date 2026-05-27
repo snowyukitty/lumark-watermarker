@@ -14,7 +14,7 @@ use chrono::Local;
 use image::{codecs::jpeg::JpegEncoder, ImageEncoder, ImageFormat, RgbaImage};
 use serde::{Deserialize, Serialize};
 use std::fs::File;
-use std::io::BufWriter;
+use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 
 /// Mirrors the frontend `OutputFormat`.
@@ -24,6 +24,7 @@ pub enum OutputFormat {
     Png,
     Jpg,
     Webp,
+    Pdf,
 }
 
 impl OutputFormat {
@@ -32,6 +33,7 @@ impl OutputFormat {
             OutputFormat::Png => "png",
             OutputFormat::Jpg => "jpg",
             OutputFormat::Webp => "webp",
+            OutputFormat::Pdf => "pdf",
         }
     }
 }
@@ -143,6 +145,94 @@ pub fn build_output_path(
     Ok(out)
 }
 
+fn encode_jpeg_to_vec(image: &RgbaImage, quality: u32) -> Result<Vec<u8>, String> {
+    let mut rgb = image::RgbImage::new(image.width(), image.height());
+    for (x, y, p) in image.enumerate_pixels() {
+        let a = p.0[3] as f32 / 255.0;
+        let r = (p.0[0] as f32 * a + 255.0 * (1.0 - a)).round() as u8;
+        let g = (p.0[1] as f32 * a + 255.0 * (1.0 - a)).round() as u8;
+        let b = (p.0[2] as f32 * a + 255.0 * (1.0 - a)).round() as u8;
+        rgb.put_pixel(x, y, image::Rgb([r, g, b]));
+    }
+    let q = quality.clamp(1, 100) as u8;
+    let mut buf = Vec::new();
+    let encoder = JpegEncoder::new_with_quality(&mut buf, q);
+    encoder
+        .write_image(
+            rgb.as_raw(),
+            rgb.width(),
+            rgb.height(),
+            image::ExtendedColorType::Rgb8,
+        )
+        .map_err(|e| format!("JPEG encode failed: {e}"))?;
+    Ok(buf)
+}
+
+fn build_single_page_pdf(jpeg_bytes: &[u8], width: u32, height: u32) -> Vec<u8> {
+    let w = width as f64;
+    let h = height as f64;
+    let jpeg_len = jpeg_bytes.len();
+
+    let content_stream = format!("q {w} 0 0 {h} 0 0 cm /Im0 Do Q");
+    let content_len = content_stream.len();
+
+    let mut pdf = Vec::with_capacity(jpeg_len + 2048);
+    let mut offsets: Vec<usize> = Vec::new();
+
+    pdf.extend_from_slice(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n");
+
+    // Object 1: Catalog
+    offsets.push(pdf.len());
+    pdf.extend_from_slice(b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+
+    // Object 2: Pages
+    offsets.push(pdf.len());
+    pdf.extend_from_slice(b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n");
+
+    // Object 3: Page
+    offsets.push(pdf.len());
+    let page = format!(
+        "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {w} {h}] /Contents 5 0 R /Resources << /XObject << /Im0 4 0 R >> >> >>\nendobj\n"
+    );
+    pdf.extend_from_slice(page.as_bytes());
+
+    // Object 4: Image XObject (JPEG)
+    offsets.push(pdf.len());
+    let img_header = format!(
+        "4 0 obj\n<< /Type /XObject /Subtype /Image /Width {width} /Height {height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length {jpeg_len} >>\nstream\n"
+    );
+    pdf.extend_from_slice(img_header.as_bytes());
+    pdf.extend_from_slice(jpeg_bytes);
+    pdf.extend_from_slice(b"\nendstream\nendobj\n");
+
+    // Object 5: Content stream
+    offsets.push(pdf.len());
+    let cs = format!(
+        "5 0 obj\n<< /Length {content_len} >>\nstream\n{content_stream}\nendstream\nendobj\n"
+    );
+    pdf.extend_from_slice(cs.as_bytes());
+
+    // Cross-reference table
+    let xref_offset = pdf.len();
+    pdf.extend_from_slice(b"xref\n");
+    let line = format!("0 {}\n", offsets.len() + 1);
+    pdf.extend_from_slice(line.as_bytes());
+    pdf.extend_from_slice(b"0000000000 65535 f \n");
+    for off in &offsets {
+        let entry = format!("{:010} 00000 n \n", off);
+        pdf.extend_from_slice(entry.as_bytes());
+    }
+
+    // Trailer
+    let trailer = format!(
+        "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref_offset}\n%%EOF\n",
+        offsets.len() + 1
+    );
+    pdf.extend_from_slice(trailer.as_bytes());
+
+    pdf
+}
+
 /// Encode an RGBA image to disk using the given format and quality.
 /// PNG and WebP are always lossless; `quality` only matters for JPG.
 pub fn encode_to_path(
@@ -183,12 +273,17 @@ pub fn encode_to_path(
                 .map_err(|e| format!("JPG encode failed: {e}"))?;
         }
         OutputFormat::Webp => {
-            // The `image` crate's WebP encoder writes lossless-only — we
-            // surface that honestly elsewhere. Quality is ignored.
             let dyn_img = image::DynamicImage::ImageRgba8(image.clone());
             dyn_img
                 .write_to(&mut writer, ImageFormat::WebP)
                 .map_err(|e| format!("WebP encode failed: {e}"))?;
+        }
+        OutputFormat::Pdf => {
+            let jpeg_bytes = encode_jpeg_to_vec(image, quality)?;
+            let pdf = build_single_page_pdf(&jpeg_bytes, image.width(), image.height());
+            writer
+                .write_all(&pdf)
+                .map_err(|e| format!("PDF write failed: {e}"))?;
         }
     }
 
@@ -234,6 +329,11 @@ pub fn encode_to_memory_size(
             dyn_img
                 .write_to(&mut std::io::Cursor::new(&mut buf), ImageFormat::WebP)
                 .map_err(|e| format!("WebP encode failed: {e}"))?;
+        }
+        OutputFormat::Pdf => {
+            let jpeg = encode_jpeg_to_vec(image, quality)?;
+            let pdf = build_single_page_pdf(&jpeg, image.width(), image.height());
+            buf = pdf;
         }
     }
     Ok(buf.len() as u64)
