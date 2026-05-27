@@ -55,6 +55,7 @@ export const defaultVisibleConfig: VisibleWatermarkConfig = {
   strokeWidth: 0,
   strokeColor: "#000000",
   strokeOpacity: 100,
+  tile: { enabled: false, spacing: 200 },
 };
 
 const defaultImageWatermarkConfig: ImageWatermarkConfig = {
@@ -129,6 +130,7 @@ function sanitizeVisibleConfig(value: unknown): VisibleWatermarkConfig {
     ...raw,
   } as VisibleWatermarkConfig;
 
+  const rawTile = isRecord(raw.tile) ? raw.tile : {};
   return {
     ...merged,
     visibleMarkText: asString(raw.visibleMarkText, defaultVisibleConfig.visibleMarkText),
@@ -140,6 +142,10 @@ function sanitizeVisibleConfig(value: unknown): VisibleWatermarkConfig {
     strokeWidth: asNumber(raw.strokeWidth, defaultVisibleConfig.strokeWidth),
     strokeColor: asString(raw.strokeColor, defaultVisibleConfig.strokeColor),
     strokeOpacity: asNumber(raw.strokeOpacity, defaultVisibleConfig.strokeOpacity),
+    tile: {
+      enabled: asBoolean(rawTile.enabled, defaultVisibleConfig.tile.enabled),
+      spacing: asNumber(rawTile.spacing, defaultVisibleConfig.tile.spacing),
+    },
   };
 }
 

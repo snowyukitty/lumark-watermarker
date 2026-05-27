@@ -1,5 +1,6 @@
 import React, { useCallback } from "react";
 import { useLumarkStore } from "../../lib/store";
+import { Switch } from "../ui/Switch";
 import { Textarea } from "../ui/Textarea";
 import { Slider } from "../ui/Slider";
 import { PositionGrid } from "./PositionGrid";
@@ -272,6 +273,32 @@ export const VisibleWatermarkPanel: React.FC = () => {
       </section>
 
       <section className="insp-section">
+        <h3 className="insp-section-label">{t("inspector.tile")}</h3>
+        <Switch
+          label={t("inspector.tileEnable")}
+          description={t("inspector.tileHint")}
+          checked={config.tile.enabled}
+          onChange={(checked) =>
+            setConfig({ tile: { ...config.tile, enabled: checked } })
+          }
+        />
+        {config.tile.enabled && (
+          <div className="mt-4">
+            <Slider
+              label={t("inspector.tileSpacing")}
+              value={config.tile.spacing}
+              min={80}
+              max={400}
+              unit="px"
+              onChange={(v) =>
+                setConfig({ tile: { ...config.tile, spacing: v } })
+              }
+            />
+          </div>
+        )}
+      </section>
+
+      <section className="insp-section">
         <div className="flex items-baseline justify-between">
           <h3 className="insp-section-label">{t("inspector.placement")}</h3>
           {isCustom && (
@@ -297,11 +324,16 @@ export const VisibleWatermarkPanel: React.FC = () => {
               min={0}
               max={100}
               onChange={(v) => setConfig({ margin: v })}
-              disabled={isCustom}
+              disabled={isCustom || config.tile.enabled}
             />
-            {isCustom && (
+            {isCustom && !config.tile.enabled && (
               <p className="t-meta mt-2 text-[11px]">
                 {t("inspector.marginIgnoredCustom")}
+              </p>
+            )}
+            {config.tile.enabled && (
+              <p className="t-meta mt-2 text-[11px]">
+                {t("inspector.tileIgnoresPlacement")}
               </p>
             )}
           </div>

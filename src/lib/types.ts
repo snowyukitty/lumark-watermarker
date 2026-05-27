@@ -61,6 +61,13 @@ export interface ImageItem {
   previewPath?: string;
 }
 
+// --- Tile/Repeat Configuration ---
+export interface TileConfig {
+  enabled: boolean;
+  /** Spacing between tile centres at REFERENCE_EDGE=1000 */
+  spacing: number;
+}
+
 // --- Visible Watermark Configuration ---
 export interface VisibleWatermarkConfig {
   /** Text to render as visible watermark */
@@ -83,6 +90,8 @@ export interface VisibleWatermarkConfig {
   strokeColor: string;
   /** Stroke opacity 0-100. Independent from main text opacity. */
   strokeOpacity: number;
+  /** Tile/repeat mode. When enabled, text is stamped in a grid across the image. */
+  tile: TileConfig;
 }
 
 // --- Image Watermark (Logo/Signature Overlay) Configuration ---

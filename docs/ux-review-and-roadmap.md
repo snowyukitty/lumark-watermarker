@@ -298,10 +298,12 @@ Implemented as `ImageWatermarkConfig` + `image_overlay.rs` engine
 module. GUI panel in Inspector + CLI via `lumark-cli` crate.
 Supports opacity, scale, 9-grid positioning, proportional scaling.
 
-**C2. Tile / repeat mode (P1 for verification users).**
-Diagonal repeated watermark for sensitive documents. Engine renders
-the text once into a tile, then tiles it across the canvas with the
-chosen angle. UI: a single switch + spacing slider.
+**C2. Tile / repeat mode — SHIPPED (2026-05-27).**
+Engine `TileConfig` on `VisibleConfig` with `#[serde(default)]`
+for backwards compat. When enabled, the text stamp (with rotation)
+is tiled in a centred grid across the entire image at configurable
+spacing. Position and margin are ignored. GUI: switch + spacing
+slider in the Inspector. i18n across all 4 locales.
 
 **C3. Multi-watermark stack (P2).**
 Logo + text + tile all at once. Requires a list-of-watermarks

@@ -283,6 +283,15 @@ const en: Dict = {
     "Margin doesn't apply to a Custom anchor.",
   "preview.dragHint": "Drag to move the watermark",
 
+  // Tile/repeat
+  "inspector.tile": "Tile / repeat",
+  "inspector.tileEnable": "Repeat across image",
+  "inspector.tileHint":
+    "Stamps the text in a grid across the entire image — the strongest anti-screenshot pattern.",
+  "inspector.tileSpacing": "Spacing",
+  "inspector.tileIgnoresPlacement":
+    "Tile mode fills the whole image. Position and margin are ignored.",
+
   // Settings — cache management
   "settings.cache": "Cache",
   "settings.cacheHint":
@@ -587,6 +596,15 @@ const ja: Dict = {
     "自由配置では余白は適用されません。",
   "preview.dragHint": "ドラッグで透かしを移動",
 
+  // Tile/repeat
+  "inspector.tile": "タイル / 繰り返し",
+  "inspector.tileEnable": "画像全体に繰り返す",
+  "inspector.tileHint":
+    "テキストを格子状に画像全体にスタンプします。スクリーンショット防止に最も効果的なパターンです。",
+  "inspector.tileSpacing": "間隔",
+  "inspector.tileIgnoresPlacement":
+    "タイルモードでは画像全体に配置されます。位置と余白は無視されます。",
+
   "settings.cache": "キャッシュ",
   "settings.cacheHint":
     "Lumark は高速表示のためにサムネイルとプレビューをローカルにキャッシュします。",
@@ -878,6 +896,15 @@ const zhTW: Dict = {
   "inspector.marginIgnoredCustom":
     "自由位置不會套用邊距。",
   "preview.dragHint": "拖曳以移動浮水印",
+
+  // Tile/repeat
+  "inspector.tile": "平鋪 / 重複",
+  "inspector.tileEnable": "在整張圖片上重複",
+  "inspector.tileHint":
+    "將文字以網格方式印滿整張圖片。這是最強的防截圖模式。",
+  "inspector.tileSpacing": "間距",
+  "inspector.tileIgnoresPlacement":
+    "平鋪模式會填滿整張圖片。位置和邊距會被忽略。",
 
   "settings.cache": "快取",
   "settings.cacheHint":
@@ -1171,6 +1198,15 @@ const zhCN: Dict = {
   "inspector.marginIgnoredCustom":
     "自由位置不会应用边距。",
   "preview.dragHint": "拖动以移动水印",
+
+  // Tile/repeat
+  "inspector.tile": "平铺 / 重复",
+  "inspector.tileEnable": "在整张图片上重复",
+  "inspector.tileHint":
+    "将文字以网格方式印满整张图片。这是最强的防截图模式。",
+  "inspector.tileSpacing": "间距",
+  "inspector.tileIgnoresPlacement":
+    "平铺模式会填满整张图片。位置和边距会被忽略。",
 
   "settings.cache": "缓存",
   "settings.cacheHint":

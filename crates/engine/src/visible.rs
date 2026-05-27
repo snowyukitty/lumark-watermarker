@@ -119,6 +119,28 @@ fn default_stroke_opacity() -> u32 {
     100
 }
 
+/// Tile/repeat watermark across the entire image — the strongest
+/// anti-screenshot pattern. When enabled, position and margin are
+/// ignored; the text is stamped in a regular grid at the configured
+/// spacing, with each stamp rotated by `rotation`.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TileConfig {
+    pub enabled: bool,
+    /// Distance between tile centres at REFERENCE_EDGE=1000. Scaled
+    /// the same way fontSize and margin are.
+    pub spacing: u32,
+}
+
+impl Default for TileConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            spacing: 200,
+        }
+    }
+}
+
 /// Frontend `VisibleWatermarkConfig` mirror.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -141,6 +163,11 @@ pub struct VisibleConfig {
     pub stroke_color: String,
     #[serde(default = "default_stroke_opacity")]
     pub stroke_opacity: u32,
+    /// Tile/repeat mode. When enabled, the text is stamped in a
+    /// regular grid across the entire image. Position and margin
+    /// are ignored.
+    #[serde(default)]
+    pub tile: TileConfig,
 }
 
 impl Default for VisibleConfig {
@@ -156,6 +183,7 @@ impl Default for VisibleConfig {
             stroke_width: 0,
             stroke_color: default_stroke_color(),
             stroke_opacity: default_stroke_opacity(),
+            tile: TileConfig::default(),
         }
     }
 }
@@ -403,42 +431,65 @@ pub fn render(
             (fill_buf, 0, 0)
         };
 
-    let needs_rotation = config.rotation.abs() > 0.05;
-    if !needs_rotation {
-        // Blit point shifts by -content_offset so the fill (the
-        // visual centre) lands at (origin_x, origin_y) regardless of
-        // whether stroke padding was added.
-        overlay(
-            &mut canvas,
-            &text_buf,
-            (origin_x - content_offset_x) as i64,
-            (origin_y - content_offset_y) as i64,
-        );
-        return Ok(canvas);
+    // Build the final stamp (with optional rotation applied).
+    let stamp = if config.rotation.abs() > 0.05 {
+        let rot_side = rotation_buffer_side(text_buf.width(), text_buf.height());
+        let mut rot_buf = RgbaImage::from_pixel(rot_side, rot_side, Rgba([0, 0, 0, 0]));
+        let dst_x = ((rot_side as i32 - text_buf.width() as i32) / 2) as i64;
+        let dst_y = ((rot_side as i32 - text_buf.height() as i32) / 2) as i64;
+        overlay(&mut rot_buf, &text_buf, dst_x, dst_y);
+        let radians = config.rotation.to_radians();
+        rotate_about_center(
+            &rot_buf,
+            radians,
+            Interpolation::Bilinear,
+            Rgba([0, 0, 0, 0]),
+        )
+    } else {
+        text_buf
+    };
+
+    if config.tile.enabled {
+        // Tile mode: repeat the stamp across the entire canvas.
+        let spacing = scale_to_image(config.tile.spacing, img_w, img_h).max(stamp.width().max(stamp.height()));
+        let sw = stamp.width() as i32;
+        let sh = stamp.height() as i32;
+        let sp = spacing as i32;
+
+        // Centre the grid on the image so the pattern looks balanced.
+        let cx = img_w as i32 / 2;
+        let cy = img_h as i32 / 2;
+        let start_x = cx - ((cx / sp) + 1) * sp;
+        let start_y = cy - ((cy / sp) + 1) * sp;
+
+        let mut gx = start_x;
+        while gx < img_w as i32 + sw {
+            let mut gy = start_y;
+            while gy < img_h as i32 + sh {
+                let blit_x = (gx - sw / 2) as i64;
+                let blit_y = (gy - sh / 2) as i64;
+                overlay(&mut canvas, &stamp, blit_x, blit_y);
+                gy += sp;
+            }
+            gx += sp;
+        }
+    } else {
+        // Single placement.
+        if config.rotation.abs() > 0.05 {
+            let text_centre_x = origin_x + text_w as i32 / 2;
+            let text_centre_y = origin_y + text_h as i32 / 2;
+            let comp_x = (text_centre_x - stamp.width() as i32 / 2) as i64;
+            let comp_y = (text_centre_y - stamp.height() as i32 / 2) as i64;
+            overlay(&mut canvas, &stamp, comp_x, comp_y);
+        } else {
+            overlay(
+                &mut canvas,
+                &stamp,
+                (origin_x - content_offset_x) as i64,
+                (origin_y - content_offset_y) as i64,
+            );
+        }
     }
-
-    // Rotation path: re-buffer into a square big enough to hold the
-    // rotated content, rotate around its centre, composite at the
-    // upright text's centre (mirrors CSS transform-origin 50% 50%).
-    let rot_side = rotation_buffer_side(text_buf.width(), text_buf.height());
-    let mut rot_buf = RgbaImage::from_pixel(rot_side, rot_side, Rgba([0, 0, 0, 0]));
-    let dst_x = ((rot_side as i32 - text_buf.width() as i32) / 2) as i64;
-    let dst_y = ((rot_side as i32 - text_buf.height() as i32) / 2) as i64;
-    overlay(&mut rot_buf, &text_buf, dst_x, dst_y);
-
-    let radians = config.rotation.to_radians();
-    let rotated = rotate_about_center(
-        &rot_buf,
-        radians,
-        Interpolation::Bilinear,
-        Rgba([0, 0, 0, 0]),
-    );
-
-    let text_centre_x = origin_x + text_w as i32 / 2;
-    let text_centre_y = origin_y + text_h as i32 / 2;
-    let comp_x = (text_centre_x - rotated.width() as i32 / 2) as i64;
-    let comp_y = (text_centre_y - rotated.height() as i32 / 2) as i64;
-    overlay(&mut canvas, &rotated, comp_x, comp_y);
 
     Ok(canvas)
 }
@@ -1153,6 +1204,7 @@ mod tests {
             stroke_width: 4,
             stroke_color: "#ff0000".to_string(),
             stroke_opacity: 100,
+            tile: TileConfig::default(),
         };
         let out = render(&img, &cfg, &font, None).unwrap();
         let mut found_red = false;
@@ -1213,6 +1265,63 @@ mod tests {
         // glyph footprint vs centroid.
         assert!(cx_tl < 200.0 && cy_tl < 200.0, "TL centroid {cx_tl},{cy_tl}");
         assert!(cx_br > 600.0 && cy_br > 400.0, "BR centroid {cx_br},{cy_br}");
+    }
+
+    #[test]
+    fn render_tile_mode_covers_entire_canvas() {
+        let font = crate::fonts::Fonts::load().unwrap().latin;
+        let img =
+            DynamicImage::ImageRgba8(RgbaImage::from_pixel(800, 600, Rgba([255, 255, 255, 255])));
+        let cfg = VisibleConfig {
+            visible_mark_text: "SAMPLE".to_string(),
+            font_size: 24,
+            color: "#000000".to_string(),
+            opacity: 40,
+            rotation: -30.0,
+            position: WatermarkPosition::Center,
+            margin: 0,
+            tile: TileConfig {
+                enabled: true,
+                spacing: 150,
+            },
+            ..Default::default()
+        };
+        let out = render(&img, &cfg, &font, None).unwrap();
+
+        // Count non-white pixels. Tile mode should produce
+        // significantly more watermark coverage than a single stamp.
+        let wm_pixels: u32 = out
+            .pixels()
+            .filter(|p| p.0 != [255, 255, 255, 255])
+            .count() as u32;
+
+        // With spacing 150 on an 800x600 image, we expect many tiles.
+        // A single "SAMPLE" at font 24 is roughly 100x20 px — single
+        // placement would paint ~2000 pixels. Tile mode should paint
+        // at least 10x that.
+        assert!(
+            wm_pixels > 5_000,
+            "tile mode should cover much of the canvas; got {wm_pixels} non-white pixels"
+        );
+
+        // Verify coverage in all four quadrants.
+        let in_quadrant = |qx: u32, qy: u32| -> bool {
+            let x_start = qx * (800 / 2);
+            let y_start = qy * (600 / 2);
+            for y in y_start..y_start + 300 {
+                for x in x_start..x_start + 400 {
+                    let p = out.get_pixel(x.min(799), y.min(599));
+                    if p.0 != [255, 255, 255, 255] {
+                        return true;
+                    }
+                }
+            }
+            false
+        };
+        assert!(in_quadrant(0, 0), "tile must reach top-left quadrant");
+        assert!(in_quadrant(1, 0), "tile must reach top-right quadrant");
+        assert!(in_quadrant(0, 1), "tile must reach bottom-left quadrant");
+        assert!(in_quadrant(1, 1), "tile must reach bottom-right quadrant");
     }
 
     #[test]
