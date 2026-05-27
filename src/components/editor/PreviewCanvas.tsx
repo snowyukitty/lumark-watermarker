@@ -292,17 +292,42 @@ export const PreviewCanvas: React.FC = () => {
     }
   }, [config.position]);
 
+  // Golden-ratio + rule-of-thirds snap lines for drag-to-position.
+  // φ ≈ 0.618; the four guide positions are at 1-φ and φ on each axis.
+  const SNAP_LINES = [1 / 3, 2 / 3, 0.382, 0.618];
+  const SNAP_RADIUS = 0.018;
+
+  const snapToGuides = useCallback((raw: number): { val: number; snapped: boolean } => {
+    for (const line of SNAP_LINES) {
+      if (Math.abs(raw - line) < SNAP_RADIUS) {
+        return { val: line, snapped: true };
+      }
+    }
+    return { val: raw, snapped: false };
+  }, []);
+
+  const activeGuidesRef = useRef<{ x: number | null; y: number | null }>({
+    x: null,
+    y: null,
+  });
+
   const applyPointerToPosition = useCallback(
     (clientX: number, clientY: number) => {
       const canvas = canvasRef.current;
       if (!canvas) return;
       const rect = canvas.getBoundingClientRect();
       if (rect.width === 0 || rect.height === 0) return;
-      const x = (clientX - rect.left) / rect.width;
-      const y = (clientY - rect.top) / rect.height;
-      setConfig({ position: { custom: { x, y } } });
+      const rawX = (clientX - rect.left) / rect.width;
+      const rawY = (clientY - rect.top) / rect.height;
+      const sx = snapToGuides(rawX);
+      const sy = snapToGuides(rawY);
+      activeGuidesRef.current = {
+        x: sx.snapped ? sx.val : null,
+        y: sy.snapped ? sy.val : null,
+      };
+      setConfig({ position: { custom: { x: sx.val, y: sy.val } } });
     },
-    [setConfig]
+    [setConfig, snapToGuides]
   );
 
   const handlePointerDown = useCallback(
@@ -366,6 +391,7 @@ export const PreviewCanvas: React.FC = () => {
   const handlePointerUp = useCallback(
     (e: React.PointerEvent<HTMLCanvasElement>) => {
       pointerStateRef.current = { kind: "idle" };
+      activeGuidesRef.current = { x: null, y: null };
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
         e.currentTarget.releasePointerCapture(e.pointerId);
       }
@@ -509,6 +535,31 @@ export const PreviewCanvas: React.FC = () => {
     const ctx = overlay.getContext("2d");
     if (!ctx) return;
     ctx.clearRect(0, 0, overlay.width, overlay.height);
+
+    // Draw snap guide lines when dragging near golden-ratio / thirds.
+    const guides = activeGuidesRef.current;
+    if (guides.x !== null || guides.y !== null) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(59, 130, 246, 0.5)";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      if (guides.x !== null) {
+        const gx = Math.round(guides.x * renderBuffer.width) + 0.5;
+        ctx.beginPath();
+        ctx.moveTo(gx, 0);
+        ctx.lineTo(gx, renderBuffer.height);
+        ctx.stroke();
+      }
+      if (guides.y !== null) {
+        const gy = Math.round(guides.y * renderBuffer.height) + 0.5;
+        ctx.beginPath();
+        ctx.moveTo(0, gy);
+        ctx.lineTo(renderBuffer.width, gy);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     if (!bbox || !hovering) return;
 
     const { x, y, w, h } = bbox;

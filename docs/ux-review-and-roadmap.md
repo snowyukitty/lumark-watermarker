@@ -651,8 +651,11 @@ the focus is shipping the v0.1 installer.
   `shiftSnap` prop on Slider; wired to rotation at 15° increments.
 - **U12 — Font size min 8 — SHIPPED (2026-05-27).** Slider min
   lowered from 12 to 8.
-- **U15 — Strip virtualization.** Real problem only at 200+
-  images; defer until a user hits it.
+- **U15 — Strip virtualization — SHIPPED (2026-05-27).**
+  `VirtualRow` wrapper uses IntersectionObserver with 200px root
+  margin. Rows outside the scroll viewport render as a fixed-height
+  placeholder; once visible, they mount permanently (no re-hide on
+  scroll-away, avoiding flash on fast scroll).
 - **U16 — Save current watermark as preset — SHIPPED (2026-05-27).**
   "Save as preset" section on Presets page with name input. Creates
   custom preset from current text + style + hidden text.
@@ -667,8 +670,13 @@ the focus is shipping the v0.1 installer.
   (2026-05-27). Crosshair button next to fill/stroke color fields
   activates canvas pipette mode. Click on the canvas to sample a
   pixel; cursor switches to crosshair while active.
-- "Golden ratio" snap targets in addition to the 9-grid.
-- Snap-to-corner of detected text/face areas (later, post-CV work).
+- ~~"Golden ratio" snap targets~~ — SHIPPED (2026-05-27). During
+  drag-to-position, the watermark snaps to golden-ratio (φ ≈ 0.382,
+  0.618) and rule-of-thirds (0.333, 0.667) guide lines when within
+  1.8% proximity. Blue dashed guide lines appear on the overlay
+  canvas while snapped. Cleared on pointer release.
+- Snap-to-corner of detected text/face areas — deferred to v0.2.
+  Requires a CV pipeline (face/text detection) not in scope for v0.1.
 - ~~Multi-select in the thumbnail strip~~ — SHIPPED (2026-05-27).
   Ctrl/Cmd+click toggles selection; export processes only the
   selected subset when non-empty.
@@ -681,8 +689,10 @@ the focus is shipping the v0.1 installer.
   watermarked image as JPEG inside minimal PDF syntax — no
   third-party dependency. Quality slider controls the embedded
   JPEG compression.
-- Live preview of font-weight changes (currently fixed at 700 in
-  the renderer).
+- Live preview of font-weight changes — deferred to v0.2. Requires
+  a font library that supports variation axes (ab_glyph cannot set
+  the wght axis on Inter Variable). Not fakeable without misleading
+  the user.
 
 ---
 

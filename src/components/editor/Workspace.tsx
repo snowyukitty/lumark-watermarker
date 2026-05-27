@@ -1,4 +1,4 @@
-import React, { useCallback } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "../../lib/utils";
 import { useLumarkStore } from "../../lib/store";
 import { formatFileSize } from "../../lib/utils";
@@ -13,6 +13,41 @@ import {
   Upload,
   X,
 } from "lucide-react";
+
+const ROW_HEIGHT = 68;
+
+const VirtualRow: React.FC<{
+  children: React.ReactNode;
+  active: boolean;
+}> = ({ children, active }) => {
+  const ref = useRef<HTMLLIElement | null>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (active) {
+      setVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) setVisible(true);
+      },
+      { rootMargin: "200px" }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [active]);
+
+  if (!visible) {
+    return (
+      <li ref={ref} style={{ height: ROW_HEIGHT }} className="shrink-0" />
+    );
+  }
+
+  return <>{children}</>;
+};
 
 export const Workspace: React.FC = () => {
   const images = useLumarkStore((s) => s.images);
@@ -153,11 +188,8 @@ export const Workspace: React.FC = () => {
           {images.map((img) => {
             const active = selectedPath === img.path;
             return (
-              // `group` lives on the wrapper so the remove button can
-              // reveal on row hover without being nested inside the
-              // row's main <button> (invalid HTML breaks keyboard
-              // nav + screen readers).
-              <li key={img.path} className="group relative min-w-0">
+              <VirtualRow key={img.path} active={active}>
+              <li className="group relative min-w-0">
                 <button
                   type="button"
                   onClick={(e) => {
@@ -224,6 +256,7 @@ export const Workspace: React.FC = () => {
                   <X size={11} />
                 </button>
               </li>
+              </VirtualRow>
             );
           })}
         </ul>
