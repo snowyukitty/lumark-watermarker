@@ -258,7 +258,7 @@ export const VisibleWatermarkPanel: React.FC = () => {
           <Slider
             label={t("inspector.fontSize")}
             value={config.fontSize}
-            min={12}
+            min={8}
             max={120}
             onChange={(v) => setConfig({ fontSize: v })}
           />

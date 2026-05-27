@@ -4,8 +4,10 @@ use commands::{batch, cache, extract, fonts, images, preset_previews, profiles, 
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let bold_cache = fonts::init_bold_font_cache();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .manage(bold_cache)
         .invoke_handler(tauri::generate_handler![
             images::load_images,
             batch::process_batch,

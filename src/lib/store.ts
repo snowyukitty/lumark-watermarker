@@ -271,10 +271,15 @@ interface LumarkStore {
   // Images
   images: ImageItem[];
   selectedImagePath: string | null;
+  /** Multi-select set (Ctrl+click toggles). When non-empty, export
+   *  processes only the selected subset. Empty = export all. */
+  selectedPaths: Set<string>;
   addImages: (items: ImageItem[]) => void;
   removeImage: (path: string) => void;
   clearImages: () => void;
   selectImage: (path: string | null) => void;
+  toggleMultiSelect: (path: string) => void;
+  clearMultiSelect: () => void;
   updateImageStatus: (
     path: string,
     status: ImageItem["status"],
@@ -399,6 +404,7 @@ export const useLumarkStore = create<LumarkStore>()(
       // --- Images (transient) ---
       images: [],
       selectedImagePath: null,
+      selectedPaths: new Set<string>(),
 
       addImages: (items) =>
         set((state) => {
@@ -436,9 +442,22 @@ export const useLumarkStore = create<LumarkStore>()(
           };
         }),
 
-      clearImages: () => set({ images: [], selectedImagePath: null }),
+      clearImages: () => set({ images: [], selectedImagePath: null, selectedPaths: new Set() }),
 
       selectImage: (path) => set({ selectedImagePath: path }),
+
+      toggleMultiSelect: (path) =>
+        set((state) => {
+          const next = new Set(state.selectedPaths);
+          if (next.has(path)) {
+            next.delete(path);
+          } else {
+            next.add(path);
+          }
+          return { selectedPaths: next };
+        }),
+
+      clearMultiSelect: () => set({ selectedPaths: new Set<string>() }),
 
       updateImageStatus: (path, status, error) =>
         set((state) => ({

@@ -20,6 +20,8 @@ export const Workspace: React.FC = () => {
   const removeImage = useLumarkStore((s) => s.removeImage);
   const clearImages = useLumarkStore((s) => s.clearImages);
   const selectImage = useLumarkStore((s) => s.selectImage);
+  const selectedPaths = useLumarkStore((s) => s.selectedPaths);
+  const toggleMultiSelect = useLumarkStore((s) => s.toggleMultiSelect);
   const isDragging = useLumarkStore((s) => s.isDragging);
   const imageOverrides = useLumarkStore((s) => s.imageOverrides);
   const collapsed = useLumarkStore((s) => s.stripCollapsed);
@@ -158,20 +160,30 @@ export const Workspace: React.FC = () => {
               <li key={img.path} className="group relative min-w-0">
                 <button
                   type="button"
-                  onClick={() => selectImage(img.path)}
+                  onClick={(e) => {
+                    if (e.ctrlKey || e.metaKey) {
+                      toggleMultiSelect(img.path);
+                    } else {
+                      selectImage(img.path);
+                    }
+                  }}
                   title={img.name}
                   className={cn(
                     "flex w-full min-w-0 items-start gap-2.5 rounded-[var(--r-3)] px-2 py-2 pr-7 text-left transition-colors",
                     active
                       ? "bg-[hsl(var(--color-surface))] shadow-[var(--depth-1)]"
-                      : "hover:bg-[hsl(var(--color-surface-hover))]"
+                      : selectedPaths.has(img.path)
+                        ? "bg-[hsl(var(--color-ink)/0.06)]"
+                        : "hover:bg-[hsl(var(--color-surface-hover))]"
                   )}
                 >
                   <div
                     className={cn(
                       "relative h-12 w-12 shrink-0 overflow-hidden rounded-[var(--r-2)] bg-[hsl(var(--color-surface-3))] checkerboard",
                       active &&
-                        "outline outline-2 outline-[hsl(var(--color-ink))] outline-offset-[-2px]"
+                        "outline outline-2 outline-[hsl(var(--color-ink))] outline-offset-[-2px]",
+                      !active && selectedPaths.has(img.path) &&
+                        "outline outline-1.5 outline-[hsl(var(--color-ink)/0.5)] outline-offset-[-1.5px]"
                     )}
                   >
                     <WatermarkedThumb thumbnailPath={img.thumbnailPath} imagePath={img.path} alt={img.name} />

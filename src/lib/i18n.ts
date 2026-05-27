@@ -100,6 +100,7 @@ const en: Dict = {
   // Action bar
   "action.image": "image",
   "action.images": "images",
+  "action.clearSelection": "Clear selection",
   "action.export": "Export",
   "action.exporting": "Exporting…",
   "action.exportComing": "Enable hidden mark in the Inspector to embed invisible text",
@@ -429,6 +430,7 @@ const ja: Dict = {
   // Action bar
   "action.image": "枚",
   "action.images": "枚",
+  "action.clearSelection": "選択を解除",
   "action.export": "書き出す",
   "action.exporting": "書き出し中…",
   "action.exportComing": "非表示テキストを埋め込むには Inspector で有効化してください",
@@ -758,6 +760,7 @@ const zhTW: Dict = {
   // Action bar
   "action.image": "張圖片",
   "action.images": "張圖片",
+  "action.clearSelection": "取消選取",
   "action.export": "匯出",
   "action.exporting": "正在匯出…",
   "action.exportComing": "在 Inspector 中啟用隱藏浮水印以嵌入不可見文字",
@@ -1081,6 +1084,7 @@ const zhCN: Dict = {
   // Action bar
   "action.image": "张图片",
   "action.images": "张图片",
+  "action.clearSelection": "取消选择",
   "action.export": "导出",
   "action.exporting": "正在导出…",
   "action.exportComing": "在 Inspector 中启用隐藏水印以嵌入不可见文字",

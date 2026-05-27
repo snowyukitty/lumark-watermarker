@@ -48,7 +48,8 @@ function shortenFolder(p: string): string {
 }
 
 export function useExport() {
-  const images = useLumarkStore((s) => s.images);
+  const allImages = useLumarkStore((s) => s.images);
+  const selectedPaths = useLumarkStore((s) => s.selectedPaths);
   const visibleConfig = useLumarkStore((s) => s.visibleConfig);
   const imageWatermarkConfig = useLumarkStore((s) => s.imageWatermarkConfig);
   const logoPath = useLumarkStore((s) => s.logoPath);
@@ -61,6 +62,10 @@ export function useExport() {
   const exportRun = useLumarkStore((s) => s.exportRun);
   const pushToast = useLumarkStore((s) => s.pushToast);
   const language = useLumarkStore((s) => s.settings.language);
+
+  const images = selectedPaths.size > 0
+    ? allImages.filter((img) => selectedPaths.has(img.path))
+    : allImages;
 
   const hiddenMarkActive =
     invisibleConfig.enabled &&
@@ -174,6 +179,8 @@ export function useExport() {
   }, [
     eligibility.ok,
     exportRun.active,
+    allImages,
+    selectedPaths,
     images,
     visibleConfig,
     imageWatermarkConfig,

@@ -7,14 +7,17 @@ import { useT } from "../../lib/i18n";
 import { FolderOpen, Loader2 } from "lucide-react";
 
 export const TaskBar: React.FC = () => {
-  const images = useLumarkStore((s) => s.images);
+  const allImages = useLumarkStore((s) => s.images);
+  const selectedPaths = useLumarkStore((s) => s.selectedPaths);
+  const clearMultiSelect = useLumarkStore((s) => s.clearMultiSelect);
   const format = useLumarkStore((s) => s.exportConfig.format);
   const setExportConfig = useLumarkStore((s) => s.setExportConfig);
   const t = useT();
 
   const { eligibility, startExport, exportRun } = useExport();
 
-  const count = images.length;
+  const hasSelection = selectedPaths.size > 0;
+  const count = hasSelection ? selectedPaths.size : allImages.length;
   const imageWord = count === 1 ? t("action.image") : t("action.images");
   const exporting = exportRun.active;
 
@@ -39,6 +42,15 @@ export const TaskBar: React.FC = () => {
         <span className="t-num font-medium text-[hsl(var(--color-text))]">
           {count} {imageWord}
         </span>
+        {hasSelection && (
+          <button
+            type="button"
+            onClick={clearMultiSelect}
+            className="text-[10.5px] font-medium text-[hsl(var(--color-text-3))] transition-colors hover:text-[hsl(var(--color-text))]"
+          >
+            {t("action.clearSelection")}
+          </button>
+        )}
         <span className="text-[hsl(var(--color-text-4))]">·</span>
         <span className="t-num font-medium uppercase tracking-wide text-[hsl(var(--color-text-2))]">
           {format}
