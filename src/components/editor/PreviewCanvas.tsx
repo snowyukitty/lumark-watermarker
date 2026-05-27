@@ -11,7 +11,9 @@ import { useLumarkStore } from "../../lib/store";
 import {
   ensureEngineReady,
   renderWatermarkInWasm,
+  computeWatermarkBbox,
 } from "../../lib/wasmEngine";
+import type { WatermarkBbox } from "../../lib/wasmEngine";
 import { formatFileSize } from "../../lib/utils";
 import { useT } from "../../lib/i18n";
 import { ImageOff, ImageIcon } from "lucide-react";
@@ -166,6 +168,9 @@ export const PreviewCanvas: React.FC = () => {
   const [renderBuffer, setRenderBuffer] = useState<RenderBuffer | null>(null);
   const [wasmReady, setWasmReady] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const overlayRef = useRef<HTMLCanvasElement | null>(null);
+  const [hovering, setHovering] = useState(false);
+  const bboxRef = useRef<WatermarkBbox | null>(null);
 
   // U2: Undo ring buffer for Custom anchor positions.
   const UNDO_MAX = 8;
@@ -431,6 +436,62 @@ export const PreviewCanvas: React.FC = () => {
     };
   }, []);
 
+  // U3: Watermark hover handle — dashed outline + corner handles.
+  useEffect(() => {
+    if (!renderBuffer || !wasmReady) {
+      bboxRef.current = null;
+      return;
+    }
+    const bbox = computeWatermarkBbox(
+      renderBuffer.width,
+      renderBuffer.height,
+      JSON.stringify(config)
+    );
+    bboxRef.current = bbox;
+  }, [renderBuffer, wasmReady, config]);
+
+  const HANDLE_SIZE = 6;
+
+  const drawOverlay = useCallback(() => {
+    const overlay = overlayRef.current;
+    const bbox = bboxRef.current;
+    if (!overlay || !renderBuffer) return;
+    overlay.width = renderBuffer.width;
+    overlay.height = renderBuffer.height;
+    const ctx = overlay.getContext("2d");
+    if (!ctx) return;
+    ctx.clearRect(0, 0, overlay.width, overlay.height);
+    if (!bbox || !hovering) return;
+
+    const { x, y, w, h } = bbox;
+    ctx.save();
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.7)";
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([6, 4]);
+    ctx.strokeRect(x + 0.5, y + 0.5, w, h);
+
+    ctx.setLineDash([]);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
+    ctx.fillStyle = "rgba(0, 0, 0, 0.3)";
+    ctx.lineWidth = 1;
+    const hs = HANDLE_SIZE;
+    const corners = [
+      [x, y],
+      [x + w, y],
+      [x, y + h],
+      [x + w, y + h],
+    ];
+    for (const [cx, cy] of corners) {
+      ctx.fillRect(cx - hs / 2, cy - hs / 2, hs, hs);
+      ctx.strokeRect(cx - hs / 2, cy - hs / 2, hs, hs);
+    }
+    ctx.restore();
+  }, [renderBuffer, hovering]);
+
+  useEffect(() => {
+    drawOverlay();
+  }, [drawOverlay]);
+
   if (!selectedImage) {
     return (
       <div className="region-canvas flex flex-1 items-center justify-center">
@@ -467,7 +528,11 @@ export const PreviewCanvas: React.FC = () => {
           </div>
         ) : renderBuffer ? (
           <div className="relative inline-block max-h-full max-w-full overflow-hidden rounded-[var(--r-5)] bg-[hsl(var(--color-surface))] shadow-[0_8px_30px_hsl(0_0%_0%/0.12),0_2px_8px_hsl(0_0%_0%/0.08)] anim-canvas-fade">
-            <div className="relative checkerboard">
+            <div
+              className="relative checkerboard"
+              onMouseEnter={() => setHovering(true)}
+              onMouseLeave={() => setHovering(false)}
+            >
               <canvas
                 ref={canvasRef}
                 onPointerDown={handlePointerDown}
@@ -477,9 +542,16 @@ export const PreviewCanvas: React.FC = () => {
                 title={t("preview.dragHint")}
                 className="block max-h-[calc(100vh-180px)] max-w-full cursor-move touch-none object-contain select-none"
                 style={{
-                  // CSS-display dimensions controlled here; the
-                  // canvas internal pixel buffer keeps the
-                  // render-buffer resolution.
+                  width: `${renderBuffer.width}px`,
+                  height: `${renderBuffer.height}px`,
+                  maxWidth: "100%",
+                  maxHeight: "calc(100vh - 180px)",
+                }}
+              />
+              <canvas
+                ref={overlayRef}
+                className="pointer-events-none absolute inset-0 block max-h-[calc(100vh-180px)] max-w-full object-contain"
+                style={{
                   width: `${renderBuffer.width}px`,
                   height: `${renderBuffer.height}px`,
                   maxWidth: "100%",

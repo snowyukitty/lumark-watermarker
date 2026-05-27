@@ -284,6 +284,66 @@ fn rotation_buffer_side(text_w: u32, text_h: u32) -> u32 {
     diag.saturating_add(4)
 }
 
+/// Compute the bounding box of the watermark without rendering pixels.
+/// Returns `(x, y, width, height)` in image coordinates. For tile mode,
+/// returns `None` since there's no single meaningful bbox.
+pub fn compute_watermark_bbox(
+    image_w: u32,
+    image_h: u32,
+    config: &VisibleConfig,
+    font: &FontVec,
+    bold_font: Option<&FontVec>,
+) -> Option<(i32, i32, u32, u32)> {
+    if config.tile.enabled {
+        return None;
+    }
+    if config.visible_mark_text.trim().is_empty() {
+        return None;
+    }
+
+    let effective_font = scale_to_image(config.font_size, image_w, image_h);
+    let effective_margin = scale_to_image(config.margin, image_w, image_h);
+    let scale = PxScale {
+        x: effective_font as f32,
+        y: effective_font as f32,
+    };
+
+    let measure_font = bold_font.unwrap_or(font);
+    let (text_w, text_h, _line_h) = measure_block(measure_font, scale, &config.visible_mark_text);
+
+    let (origin_x, origin_y) = compute_position(
+        image_w,
+        image_h,
+        text_w,
+        text_h,
+        config.position,
+        effective_margin,
+    );
+
+    let stroke_eff = if config.stroke_width > 0 {
+        scale_to_image(config.stroke_width, image_w, image_h).min(64) as i32
+    } else {
+        0
+    };
+
+    if config.rotation.abs() > 0.05 {
+        let buf_w = text_w + 2 + (stroke_eff as u32 * 2);
+        let buf_h = text_h + (text_h / 5).max(4) + (stroke_eff as u32 * 2);
+        let rot_side = rotation_buffer_side(buf_w, buf_h);
+        let text_centre_x = origin_x + text_w as i32 / 2;
+        let text_centre_y = origin_y + text_h as i32 / 2;
+        let bx = text_centre_x - rot_side as i32 / 2;
+        let by = text_centre_y - rot_side as i32 / 2;
+        Some((bx, by, rot_side, rot_side))
+    } else {
+        let bx = origin_x - stroke_eff;
+        let by = origin_y - stroke_eff;
+        let bw = text_w + 2 + (stroke_eff as u32 * 2);
+        let bh = text_h + (text_h / 5).max(4) + (stroke_eff as u32 * 2);
+        Some((bx, by, bw, bh))
+    }
+}
+
 pub fn render(
     source: &DynamicImage,
     config: &VisibleConfig,

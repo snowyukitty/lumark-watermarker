@@ -8,6 +8,25 @@ export function clear_watermark_image() {
 }
 
 /**
+ * Compute the watermark bounding box without rendering pixels.
+ * Returns a JSON string `{"x":…,"y":…,"w":…,"h":…}` or `null`
+ * for tile mode / empty text.
+ * @param {number} image_w
+ * @param {number} image_h
+ * @param {string} config_json
+ * @returns {any}
+ */
+export function compute_bbox(image_w, image_h, config_json) {
+    const ptr0 = passStringToWasm0(config_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.compute_bbox(image_w, image_h, ptr0, len0);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
  * Pre-warm the font cache. Optional but nice — call once on
  * app startup so the first real `render_watermark` doesn't pay
  * the (~10 ms) font-parse cost.

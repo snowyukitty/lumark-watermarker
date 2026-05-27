@@ -12,6 +12,7 @@
 import init, {
   init_fonts,
   render_watermark_v2,
+  compute_bbox,
   set_latin_bold_font,
   set_watermark_image,
   clear_watermark_image,
@@ -81,6 +82,32 @@ export function clearWasmWatermarkImage(): void {
  * `imageWmConfigJson` can be `""` to skip the image overlay
  * (backward compat with text-only usage).
  */
+export interface WatermarkBbox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * Compute the watermark bounding box in render-buffer coordinates.
+ * Returns null for tile mode or empty text.
+ */
+export function computeWatermarkBbox(
+  imageW: number,
+  imageH: number,
+  visibleConfigJson: string
+): WatermarkBbox | null {
+  if (!engineReady) return null;
+  const result = compute_bbox(imageW, imageH, visibleConfigJson);
+  if (result === null || result === undefined) return null;
+  try {
+    return JSON.parse(result as string) as WatermarkBbox;
+  } catch {
+    return null;
+  }
+}
+
 export function renderWatermarkInWasm(
   sourceRgba: Uint8Array,
   width: number,

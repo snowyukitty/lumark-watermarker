@@ -19,7 +19,7 @@ use ab_glyph::FontVec;
 use image::{DynamicImage, RgbaImage};
 use lumark_engine::fonts::Fonts;
 use lumark_engine::image_overlay::{render_image_overlay, ImageWatermarkConfig};
-use lumark_engine::visible::render;
+use lumark_engine::visible::{compute_watermark_bbox, render};
 use lumark_engine::VisibleConfig;
 use std::cell::RefCell;
 use wasm_bindgen::prelude::*;
@@ -133,6 +133,34 @@ pub fn set_latin_bold_font(bytes: &[u8]) -> Result<(), JsValue> {
 #[wasm_bindgen]
 pub fn init_fonts() -> Result<(), JsValue> {
     with_fonts(|_| ()).map_err(|e| JsValue::from_str(&e))
+}
+
+/// Compute the watermark bounding box without rendering pixels.
+/// Returns a JSON string `{"x":…,"y":…,"w":…,"h":…}` or `null`
+/// for tile mode / empty text.
+#[wasm_bindgen]
+pub fn compute_bbox(
+    image_w: u32,
+    image_h: u32,
+    config_json: &str,
+) -> Result<JsValue, JsValue> {
+    let config: VisibleConfig = serde_json::from_str(config_json)
+        .map_err(|e| JsValue::from_str(&format!("Invalid config JSON: {e}")))?;
+
+    let bbox = with_fonts(|fonts| {
+        let font = fonts.font_for(&config.visible_mark_text).ok()?;
+        let bold_font = fonts.bold_font_for(&config.visible_mark_text);
+        compute_watermark_bbox(image_w, image_h, &config, font, bold_font)
+    })
+    .map_err(|e| JsValue::from_str(&e))?;
+
+    match bbox {
+        Some((x, y, w, h)) => {
+            let json = format!(r#"{{"x":{x},"y":{y},"w":{w},"h":{h}}}"#);
+            Ok(JsValue::from_str(&json))
+        }
+        None => Ok(JsValue::NULL),
+    }
 }
 
 /// Store a decoded RGBA overlay image in the WASM-side cache.

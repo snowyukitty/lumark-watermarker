@@ -7,6 +7,13 @@
 export function clear_watermark_image(): void;
 
 /**
+ * Compute the watermark bounding box without rendering pixels.
+ * Returns a JSON string `{"x":…,"y":…,"w":…,"h":…}` or `null`
+ * for tile mode / empty text.
+ */
+export function compute_bbox(image_w: number, image_h: number, config_json: string): any;
+
+/**
  * Pre-warm the font cache. Optional but nice — call once on
  * app startup so the first real `render_watermark` doesn't pay
  * the (~10 ms) font-parse cost.
@@ -68,15 +75,16 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly clear_watermark_image: () => void;
+    readonly compute_bbox: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly init_fonts: () => [number, number];
     readonly render_watermark: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
     readonly render_watermark_v2: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number, number];
     readonly set_latin_bold_font: (a: number, b: number) => [number, number];
     readonly set_watermark_image: (a: number, b: number, c: number, d: number) => [number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;
-    readonly __externref_table_dealloc: (a: number) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
+    readonly __externref_table_dealloc: (a: number) => void;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;
     readonly __wbindgen_start: () => void;
 }
