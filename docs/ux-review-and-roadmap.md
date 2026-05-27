@@ -275,10 +275,12 @@ Persist the last ~20 loaded paths in a JSON next to settings (LocalApp
 data). Render up to 8 thumbnails on the empty workbench. Click to
 re-open. Tauri's `app_data_dir` already in scope.
 
-**B3. Watermark profiles save/load (P2).**
-Serialize `(visibleConfig + invisibleConfig + exportConfig +
-tokenValues)` to a JSON file. Two new commands: `save_profile`,
-`load_profile`. List recent profiles on a small Settings panel.
+**B3. Watermark profiles save/load — SHIPPED (2026-05-27).**
+Two Tauri commands (`save_profile`, `load_profile`) serialize
+`WatermarkProfile` (visible + image + invisible config + token
+values) as `.lumark` JSON files. Save/Load icon buttons in the
+Inspector header. OS native save/open dialogs with `.lumark`
+filter. Success/error toasts. i18n across all 4 locales.
 
 **B4. Folder drag = recursive scan (P2).**
 Currently we drop *files*. Drop a folder and walk it for supported
