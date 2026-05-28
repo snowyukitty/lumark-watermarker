@@ -26,3 +26,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Claude Code runtime state (scheduled task locks, agent transcripts).
+# Project guidance lives in CLAUDE.md, which IS tracked.
+.claude/
