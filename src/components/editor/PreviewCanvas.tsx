@@ -193,6 +193,10 @@ export const PreviewCanvas: React.FC = () => {
   const overlayRef = useRef<HTMLCanvasElement | null>(null);
   const [hovering, setHovering] = useState(false);
   const bboxRef = useRef<WatermarkBbox | null>(null);
+  // Imperative handle so pointerup can clear snap guides in the
+  // same frame it fires. The ref is populated by the effect that
+  // owns drawOverlay below.
+  const drawOverlayRef = useRef<(() => void) | null>(null);
 
   // U2: Undo ring buffer for Custom anchor positions.
   const UNDO_MAX = 8;
@@ -361,14 +365,13 @@ export const PreviewCanvas: React.FC = () => {
 
       e.preventDefault();
       e.currentTarget.setPointerCapture(e.pointerId);
-      pushUndo();
       pointerStateRef.current = {
         kind: "pending",
         startX: e.clientX,
         startY: e.clientY,
       };
     },
-    [pushUndo, canvasPipetteTarget, setCanvasPipetteTarget]
+    [canvasPipetteTarget, setCanvasPipetteTarget]
   );
 
   const handlePointerMove = useCallback(
@@ -381,11 +384,15 @@ export const PreviewCanvas: React.FC = () => {
         if (dx * dx + dy * dy < DRAG_THRESHOLD_PX * DRAG_THRESHOLD_PX) {
           return;
         }
+        // Snapshot the pre-drag position only when the gesture
+        // commits to a drag. Pushing on every pointerdown burned
+        // undo slots on plain inspection clicks.
+        pushUndo();
         pointerStateRef.current = { kind: "active" };
       }
       applyPointerToPosition(e.clientX, e.clientY);
     },
-    [applyPointerToPosition]
+    [applyPointerToPosition, pushUndo]
   );
 
   const handlePointerUp = useCallback(
@@ -395,6 +402,11 @@ export const PreviewCanvas: React.FC = () => {
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
         e.currentTarget.releasePointerCapture(e.pointerId);
       }
+      // Refs don't trigger React renders, so the snap-guide lines
+      // would linger until something else dirtied the overlay.
+      // Paint once imperatively to clear them in the same frame
+      // the user releases.
+      drawOverlayRef.current?.();
     },
     []
   );
@@ -587,9 +599,20 @@ export const PreviewCanvas: React.FC = () => {
     ctx.restore();
   }, [renderBuffer, hovering]);
 
+  // Repaint the overlay whenever drawOverlay's inputs change OR
+  // config changes. Adding `config` is what makes:
+  //   - golden-ratio snap guides actually visible during drag
+  //     (activeGuidesRef is written inside applyPointerToPosition,
+  //     which also calls setConfig — so a config tick == a guide
+  //     tick),
+  //   - bbox hover handles follow the watermark instead of staying
+  //     pinned at the position the user first hovered into.
+  // The ref assignment lets handlePointerUp paint imperatively
+  // when there's no config change to piggyback on.
   useEffect(() => {
+    drawOverlayRef.current = drawOverlay;
     drawOverlay();
-  }, [drawOverlay]);
+  }, [drawOverlay, config]);
 
   if (!selectedImage) {
     return (
