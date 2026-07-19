@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "author": "snowy_smile",
+  "license": "MIT",
   "packageManager": "pnpm@10.6.3",
   "type": "module",
   "scripts": {

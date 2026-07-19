@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2021"
 description = "WASM bindings for the Lumark engine — runs in the webview to render the editor preview without IPC."
 repository = "https://github.com/snowyukitty/lumark-watermarker"
+license = "MIT"
 
 [lib]
 name = "lumark_engine_wasm"

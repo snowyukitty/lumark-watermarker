@@ -32,6 +32,12 @@ The v0.1 closing series, on branch `ui-v3-product-flow`:
 - Publication prep: rewritten README, added `PRIVACY.md`,
   `SECURITY.md`, `THIRD_PARTY_NOTICES.md`, font license files
   completed for Inter and Noto Sans TC.
+- **Licensed under MIT** (`LICENSE`); `license` metadata added to
+  `package.json` and all workspace crates.
+- Hardened the webview with an explicit Content-Security-Policy
+  (`default-src 'self'` plus only the app's real needs).
+- Translated internal Chinese developer notes to English for
+  contributor readability (product i18n untouched).
 
 ## v0.1.0-rc3 — 2026-05-19
 

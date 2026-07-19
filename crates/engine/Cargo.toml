@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2021"
 description = "Lumark visible watermark engine. Pure image processing, no IPC."
 repository = "https://github.com/snowyukitty/lumark-watermarker"
+license = "MIT"
 
 [lib]
 name = "lumark_engine"

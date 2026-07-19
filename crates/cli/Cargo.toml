@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2021"
 description = "CLI for batch image watermarking — text, logo overlay, tile mode, hidden text, and PDF output."
 repository = "https://github.com/snowyukitty/lumark-watermarker"
+license = "MIT"
 
 [[bin]]
 name = "lumark"

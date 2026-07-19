@@ -220,10 +220,10 @@ larger. Security reports: see [`SECURITY.md`](SECURITY.md).
 
 ## License
 
-A repository license has not been finalised yet; it will be added
-before the first public release. Bundled fonts are separately
-licensed under the SIL Open Font License 1.1 (see
-`THIRD_PARTY_NOTICES.md`).
+Lumark is released under the [MIT License](LICENSE). Bundled fonts are
+separately licensed under the SIL Open Font License 1.1 — see
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for the full
+third-party inventory.
 
 ---
 

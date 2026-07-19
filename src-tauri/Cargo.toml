@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Lumark — Light & Mark. A local-first desktop image watermark tool."
 authors = ["snowy_smile"]
 repository = "https://github.com/snowyukitty/lumark-watermarker"
+license = "MIT"
 edition = "2021"
 
 [lib]

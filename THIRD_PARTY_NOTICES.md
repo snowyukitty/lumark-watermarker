@@ -1,9 +1,11 @@
 # Third-Party Notices
 
-This file inventories third-party material redistributed with the
-Lumark repository and its packaged builds. Library dependencies pulled
-at build time are listed in `pnpm-lock.yaml` (npm) and `Cargo.lock`
-(Rust) and remain under their respective upstream licenses.
+Lumark's own source code is licensed under the MIT License (see
+`LICENSE`). This file inventories third-party material redistributed
+with the Lumark repository and its packaged builds, which is licensed
+separately. Library dependencies pulled at build time are listed in
+`pnpm-lock.yaml` (npm) and `Cargo.lock` (Rust) and remain under their
+respective upstream licenses.
 
 ## Fonts (vendored in this repository)
 
