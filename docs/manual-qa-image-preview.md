@@ -42,7 +42,7 @@ After B.2:
 | 1 | Click **Browse files** and select a PNG from `Downloads/` | Thumb appears in left strip, preview fills the canvas | ☐ |
 | 2 | Repeat with a JPG | Same | ☐ |
 | 3 | Repeat with a WebP | Same (WebP decoded by Rust, served as JPG preview) | ☐ |
-| 4 | Pick a file whose path contains spaces and CJK (e.g. `C:\Users\snowy\Pictures\我的 圖片.png`) | Loads correctly. No 403 / not found. | ☐ |
+| 4 | Pick a file whose path contains spaces and CJK (e.g. `C:\Users\<you>\Pictures\我的 圖片.png`) | Loads correctly. No 403 / not found. | ☐ |
 | 5 | Drag a file onto the empty workbench instead of using the picker | Same behaviour | ☐ |
 | 6 | Switch between images in the left strip | Canvas updates without flicker; no broken icon | ☐ |
 | 7 | Delete the cache file under `%LOCALAPPDATA%\com.lumark.desktop\previews\` while the app is open and reload | Canvas shows the *Preview unavailable* card (not a raw broken icon) | ☐ |
