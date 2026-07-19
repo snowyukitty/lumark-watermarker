@@ -132,8 +132,11 @@ Five categories ship:
 
 - **Verification** — ID Verification, Platform Only, Contract Review,
   Bank Account Opening, Visa Application. These render large,
-  high-opacity, centre-positioned warnings: "僅供 {purpose} 使用",
-  "合約審閱用 — 禁止轉載", etc.
+  high-opacity, centre-positioned warnings. The built-in templates
+  ship with Traditional-Chinese defaults aimed at ID/verification
+  submissions — e.g. `僅供 {purpose} 使用` ("For {purpose} use only")
+  and `合約審閱用 — 禁止轉載` ("For contract review — no
+  redistribution"). Edit the template text for any language you need.
 - **Protection** — Portfolio Protection: `© {name} {date}`.
 - **Social** — Social Post: `{handle}`.
 

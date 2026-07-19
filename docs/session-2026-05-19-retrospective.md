@@ -21,7 +21,7 @@ embellished. Both matter.
 | `2b5f76e` | fix: WYSIWYG broken — CSS preview wrapped, Rust engine never did | Two specific mismatches: CSS `pre-line` + `maxWidth` word-wrapped; Rust `.max(0)` clamped overflow origin. |
 | `931c4fb` | fix: WYSIWYG audit — line-height + per-line align mismatches | Systematic property audit found two more: `lineHeight: 1.2` vs Rust's 1.0; `textAlign: center` uniformly vs Rust's per-anchor. |
 | `79eb8fa` | B.7 pure Rust render via IPC | Tried to guarantee WYSIWYG by killing the CSS overlay entirely. **Bad call** — IPC latency made the editor feel unusable. |
-| `9de6342` | B.7.1 hybrid (CSS overlay + Rust render swap) | Tried to mask IPC latency with a CSS overlay during interaction. **Also bad** — the visual swap between rasterizers was perceptible ("變來變去"). |
+| `9de6342` | B.7.1 hybrid (CSS overlay + Rust render swap) | Tried to mask IPC latency with a CSS overlay during interaction. **Also bad** — the visual swap between rasterizers was perceptible (a visible "flicker"). |
 | `1d06d76` | B.7.2 optimized pure Rust + 50 ms debounce | Tried to make the Rust path fast enough to skip the CSS overlay. **Also bad** — even ~100 ms felt laggy during slider drag. |
 | `48da496` | B.7.3 stabilization (CSS overlay only) | Honest fallback so the user could keep editing while I built B.8. WYSIWYG temporarily relaxed to "very close, not pixel-perfect". |
 | `a9df14e` | B.8 WASM engine in webview | **The actually correct architecture.** Engine extracted to `crates/engine`, compiled to both native and wasm32. Editor uses Canvas2D + WASM. No IPC, no CSS overlay, true single renderer. |
@@ -37,8 +37,8 @@ between the CSS preview and the Rust engine was only ever
 documented for the *symptoms that had been observed*, not as
 an exhaustive enumeration of every visible degree of freedom.
 
-When the user reported "字大小不一致", we fixed size scaling
-(B.3a) and called it done. When they reported "wrap 不一致",
+When the user reported inconsistent text sizes, we fixed size scaling
+(B.3a) and called it done. When they reported inconsistent wrapping,
 we fixed wrap (`2b5f76e`). When they pushed back on the
 *process*, we did the systematic audit (`931c4fb`) and found
 **two more** mismatches that had been silently shipping for
@@ -62,8 +62,8 @@ laggy ✗) and none could satisfy all three of:
 
 Only B.8 (WASM in webview) hits all three. The user told me
 *twice* before I went there that the answer was a foundation
-rebuild ("學習 github 上各種優秀的 repo / 重構底層"). I should
-have followed the explicit instruction the first time instead
+rebuild ("study the good repos on GitHub / rebuild the foundation").
+I should have followed the explicit instruction the first time instead
 of trying yet another variant of "two-renderer hybrid".
 
 **Lesson:** when the user explicitly authorises a major
@@ -73,7 +73,7 @@ rejected.
 
 ### 3. Didn't learn from existing open-source repos
 
-The user said "学习 github 上各种优秀的 repo" multiple times.
+The user said "study the good repos on GitHub" multiple times.
 The canonical pattern (Squoosh — Google's own image
 optimisation tool — uses Rust → WASM in the same browser tab)
 was sitting there the whole time. Photopea, fabric.js, Konva,

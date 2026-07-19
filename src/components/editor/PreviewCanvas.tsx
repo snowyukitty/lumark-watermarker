@@ -52,8 +52,8 @@ import { ImageOff, ImageIcon } from "lucide-react";
  *
  * Every previous architecture (CSS overlay, pure Rust IPC,
  * hybrid, optimized Rust IPC) had at least one of: WYSIWYG
- * drift, visible swap jank, or perceived input lag. The user's
- * "我【强烈建议】重置底层框架" request was the right call —
+ * drift, visible swap jank, or perceived input lag. The call to
+ * reset the underlying rendering framework was the right one —
  * none of those could deliver "always-visible watermark with
  * instant feedback AND pixel-true WYSIWYG" simultaneously.
  *

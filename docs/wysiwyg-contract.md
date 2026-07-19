@@ -35,9 +35,9 @@ debounce needed).
 | Version | Approach | Problem | Replaced by |
 |---|---|---|---|
 | Pre-B.7 | CSS overlay only | 7 property-level mismatches with Rust (wrap, clamp, line-height, alignment, etc.). Preview lied about export. | Hot-fixes in B.6.1, B.6.2 closed most gaps; B.7 superseded entirely. |
-| B.7 | Pure Rust render via Tauri IPC, ~200 ms per render | "卡到無法使用" — no feedback during interaction; watermark visibly absent during typing. | B.7.1 |
-| B.7.1 | Hybrid CSS overlay (interaction) + Rust render (settle) | "變來變去" — perceptible visual swap between rasterizers. Also still slow. | B.7.2 |
-| B.7.2 | Single Rust renderer optimized: cached source, render at display resolution, 50 ms debounce | Still ~150 ms perceived latency; watermark stale during slider drag; user reported "水印已经无法正常显示". | B.7.3 |
+| B.7 | Pure Rust render via Tauri IPC, ~200 ms per render | Unusably laggy — no feedback during interaction; watermark visibly absent during typing. | B.7.1 |
+| B.7.1 | Hybrid CSS overlay (interaction) + Rust render (settle) | Perceptible visual swap ("flicker") between rasterizers. Also still slow. | B.7.2 |
+| B.7.2 | Single Rust renderer optimized: cached source, render at display resolution, 50 ms debounce | Still ~150 ms perceived latency; watermark stale during slider drag; the watermark no longer displayed reliably during interaction. | B.7.3 |
 | B.7.3 | CSS-overlay-only stabilization | Watermark visible + responsive, but only "close" WYSIWYG (subpixel rasterizer differences). | B.8 |
 | **B.8** | **WASM engine in webview** | (current) — single renderer, zero IPC, 15-40 ms per render, pixel-perfect WYSIWYG. | — |
 
