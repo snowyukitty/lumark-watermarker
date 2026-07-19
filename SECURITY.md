@@ -37,11 +37,17 @@ Lumark's attack surface is deliberately small:
   cache/data directories, and the only Tauri capabilities granted
   are file-open/save dialogs and window-title changes.
 
-### Known hardening gaps (v0.1)
+### Hardening status (v0.1)
 
-- The webview CSP is not yet explicitly configured
-  (`"csp": null` in `tauri.conf.json`); tightening it is planned
-  hardening work.
-- Installers are **unsigned**. Verify the SHA-256 published with
-  each release before running an installer you did not build
-  yourself.
+- **Content-Security-Policy is configured** (`app.security.csp` in
+  `tauri.conf.json`). It is `default-src 'self'` with only the
+  exceptions the app actually needs: `'wasm-unsafe-eval'` for the WASM
+  render engine, inline styles for React/Tailwind, the `asset:` /
+  `http://asset.localhost` origin for cached previews, and the Tauri
+  `ipc:` origin. `object-src`, `frame-ancestors`, and `form-action`
+  are denied. Any CSP change is re-verified via the Functional Smoke
+  in `docs/release-smoke-checklist.md`.
+- Installers are **unsigned**. Verify the SHA-256 published with each
+  release before running an installer you did not build yourself.
+  macOS/Linux packaging is untested; code signing / notarization is
+  planned but not implemented.

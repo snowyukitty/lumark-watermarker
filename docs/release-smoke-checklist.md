@@ -67,6 +67,16 @@ Record `Get-FileHash -Algorithm SHA256` for both files.
 6. Click Open folder from the Output result card.
 7. Confirm no source file was overwritten.
 
+> **Content-Security-Policy check (load-bearing).** The webview ships
+> a locked-down CSP (`app.security.csp` in `tauri.conf.json`). Steps
+> 2–3 above are the CSP smoke: if the canvas preview stays blank, the
+> WASM engine fails to warm, or thumbnails don't load, open the
+> webview devtools console and look for a `Content-Security-Policy`
+> violation before assuming a functional regression. The CSP must
+> allow `'wasm-unsafe-eval'` (WASM engine), inline styles (React /
+> Tailwind), and the `asset:` / `http://asset.localhost` origin
+> (cached previews). Any CSP change must be re-smoked here.
+
 ## Repeatable Image QA
 
 Run:
