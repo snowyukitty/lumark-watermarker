@@ -1,8 +1,11 @@
 # Next milestone: Batch Confidence
 
 Reviewed: 2026-09-08. Baseline: `ba334bc` on `master`.
-Status: proposal plus an implemented frontend state-integrity slice.
-This is a review and design, not a declaration that v0.2 is complete.
+Status: the implementation is checkpointed on `review/batch-confidence`.
+See [implementation and evidence](session-2026-09-08-batch-confidence.md)
+for current behavior. The findings and initial-pass log below preserve the
+pre-implementation review; their original open statuses are historical.
+Real Tauri manual acceptance remains required. This is not a v0.2 release.
 
 ## Product assessment
 
@@ -192,7 +195,7 @@ hidden text, PNG-only LSB, lossless WebP, and the single renderer. Signing,
 new platform support, robust invisible-watermark research, and any new
 product direction require their own scope decisions.
 
-## This pass: implementation and handoff
+## Initial review pass: implementation and handoff (historical)
 
 Objective: review current code, establish a prioritized milestone, and
 repair a bounded set of frontend state defects.

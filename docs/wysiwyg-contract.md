@@ -1,16 +1,15 @@
 # Lumark — WYSIWYG contract
 
-> Review clarification (2026-09-08): the shared Rust renderer is the
-> required architecture, but does not by itself prove preview/export
-> parity. Decoded assets, dimensions, fonts, and effective configuration
-> must also match. The current logo preview downscales oversized logos
-> while native export uses their original dimensions, and logo-cache
-> changes do not invalidate the preview. See
-> [the current review](next-milestone.md) for these open defects.
-> Cached source previews are resized, white-flattened JPEGs, so the
-> pixel-perfect statements below are architectural intent, not an
-> end-to-end guarantee for every current input. Same-input native/WASM
-> parity still needs an executable cross-target fixture gate.
+Updated 2026-09-08: the shared renderer is required; inputs matter too.
+Logo previews now retain original logical dimensions and asset revisions
+invalidate editor/thumbnail renders. `pnpm check:parity` compares 12 native
+and WASM frames and requires zero differing RGBA channels on identical
+inputs. See the [implementation checkpoint](session-2026-09-08-batch-confidence.md).
+
+Cached source previews remain resized, white-flattened JPEGs. Export uses
+original pixels and higher-resolution logos. These decoding/resolution
+choices prevent a blanket pixel-for-pixel end-to-end guarantee. Required
+real Tauri manual QA remains open for this checkpoint.
 
 ## TL;DR (current architecture — B.8 WASM in webview)
 
@@ -23,13 +22,11 @@ compiled to **two** targets that share **one source file**:
   — produces the live editor preview at clamped resolution
   (≤ 1000 px short edge) inside the webview, with zero IPC.
 
-Because both paths call the same `engine::visible::render`
-function with the same `VisibleConfig`, **pixel-perfect WYSIWYG
-is structural, not aspirational**. There is no second renderer
-to drift from. There is no CSS overlay, no `<img>` swap, no
-Tauri IPC round-trip for previewing watermarks. The user sees
-their edits reflected in a single frame (15-40 ms in WASM, no
-debounce needed).
+Both paths call the shared text and image-overlay renderer. There is no
+CSS watermark renderer or native IPC round-trip for each watermark edit.
+The frontend coalesces live renders with requestAnimationFrame; measured
+latency depends on image dimensions, text, tiling and the host machine.
+Historical timings below describe earlier measurements, not a current SLA.
 
 ## Files
 
@@ -40,7 +37,7 @@ debounce needed).
 | `src/wasm-engine/` | wasm-pack output: `.wasm` + `.js` loader + `.d.ts`. Committed to the repo (≈ 6.5 MB) so cloning + `pnpm install` is enough to run the app. |
 | `src/lib/wasmEngine.ts` | Lazy bootstrap. `ensureEngineReady()` instantiates the WASM module once and warms the font cache. `renderWatermarkInWasm(...)` is the call site. |
 | `src/components/editor/PreviewCanvas.tsx` | Canvas2D component. Decodes source preview JPG once to RGBA (clamped to ≤ 1000 px short edge), then calls WASM on every `visibleConfig` change. `putImageData` to the visible `<canvas>`. |
-| `src-tauri/src/commands/visible_watermark.rs`, `batch.rs` | Native export commands. Same `engine::visible::render` call as the WASM path, but at the source's full original resolution. |
+| `src-tauri/src/commands/batch.rs` | Native export commands. Same `engine::visible::render` call as the WASM path, but at the source's full original resolution. |
 
 ## Architecture history
 
@@ -57,27 +54,18 @@ Nine architectural iterations later, the answer was the one
 every serious in-browser image tool (Squoosh, Photopea, etc.)
 already settled on: run the engine in the webview itself.
 
-## What "WYSIWYG-guaranteed" means now
+## What is verified
 
-- **Position, proportion, size, alignment, line spacing,
-  rotation, opacity, colour, overflow behaviour** — identical
-  between preview and export, because both invoke the same
-  `engine::visible::render` function with the same
-  `VisibleConfig`.
-- **Pixel-level antialiasing** — also identical, because the
-  same `ab_glyph` rasterizer runs in both targets (native and
-  WASM produce bit-identical output for the same input).
-- **Render resolution** — the only intentional difference.
-  Preview clamps the source's short edge to ≤ 1000 px for
-  speed (15-40 ms in WASM); export runs against the full
-  source. The watermark itself scales proportionally
-  (`min(w, h) / REFERENCE_EDGE = 1000`), so the visual result
-  is identical at any resolution — only sharpness differs.
-
-If the user zooms in on the export to inspect, they'll see
-sharper glyph edges than in the preview (because the export is
-higher-resolution), but the watermark's position, shape, and
-relationship to the image is exactly what the preview showed.
+- Identical source/font/logo buffers and configuration produce identical
+  native/WASM pixels in the 12 committed fixture cases.
+- Layout uses the same REFERENCE_EDGE scaling and position model. Logo
+  preview dimensions are explicit, separate from the reduced pixel buffer.
+- The app owns logo loading across page changes; cancelled async loads
+  cannot replace newer assets. Pending/error states are visible, and valid
+  input can recover from a preview error.
+- Preview resizing, JPEG compression, transparency flattening, and export
+  encoding are outside the identical-input fixture guarantee. Real desktop
+  preview/export comparisons remain required after renderer/asset changes.
 
 ## Build & dev setup
 
@@ -94,6 +82,7 @@ WASM (the first time, and after engine changes):
 rustup target add wasm32-unknown-unknown
 cargo install wasm-pack
 pnpm wasm:build
+pnpm check:parity
 ```
 
 `pnpm tauri build` and `pnpm dev` both expect

@@ -8,8 +8,9 @@ React, TypeScript, Tailwind CSS v4, Rust, and pnpm.
 **Current status (reviewed 2026-09-08):** v0.1 **preview-alpha**.
 Text, image overlays, tiling, per-image overrides, profiles, PDF,
 CLI, and Milestone C (PNG LSB embed/extract) are implemented.
-The baseline is on `master`; work on a task branch. Next milestone
-proposal: **Batch Confidence**, specified in `docs/next-milestone.md`.
+The baseline is on `master`; **Batch Confidence** is implemented on
+`review/batch-confidence`, with desktop acceptance still open. Read
+`docs/session-2026-09-08-batch-confidence.md` for evidence and limits.
 Historical milestone entries below describe past iterations, including
 superseded implementations; use the current snapshot for present state.
 
@@ -287,8 +288,9 @@ pnpm build:exe                      # one-shot: wasm:build + NSIS installer
                                     # writes <repo>/target/release/bundle/nsis/Lumark_*.exe
                                     # (~15 MiB) and prints the absolute path + sha256
 cd src-tauri ; cargo check          # type-check the Rust side
-cargo test --workspace              # 90 / 90 currently pass
-pnpm check:ui-overflow              # headless 1280×800 + 1440×900 layout check
+cargo test --workspace              # 104 / 104 at the September checkpoint
+pnpm check:parity                   # 12 identical native/WASM RGBA frames
+pnpm check:ui-overflow              # 960×600 + 1280×800 + 1440×900, loaded fixtures
 ```
 
 ## Getting the latest installer
@@ -309,7 +311,10 @@ Two paths produce an unsigned `Lumark_X.Y.Z_x64-setup.exe`:
 `.github/workflows/release-windows.yml` still handles `v*` tags for
 official RC / final builds.
 
-## Verification baseline (as of 2026-05-20, after B.9 polish)
+## Historical verification baseline (2026-05-20, after B.9 polish)
+
+Current evidence: `docs/v0.1-preview-alpha-freeze.md` (104 Rust tests,
+22 frontend tests, parity/loaded-browser checks; real Tauri manual QA open).
 
 - `pnpm install --frozen-lockfile` passes.
 - `pnpm wasm:build` passes.

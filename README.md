@@ -8,12 +8,14 @@ telemetry, no network calls at all. Built with Tauri v2, React,
 TypeScript, Tailwind CSS v4, and a Rust image engine that renders the
 **shared rendering code** in the live preview (via WebAssembly) and in
 the final export (native code). Preview assets are downscaled; current
-parity limitations are tracked in [the project review](docs/next-milestone.md).
+parity limits and acceptance status are tracked in the
+[implementation checkpoint](docs/session-2026-09-08-batch-confidence.md).
 
 ![Lumark empty workbench](docs/screenshots/ui-v3-empty-1280x800.png)
 
 > **Status: v0.1 preview-alpha.** Windows-first. Feature-complete for
-> the v0.1 scope and validated by 90 automated Rust tests plus CI, but
+> the v0.1 scope, with 104 Rust tests, 22 frontend tests and native/WASM
+> parity fixtures. Desktop acceptance remains open;
 > installers are unsigned and macOS/Linux packaging is untested.
 > Maintained as a personal project — issues are welcome, response
 > times are best-effort.
@@ -50,14 +52,15 @@ parity limitations are tracked in [the project review](docs/next-milestone.md).
   WebP (lossless), or single-page **PDF** per image. Per-image
   progress and per-image results, plus a file-size estimate before
   you run. Four filename rules, including an optional timestamp.
-  Repeated exports and duplicate source basenames can overwrite outputs;
-  collision hardening remains open.
+  Existing files are kept with numbered collision names. Runs retain their
+  starting settings and completed results, with cancel and retry support.
 - **Presets + tokens** — seven built-in templates (Verification /
   Protection / Social) parameterised by `{purpose}` `{platform}`
   `{name}` `{handle}` `{date}`, live preview chips, and
   save-your-own presets.
 - **Watermark profiles** — save/load the full watermark setup as a
-  portable `.lumark` JSON file.
+  validated, versioned `.lumark` JSON file. Logos remain local path
+  references; relink them on another machine.
 - **Per-image overrides** — tweak individual images inside a batch
   without losing the shared config; multi-select in the thumbnail
   strip.
@@ -94,12 +97,12 @@ lumark --hidden-text "ID:12345" --text DRAFT photo.png
 
 ## Privacy
 
-Lumark is built so that it *cannot* leak your images:
+Lumark processes your images locally:
 
 - **No network code exists** in the app — the Rust side has no HTTP
   client and the frontend only fetches from the local asset protocol.
-- Full-resolution image bytes never enter the webview; only
-  downscaled preview JPGs cached under the app's own cache folder.
+- Native code reads originals and supplies cached preview images and
+  size-limited logo buffers to the webview.
 - Settings, watermark configs, and recent-file *paths* persist in
   local storage on your machine — nothing else, nowhere else.
 - Exports are freshly re-encoded, so source EXIF (GPS position,
@@ -153,7 +156,7 @@ gate in front of it.
 pnpm check:state
 pnpm wasm:build
 pnpm build
-cargo test --workspace            # 90 / 90
+cargo test --workspace            # 104 / 104
 pnpm qa:image                     # repeatable engine output QA
 pnpm check:ui-overflow            # headless layout check
 ```

@@ -1,4 +1,43 @@
-# Manual QA — Image Preview (Milestone B.2)
+# Manual QA — Image Preview and Batch Confidence
+
+## September checkpoint acceptance (not yet run)
+
+The 2026-09-08 browser suite passes with synthetic IPC; it does not replace
+this real Tauri checklist. Desktop automation was unavailable (missing
+computer-use native pipe). Run against the packaged installer as well as dev.
+Use generated local fixtures rather than private photographs for evidence.
+
+- [ ] Open PNG/JPG/WebP through the native dialog and folder drop; cancel the
+  dialog and confirm the working set is unchanged. Reopen recent files.
+- [ ] Inspect cached images via the scoped asset protocol, with no missing
+  preview or console errors. Test 960×600 and the normal window sizes.
+- [ ] Select a transparent logo larger than 2000 pixels. Compare its footprint
+  in preview and full-resolution export. Check alpha edges separately:
+  cached source previews are intentionally white-flattened JPEGs.
+- [ ] Replace logos rapidly, including while switching pages. Verify only
+  the latest one appears; disable/remove it and verify it disappears.
+- [ ] Restart with a saved logo; move/delete the test asset, verify relink
+  guidance, and select it again at the same or a different path.
+- [ ] Drag/nudge text; test CJK, rotation, outline, custom position and tiling.
+  Change an invalid color back to valid and confirm the preview recovers.
+- [ ] Export a selected subset with per-image overrides. Change settings while
+  running; verify that outputs retain the starting settings.
+- [ ] Cancel a batch, inspect retained successes and unfinished items, then
+  retry. Verify only unfinished items run and use the original settings.
+- [ ] Export twice into the same destination, including sources sharing a
+  basename. Confirm originals and earlier outputs remain unchanged.
+- [ ] Embed hidden text while JPG is selected. Confirm PNG in the output
+  summary and actual results, then extract the message from the PNG.
+- [ ] Save/load a profile and confirm legacy import, missing-logo relinking,
+  and invalid-profile rejection without partial setting changes.
+- [ ] Reveal results after changing the next run's folder; the original
+  run's destination must open. Inspect all result rows and long errors.
+- [ ] Check translated controls and keyboard access in all four locales.
+
+Record build/commit, fixtures, actual outcomes and screenshots in the session
+handoff before marking desktop acceptance complete.
+
+## Historical B.2 asset-protocol checklist
 
 This checklist verifies that the local image preview works correctly in a
 real Tauri window after the B.2 fix. Run all items before sign-off.

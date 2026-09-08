@@ -1,5 +1,9 @@
 # Lumark v0.1 Handoff
 
+Current handoff: [2026-09-08 Batch Confidence](session-2026-09-08-batch-confidence.md).
+The dated entries below are historical engineering logs. Read the
+[current snapshot](v0.1-preview-alpha-freeze.md) before resuming.
+
 Date: 2026-05-17
 
 ## Audit Summary
