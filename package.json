@@ -11,6 +11,7 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "check:ui-overflow": "node scripts/check-ui-overflow.mjs",
+    "check:state": "node scripts/check-state.mjs",
     "qa:image": "cargo run -p lumark-engine --example release_image_qa",
     "tauri": "tauri",
     "wasm:build": "wasm-pack build crates/engine-wasm --target web --out-dir ../../src/wasm-engine --out-name lumark_engine && node -e \"require('fs').rmSync('src/wasm-engine/.gitignore', { force: true })\"",

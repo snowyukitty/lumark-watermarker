@@ -65,6 +65,9 @@ jobs:
       - name: Run Rust tests
         run: cargo test --workspace
 
+      - name: Check frontend state
+        run: pnpm check:state
+
       - name: Run repeatable image QA
         run: pnpm qa:image
 

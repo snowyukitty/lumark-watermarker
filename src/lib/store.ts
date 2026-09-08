@@ -29,6 +29,7 @@ import type {
   SidebarPanel,
   ThemeMode,
   LanguageCode,
+  WatermarkPosition,
 } from "./types";
 import type { BatchProgress } from "./tauri";
 import { BUILT_IN_PRESETS } from "./presets";
@@ -123,6 +124,23 @@ function asBoolean(value: unknown, fallback: boolean): boolean {
   return typeof value === "boolean" ? value : fallback;
 }
 
+function sanitizePosition(value: unknown, fallback: WatermarkPosition): WatermarkPosition {
+  switch (value) {
+    case "top-left": case "top-center": case "top-right":
+    case "center-left": case "center": case "center-right":
+    case "bottom-left": case "bottom-center": case "bottom-right":
+      return value;
+  }
+  if (isRecord(value) && isRecord(value.custom)) {
+    const { x, y } = value.custom;
+    if (typeof x === "number" && Number.isFinite(x) &&
+        typeof y === "number" && Number.isFinite(y)) {
+      return { custom: { x, y } };
+    }
+  }
+  return fallback;
+}
+
 function sanitizeVisibleConfig(value: unknown): VisibleWatermarkConfig {
   const raw = isRecord(value) ? value : {};
   const merged = {
@@ -134,6 +152,7 @@ function sanitizeVisibleConfig(value: unknown): VisibleWatermarkConfig {
   return {
     ...merged,
     visibleMarkText: asString(raw.visibleMarkText, defaultVisibleConfig.visibleMarkText),
+    position: sanitizePosition(raw.position, defaultVisibleConfig.position),
     fontSize: asNumber(raw.fontSize, defaultVisibleConfig.fontSize),
     color: asString(raw.color, defaultVisibleConfig.color),
     opacity: asNumber(raw.opacity, defaultVisibleConfig.opacity),
@@ -154,6 +173,7 @@ function sanitizeImageWatermarkConfig(value: unknown): ImageWatermarkConfig {
   return {
     ...defaultImageWatermarkConfig,
     enabled: asBoolean(raw.enabled, defaultImageWatermarkConfig.enabled),
+    position: sanitizePosition(raw.position, defaultImageWatermarkConfig.position),
     opacity: asNumber(raw.opacity, defaultImageWatermarkConfig.opacity),
     scale: asNumber(raw.scale, defaultImageWatermarkConfig.scale),
     margin: asNumber(raw.margin, defaultImageWatermarkConfig.margin),
@@ -439,8 +459,14 @@ export const useLumarkStore = create<LumarkStore>()(
       removeImage: (path) =>
         set((state) => {
           const images = state.images.filter((img) => img.path !== path);
+          const selectedPaths = new Set(state.selectedPaths);
+          selectedPaths.delete(path);
+          const imageOverrides = { ...state.imageOverrides };
+          delete imageOverrides[path];
           return {
             images,
+            selectedPaths,
+            imageOverrides,
             selectedImagePath:
               state.selectedImagePath === path
                 ? images[0]?.path ?? null
@@ -448,7 +474,9 @@ export const useLumarkStore = create<LumarkStore>()(
           };
         }),
 
-      clearImages: () => set({ images: [], selectedImagePath: null, selectedPaths: new Set() }),
+      clearImages: () => set({
+        images: [], selectedImagePath: null, selectedPaths: new Set(), imageOverrides: {},
+      }),
 
       selectImage: (path) => set({ selectedImagePath: path }),
 
@@ -557,6 +585,8 @@ export const useLumarkStore = create<LumarkStore>()(
           invisibleConfig: defaultInvisibleConfig,
           tokenValues: getDefaultTokenValues(),
           recentImagePaths: [],
+          recentColors: [],
+          stripCollapsed: false,
         }),
 
       // --- Export run state (transient) ---

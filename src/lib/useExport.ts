@@ -7,32 +7,7 @@ import { useLumarkStore } from "./store";
 import { processBatch, revealInOs } from "./tauri";
 import { translate } from "./i18n";
 import type { ProcessingResult } from "./types";
-
-export type ExportEligibility =
-  | { ok: true }
-  | { ok: false; reasonKey: string };
-
-/**
- * Pure check: can the user start an export right now?
- *
- * - At least one image loaded
- * - At least one watermark active (visible text, image overlay, or hidden mark embed)
- * - Output directory is selected
- */
-export function checkEligibility(
-  imageCount: number,
-  visibleMarkText: string,
-  imageWatermarkEnabled: boolean,
-  hiddenMarkActive: boolean,
-  outputDir: string
-): ExportEligibility {
-  if (imageCount === 0) return { ok: false, reasonKey: "export.needImages" };
-  if (!visibleMarkText.trim() && !imageWatermarkEnabled && !hiddenMarkActive)
-    return { ok: false, reasonKey: "export.needWatermark" };
-  if (!outputDir.trim())
-    return { ok: false, reasonKey: "export.needFolder" };
-  return { ok: true };
-}
+import { checkEligibility } from "./exportEligibility";
 
 /**
  * Trim a long path for toast display so the message stays
@@ -73,9 +48,10 @@ export function useExport() {
     !!invisibleConfig.hiddenMarkText.trim();
 
   const eligibility = checkEligibility(
-    images.length,
-    visibleConfig.visibleMarkText,
-    imageWatermarkConfig.enabled,
+    images,
+    visibleConfig,
+    imageOverrides,
+    imageWatermarkConfig.enabled && !!logoPath.trim(),
     hiddenMarkActive,
     exportConfig.outputDir
   );
