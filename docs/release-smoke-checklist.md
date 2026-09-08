@@ -1,7 +1,9 @@
 # Lumark Release Smoke Checklist
 
 Run this checklist for every Windows preview build before sharing an
-installer outside the development machine.
+installer outside the development machine. The September Batch Confidence
+checkpoint still needs this desktop acceptance; see the
+[current snapshot](v0.1-preview-alpha-freeze.md).
 
 Since `v0.1.0-rc3` the release workflow itself runs `cargo test
 --workspace`, `pnpm qa:image`, and `pnpm check:ui-overflow` between
@@ -23,6 +25,8 @@ other than exactly one installer.
 pnpm install --frozen-lockfile
 pnpm wasm:build
 pnpm build
+pnpm check:state
+pnpm check:parity
 cargo test --workspace
 pnpm check:ui-overflow
 pnpm qa:image
@@ -65,7 +69,10 @@ Record `Get-FileHash -Algorithm SHA256` for both files.
 5. Export to PNG and open the output. The exported watermark should
    match the preview proportionally.
 6. Click Open folder from the Output result card.
-7. Confirm no source file was overwritten.
+7. Confirm no source file or previous output was overwritten. Re-export
+   and verify numbered names preserve both outputs.
+8. Complete the September logo/profile/cancel/retry checks in
+   [manual image QA](manual-qa-image-preview.md).
 
 > **Content-Security-Policy check (load-bearing).** The webview ships
 > a locked-down CSP (`app.security.csp` in `tauri.conf.json`). Steps
@@ -85,7 +92,10 @@ Run:
 pnpm qa:image
 ```
 
-This writes deterministic samples to `target/lumark-release-image-qa/`:
+This writes deterministic samples to `target/lumark-release-image-qa/`.
+Repeated runs keep earlier outputs and add numbered suffixes; use the
+actual paths printed by the command:
+
 
 - `source-sample.png`
 - `latin-rotation-low-opacity.png`

@@ -205,16 +205,17 @@ sample generator, or `commands/preset_previews.rs`.
 - No cloud upload.
 - No base64 of full-resolution images in Zustand.
 - The original `image.path` is still what the export pipeline opens.
-- Hidden mark text is still separate, still configuration-only.
+- Hidden mark text stays separate; actual LSB embedding is PNG-only.
 - EXIF preservation is still disabled (Coming Soon).
-- Milestone C invisible watermark is still not started.
+- Hidden-message extraction reports real results; LSB is not resilient ownership proof.
 
 ## Why this is not in `pnpm check:ui-overflow`
 
 `pnpm check:ui-overflow` runs in headless Chromium and cannot load
 files via Tauri’s asset protocol because Tauri’s IPC layer isn’t
-present. The overflow checker verifies layout shape only — it never
-loaded real images even before B.2, which is why the bug slipped
-through. This document is the manual companion that must be run after
+present. The current checker loads generated browser fixtures and runs the real
+WASM renderer against a synthetic IPC boundary. It verifies state/effects
+and layout, but not native file dialogs, filesystem operations or scoped
+asset loading. The older checker only covered empty-page layout. This document is the manual companion that must be run after
 any change to image loading, preview rendering, or the asset protocol
 configuration.

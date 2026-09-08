@@ -1,7 +1,7 @@
 # Lumark UX Review & Roadmap
 
-> Historical roadmap. For the current 2026-09-08 review and proposed
-> next milestone, read [Batch Confidence](next-milestone.md).
+> Historical roadmap. For current behavior and acceptance, read the
+> [Batch Confidence checkpoint](session-2026-09-08-batch-confidence.md).
 > Many candidates below subsequently shipped; their original priority
 > and "next" labels are retained as historical context only.
 

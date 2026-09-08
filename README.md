@@ -155,10 +155,11 @@ gate in front of it.
 ```powershell
 pnpm check:state
 pnpm wasm:build
+pnpm check:parity                 # identical-input native/WASM comparison
 pnpm build
 cargo test --workspace            # 104 / 104
 pnpm qa:image                     # repeatable engine output QA
-pnpm check:ui-overflow            # headless layout check
+pnpm check:ui-overflow            # loaded fixtures, interactions and layout
 ```
 
 Manual visual QA lives in

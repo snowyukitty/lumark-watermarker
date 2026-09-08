@@ -113,3 +113,31 @@ User authorized a GitHub checkpoint push. Push the task branch and run its
 Windows validation workflow; do not tag, release or change visibility.
 After verification/push, release the project lease. Resume with the real
 Tauri checklist before merging this checkpoint for release consideration.
+
+
+## Hosted validation follow-up
+
+The first [Windows validation run](https://github.com/snowyukitty/lumark-watermarker/actions/runs/34179011689)
+passed WASM/frontend builds, frontend/Rust tests, parity and image QA, then
+failed in browser automation with CDP `Promise was collected`.
+
+Navigation/reload invalidating a pending evaluation is a documented cause
+of this error ([chrome-remote-interface troubleshooting](https://github.com/cyrus-and/chrome-remote-interface)).
+A cold Vite reload is a plausible cause here, not proven by the CI stack
+alone. The harness now subscribes to page load before navigating, retains
+pending evaluation promises, and restarts a whole case up to twice only
+for explicit execution-context resets. Product assertions still fail
+immediately; no case or verification gate is skipped. Per-case logging
+identifies any future failure.
+
+Cold-cache and forced-navigation checks are available locally:
+
+```powershell
+$env:LUMARK_COLD_START = '1'
+$env:LUMARK_TEST_CONTEXT_RESET = '1'
+pnpm check:ui-overflow
+```
+
+These options affect only the test harness. The installer and application
+code are unchanged by this follow-up. See the snapshot for the final hosted
+result and tested commit.

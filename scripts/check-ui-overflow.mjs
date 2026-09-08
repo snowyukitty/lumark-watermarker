@@ -10,6 +10,9 @@ import { createServer } from "node:net";
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const appUrl = process.env.LUMARK_URL ?? "http://127.0.0.1:19993/";
 const shouldStartVite = !process.env.LUMARK_URL;
+const coldStart = process.env.LUMARK_COLD_START === "1";
+const testContextReset = process.env.LUMARK_TEST_CONTEXT_RESET === "1";
+let contextResetInjected = false;
 const pnpm = "pnpm";
 const screenshotDir = process.env.LUMARK_SCREENSHOT_DIR;
 const forceTheme = process.env.LUMARK_FORCE_THEME;
@@ -31,8 +34,20 @@ const screens = [
   { name: "output-loaded", panel: "Output", loaded: true },
 ];
 
+class CdpProtocolError extends Error {}
+
 async function evaluate(cdp, expression) {
-  const result = await cdp.send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+  let result;
+  try {
+    result = await cdp.send("Runtime.evaluate", {
+      // Keep asynchronous fixture evaluations rooted until their result arrives.
+      expression: `globalThis.__lumarkQaEvaluation = (${expression})`,
+      awaitPromise: true, returnByValue: true,
+    });
+  } catch (error) {
+    error.message += `; evaluation: ${expression.slice(0, 160)}`;
+    throw error;
+  }
   if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
   return result.result.value;
 }
@@ -106,7 +121,7 @@ class CdpClient {
       if (message.id && this.pending.has(message.id)) {
         const { resolve, reject } = this.pending.get(message.id);
         this.pending.delete(message.id);
-        if (message.error) reject(new Error(message.error.message));
+        if (message.error) reject(new CdpProtocolError(message.error.message));
         else resolve(message.result);
         return;
       }
@@ -176,8 +191,9 @@ async function evaluateOverflow(cdp, viewport, screen) {
     mobile: false,
   });
 
+  const loaded = cdp.once("Page.loadEventFired", 20000);
   await cdp.send("Page.navigate", { url: `${appUrl}?ui-overflow=${Date.now()}` });
-  await cdp.once("Page.loadEventFired").catch(() => {});
+  await loaded;
   for (let attempt = 0; attempt < 200; attempt++) {
     if (await evaluate(cdp, `!!document.querySelector('button[title="Workspace"]')`)) break;
     await delay(100);
@@ -190,6 +206,13 @@ async function evaluateOverflow(cdp, viewport, screen) {
     await delay(150);
   }
 
+  if (screen.loaded && testContextReset && !contextResetInjected) {
+    contextResetInjected = true;
+    await evaluate(cdp, `(async () => {
+      setTimeout(() => location.reload(), 30);
+      await new Promise(resolve => setTimeout(resolve, 2000));
+    })()`);
+  }
   if (screen.loaded) await evaluate(cdp, loadedFixture);
   await evaluate(cdp, `(() => {
     const button = document.querySelector('button[title="${screen.panel}"]');
@@ -335,8 +358,8 @@ try {
     vite = spawn(
       process.platform === "win32" ? "cmd.exe" : pnpm,
       process.platform === "win32"
-        ? ["/d", "/s", "/c", "pnpm dev --host 127.0.0.1 --port 19993 --strictPort"]
-        : ["dev", "--host", "127.0.0.1", "--port", "19993", "--strictPort"],
+        ? ["/d", "/s", "/c", "pnpm dev --host 127.0.0.1 --port 19993 --strictPort" + (coldStart ? " --force" : "")]
+        : ["dev", "--host", "127.0.0.1", "--port", "19993", "--strictPort", ...(coldStart ? ["--force"] : [])],
       {
         cwd: root,
         stdio: "pipe",
@@ -393,7 +416,22 @@ try {
     let total = 0;
     for (const viewport of viewports) {
       for (const screen of screens) {
-        const overflows = await evaluateOverflow(cdp, viewport, screen);
+        console.log(`Checking ${viewport.width}x${viewport.height} ${screen.name}`);
+        let overflows;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try {
+            overflows = await evaluateOverflow(cdp, viewport, screen);
+            break;
+          } catch (error) {
+            // A cold Vite dependency optimization can reload the page while
+            // CDP awaits a fixture import. Repeat the entire case on the new
+            // document; never swallow a product assertion or skip a check.
+            const reset = error instanceof CdpProtocolError && /Promise was collected|Execution context was destroyed|Cannot find context with specified id|Inspected target navigated or closed/.test(error.message);
+            if (!reset || attempt === 2) throw error;
+            console.log(`Document reloaded; restarting complete case (${attempt + 1}/2): ${error.message}`);
+            await delay(500);
+          }
+        }
         await captureViewportScreenshot(cdp, viewport, screen.name);
         if (overflows.length > 0) {
           total += overflows.length;
