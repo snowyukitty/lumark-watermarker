@@ -109,10 +109,13 @@ frontend queue/store/assets/editor/output controls, fixtures, workflows and
 documentation. Generated WASM is committed; QA files and the unsigned
 installer stay under ignored `target/`.
 
-User authorized a GitHub checkpoint push. Push the task branch and run its
-Windows validation workflow; do not tag, release or change visibility.
-After verification/push, release the project lease. Resume with the real
-Tauri checklist before merging this checkpoint for release consideration.
+The user-authorized checkpoint is pushed to
+[`review/batch-confidence`](https://github.com/snowyukitty/lumark-watermarker/tree/review/batch-confidence).
+Implementation: `ee8d5ab`; browser-harness follow-up: `bc0ca62`. No release,
+tag, visibility change or merge to master was made. The project lease was
+held through the final documentation push and is released at session close.
+Verify current lease/Git state before resuming. Next acceptance task is the
+real Tauri checklist before considering this checkpoint for release.
 
 
 ## Hosted validation follow-up
@@ -141,3 +144,9 @@ pnpm check:ui-overflow
 These options affect only the test harness. The installer and application
 code are unchanged by this follow-up. See the snapshot for the final hosted
 result and tested commit.
+
+Final [Windows validation](https://github.com/snowyukitty/lumark-watermarker/actions/runs/34180016894) **passed** on `bc0ca62`.
+The forced-cold-start plus injected-navigation test also passed locally,
+including a logged complete-case restart. The final follow-up commit only
+records documentation; application and test sources match the validated
+revision. Local temporary browser/Vite processes have been stopped.

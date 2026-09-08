@@ -152,6 +152,9 @@ gate in front of it.
 
 ## Validate
 
+The [Batch Confidence Windows validation](https://github.com/snowyukitty/lumark-watermarker/actions/runs/34180016894)
+passed on `bc0ca62`. Real Tauri desktop acceptance remains a separate gate.
+
 ```powershell
 pnpm check:state
 pnpm wasm:build
