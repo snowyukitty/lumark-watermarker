@@ -1,175 +1,85 @@
-/* ============================================================
-   Lumark — useExport
-   Triggers the real Rust watermark batch and updates store.
-   ============================================================ */
-import { useCallback } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useLumarkStore } from "./store";
 import { processBatch, revealInOs } from "./tauri";
 import { translate } from "./i18n";
-import type { ProcessingResult } from "./types";
 import { checkEligibility } from "./exportEligibility";
+import { effectiveFormat, runExportQueue } from "./exportQueue";
+import type { ExportSnapshot } from "./exportQueue";
 
-/**
- * Trim a long path for toast display so the message stays
- * readable in a corner card. Keeps the final folder name plus
- * up to one parent for context.
- */
-function shortenFolder(p: string): string {
-  if (!p) return p;
-  const normalized = p.replace(/\\/g, "/").replace(/\/+$/, "");
-  const parts = normalized.split("/");
-  if (parts.length <= 2) return p;
-  return `…/${parts.slice(-2).join("/")}`;
+function selectedImages(state: Pick<ReturnType<typeof useLumarkStore.getState>, "images" | "selectedPaths">) {
+  return state.selectedPaths.size
+    ? state.images.filter((image) => state.selectedPaths.has(image.path)) : state.images;
+}
+
+async function exportImages(retry = false) {
+  const state = useLumarkStore.getState();
+  if (state.exportRun.active) return;
+  const images = selectedImages(state);
+  if (!retry && !checkEligibility(images, state.visibleConfig, state.imageOverrides,
+    state.imageWatermarkConfig.enabled && !!state.logoPath.trim(),
+    !!(state.invisibleConfig.enabled && state.invisibleConfig.mode === "embed" && state.invisibleConfig.hiddenMarkText.trim()),
+    state.exportConfig.outputDir).ok) return;
+  const original = retry ? state.exportSnapshot : structuredClone({
+    items: images.map((image) => ({ path: image.path, config: { ...state.visibleConfig, ...state.imageOverrides[image.path] } })),
+    imageWatermarkConfig: state.imageWatermarkConfig,
+    logoPath: state.logoPath,
+    invisibleConfig: state.invisibleConfig,
+    exportConfig: state.exportConfig,
+  } satisfies ExportSnapshot);
+  if (!original) return;
+  const failedPaths = new Set(state.exportRun.results.filter((r) => !r.success).map((r) => r.sourcePath));
+  const snapshot = { ...original, items: retry ? original.items.filter((item) => failedPaths.has(item.path)) : original.items };
+  if (!snapshot.items.length) return;
+  const ledger = retry ? [...state.exportRun.results] : [];
+  useLumarkStore.setState({ exportSnapshot: original, cancelRequested: false,
+    exportRun: { active: true, error: null, results: ledger,
+      progress: { current: 0, total: snapshot.items.length, lastPath: "", lastOk: true } } });
+  const t = (key: string, vars?: Record<string, string | number>) => translate(state.settings.language, key, vars);
+  try {
+    await runExportQueue(snapshot, (item) => processBatch([item.path], item.config,
+      snapshot.imageWatermarkConfig, snapshot.imageWatermarkConfig.enabled ? snapshot.logoPath : null,
+      snapshot.invisibleConfig, snapshot.exportConfig),
+      () => useLumarkStore.getState().cancelRequested,
+      (result, processed) => {
+        const index = ledger.findIndex((r) => r.sourcePath === result.sourcePath);
+        if (index >= 0) ledger[index] = result; else ledger.push(result);
+        useLumarkStore.setState({ exportRun: { active: true, error: null, results: [...ledger],
+          progress: { current: processed, total: snapshot.items.length, lastPath: result.sourcePath, lastOk: result.success } } });
+      }, t("export.cancelled"));
+    useLumarkStore.getState().finishExportRun(ledger);
+    const count = ledger.filter((r) => r.success).length;
+    const cancelled = ledger.some((r) => r.cancelled);
+    state.pushToast({
+      kind: cancelled ? "info" : count === ledger.length ? "success" : "error",
+      message: cancelled ? t("export.cancelled") : t("export.summary", { ok: count, total: ledger.length }),
+      ...(count > 0 ? { action: { label: t("toast.showInFolder"), onClick: () => {
+        revealInOs(snapshot.exportConfig.outputDir).catch((error) => state.pushToast({ kind: "error", message: String(error) }));
+      } } } : {}),
+    });
+  } catch (error) {
+    // Even an unexpected controller failure retains the completed ledger.
+    useLumarkStore.getState().finishExportRun(ledger, String(error));
+    state.pushToast({ kind: "error", message: t("toast.exportFailed", { error: String(error) }) });
+  }
 }
 
 export function useExport() {
-  const allImages = useLumarkStore((s) => s.images);
-  const selectedPaths = useLumarkStore((s) => s.selectedPaths);
-  const visibleConfig = useLumarkStore((s) => s.visibleConfig);
-  const imageWatermarkConfig = useLumarkStore((s) => s.imageWatermarkConfig);
-  const logoPath = useLumarkStore((s) => s.logoPath);
-  const invisibleConfig = useLumarkStore((s) => s.invisibleConfig);
-  const imageOverrides = useLumarkStore((s) => s.imageOverrides);
-  const exportConfig = useLumarkStore((s) => s.exportConfig);
-  const startExportRun = useLumarkStore((s) => s.startExportRun);
-  const updateExportProgress = useLumarkStore((s) => s.updateExportProgress);
-  const finishExportRun = useLumarkStore((s) => s.finishExportRun);
-  const exportRun = useLumarkStore((s) => s.exportRun);
-  const pushToast = useLumarkStore((s) => s.pushToast);
-  const language = useLumarkStore((s) => s.settings.language);
-
-  const images = selectedPaths.size > 0
-    ? allImages.filter((img) => selectedPaths.has(img.path))
-    : allImages;
-
-  const hiddenMarkActive =
-    invisibleConfig.enabled &&
-    invisibleConfig.mode === "embed" &&
-    !!invisibleConfig.hiddenMarkText.trim();
-
-  const eligibility = checkEligibility(
-    images,
-    visibleConfig,
-    imageOverrides,
-    imageWatermarkConfig.enabled && !!logoPath.trim(),
-    hiddenMarkActive,
-    exportConfig.outputDir
-  );
-
-  const startExport = useCallback(async () => {
-    if (!eligibility.ok || exportRun.active) return;
-    const paths = images.map((img) => img.path);
-    const outputDir = exportConfig.outputDir;
-    startExportRun(paths.length);
-    try {
-      const hasAnyOverride = paths.some((p) => p in imageOverrides);
-
-      let results: ProcessingResult[];
-      if (!hasAnyOverride) {
-        results = await processBatch(
-          paths,
-          visibleConfig,
-          imageWatermarkConfig,
-          imageWatermarkConfig.enabled && logoPath ? logoPath : null,
-          invisibleConfig,
-          exportConfig,
-          (p) => updateExportProgress(p)
-        );
-      } else {
-        results = [];
-        for (let i = 0; i < paths.length; i++) {
-          const p = paths[i];
-          const effectiveConfig = p in imageOverrides
-            ? { ...visibleConfig, ...imageOverrides[p] }
-            : visibleConfig;
-          const r = await processBatch(
-            [p],
-            effectiveConfig,
-            imageWatermarkConfig,
-            imageWatermarkConfig.enabled && logoPath ? logoPath : null,
-            invisibleConfig,
-            exportConfig,
-          );
-          results.push(...r);
-          updateExportProgress({
-            current: i + 1,
-            total: paths.length,
-            lastPath: p,
-            lastOk: r[0]?.success ?? false,
-          });
-        }
-      }
-      // Defensive: if the command returns no results for a non-empty
-      // input batch, that's a silent backend failure — surface it
-      // instead of letting the UI look successful with no output.
-      if (paths.length > 0 && results.length === 0) {
-        const msg =
-          "Export command returned no results. Check the tauri dev terminal for [lumark] logs.";
-        finishExportRun([], msg);
-        pushToast({
-          kind: "error",
-          message: translate(language, "toast.exportFailed", { error: msg }),
-        });
-        return;
-      }
-      finishExportRun(results);
-      const okCount = results.filter((r) => r.success).length;
-      const total = results.length;
-      if (okCount === total) {
-        const folder = shortenFolder(outputDir);
-        pushToast({
-          kind: "success",
-          message: translate(
-            language,
-            okCount === 1 ? "toast.exportOne" : "toast.exportMany",
-            { count: okCount, folder }
-          ),
-          action: {
-            label: translate(language, "toast.showInFolder"),
-            onClick: () => {
-              revealInOs(outputDir).catch(() => {
-                // Already surfaced via the existing Output page UI
-                // if it really matters; toast action failure is a
-                // dead end the user can't act on.
-              });
-            },
-          },
-        });
-      } else {
-        pushToast({
-          kind: "error",
-          message: translate(language, "toast.exportPartial", {
-            ok: okCount,
-            total,
-          }),
-        });
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      finishExportRun([], msg);
-      pushToast({
-        kind: "error",
-        message: translate(language, "toast.exportFailed", { error: msg }),
-      });
-    }
-  }, [
-    eligibility.ok,
-    exportRun.active,
-    allImages,
-    selectedPaths,
-    images,
-    visibleConfig,
-    imageWatermarkConfig,
-    logoPath,
-    invisibleConfig,
-    imageOverrides,
-    exportConfig,
-    startExportRun,
-    updateExportProgress,
-    finishExportRun,
-    pushToast,
-    language,
-  ]);
-
-  return { eligibility, startExport, exportRun };
+  const state = useLumarkStore(useShallow((s) => ({ images: s.images, selectedPaths: s.selectedPaths,
+    visibleConfig: s.visibleConfig, imageOverrides: s.imageOverrides, imageWatermarkConfig: s.imageWatermarkConfig,
+    logoPath: s.logoPath, invisibleConfig: s.invisibleConfig, exportConfig: s.exportConfig,
+    exportRun: s.exportRun, exportSnapshot: s.exportSnapshot, cancelRequested: s.cancelRequested })));
+  const images = selectedImages(state);
+  const hiddenActive = !!(state.invisibleConfig.enabled && state.invisibleConfig.mode === "embed" && state.invisibleConfig.hiddenMarkText.trim());
+  const eligibility = checkEligibility(images, state.visibleConfig, state.imageOverrides,
+    state.imageWatermarkConfig.enabled && !!state.logoPath.trim(), hiddenActive, state.exportConfig.outputDir);
+  return {
+    images, eligibility, exportRun: state.exportRun,
+    effectiveFormat: effectiveFormat(state.exportConfig, state.invisibleConfig),
+    runFormat: state.exportSnapshot ? effectiveFormat(state.exportSnapshot.exportConfig, state.exportSnapshot.invisibleConfig) : effectiveFormat(state.exportConfig, state.invisibleConfig),
+    startExport: () => exportImages(),
+    retryFailed: () => exportImages(true),
+    canRetry: !!state.exportSnapshot && state.exportRun.results.some((r) => !r.success),
+    cancelExport: () => useLumarkStore.setState({ cancelRequested: true }),
+    cancelRequested: state.cancelRequested,
+  };
 }

@@ -83,6 +83,9 @@ jobs:
       - name: Check frontend state
         run: pnpm check:state
 
+      - name: Compare native and WASM renderers
+        run: pnpm check:parity
+
       - name: Run repeatable image QA
         run: pnpm qa:image
 

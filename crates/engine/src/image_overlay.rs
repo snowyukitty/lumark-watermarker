@@ -63,6 +63,18 @@ pub fn render_image_overlay(
     overlay_src: &RgbaImage,
     config: &ImageWatermarkConfig,
 ) -> Result<(), String> {
+    render_image_overlay_with_dimensions(canvas, overlay_src, overlay_src.dimensions(), config)
+}
+
+/// Preview pixels may be downsampled, but placement uses the original asset size.
+/// Native export retains the full asset, preserving detail without changing scale.
+pub fn render_image_overlay_with_dimensions(
+    canvas: &mut RgbaImage,
+    overlay_src: &RgbaImage,
+    logical_dimensions: (u32, u32),
+    config: &ImageWatermarkConfig,
+) -> Result<(), String> {
+    crate::validation::image(config)?;
     if !config.enabled {
         return Ok(());
     }
@@ -77,8 +89,16 @@ pub fn render_image_overlay(
     // Scale the overlay proportionally. At scale=100 on a 1000-px
     // short-edge image the overlay keeps its natural dimensions.
     let scale_factor = (config.scale.clamp(1, 500) as f32 / 100.0) * ratio;
-    let new_w = ((overlay_src.width() as f32) * scale_factor).round().max(1.0) as u32;
-    let new_h = ((overlay_src.height() as f32) * scale_factor).round().max(1.0) as u32;
+    let new_w = ((logical_dimensions.0 as f32) * scale_factor)
+        .round()
+        .max(1.0) as u32;
+    let new_h = ((logical_dimensions.1 as f32) * scale_factor)
+        .round()
+        .max(1.0) as u32;
+
+    if u64::from(new_w) * u64::from(new_h) > 64_000_000 {
+        return Err("Logo render exceeds the 64 megapixel limit. Reduce its scale.".into());
+    }
 
     let scaled = image::imageops::resize(overlay_src, new_w, new_h, FilterType::Lanczos3);
 
@@ -110,6 +130,24 @@ pub fn render_image_overlay(
 mod tests {
     use super::*;
     use image::Rgba;
+
+    #[test]
+    fn downsampled_logo_preserves_logical_footprint() {
+        let large = RgbaImage::from_pixel(4000, 800, Rgba([255, 0, 0, 255]));
+        let small = RgbaImage::from_pixel(2000, 400, Rgba([255, 0, 0, 255]));
+        let config = ImageWatermarkConfig {
+            enabled: true,
+            scale: 10,
+            opacity: 100,
+            ..Default::default()
+        };
+        let mut native = white_canvas(1000, 600);
+        let mut preview = native.clone();
+        render_image_overlay(&mut native, &large, &config).unwrap();
+        render_image_overlay_with_dimensions(&mut preview, &small, large.dimensions(), &config)
+            .unwrap();
+        assert_eq!(native, preview);
+    }
 
     fn white_canvas(w: u32, h: u32) -> RgbaImage {
         RgbaImage::from_pixel(w, h, Rgba([255, 255, 255, 255]))
@@ -174,7 +212,10 @@ mod tests {
                 break;
             }
         }
-        assert!(found_blended, "50% opacity should blend logo with background");
+        assert!(
+            found_blended,
+            "50% opacity should blend logo with background"
+        );
     }
 
     #[test]

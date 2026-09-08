@@ -10,14 +10,14 @@ export const TaskBar: React.FC = () => {
   const allImages = useLumarkStore((s) => s.images);
   const selectedPaths = useLumarkStore((s) => s.selectedPaths);
   const clearMultiSelect = useLumarkStore((s) => s.clearMultiSelect);
-  const format = useLumarkStore((s) => s.exportConfig.format);
   const setExportConfig = useLumarkStore((s) => s.setExportConfig);
   const t = useT();
 
-  const { eligibility, startExport, exportRun } = useExport();
+  const { eligibility, startExport, exportRun, effectiveFormat, runFormat, cancelExport, cancelRequested } = useExport();
 
-  const hasSelection = selectedPaths.size > 0;
-  const count = hasSelection ? selectedPaths.size : allImages.length;
+  const hasSelection = !exportRun.active && selectedPaths.size > 0;
+  const count = exportRun.active ? exportRun.progress?.total ?? 0 : hasSelection ? selectedPaths.size : allImages.length;
+  const format = exportRun.active ? runFormat : effectiveFormat;
   const imageWord = count === 1 ? t("action.image") : t("action.images");
   const exporting = exportRun.active;
 
@@ -69,6 +69,9 @@ export const TaskBar: React.FC = () => {
       </div>
 
       <div className="flex shrink-0 items-center gap-3">
+        {exporting && <Button size="sm" variant="secondary" onClick={cancelExport} disabled={cancelRequested}>
+          {t(cancelRequested ? "export.cancelling" : "export.cancel")}
+        </Button>}
         {!eligibility.ok && !exporting && !needsFolder && (
           <span className="hidden text-[11px] text-[hsl(var(--color-text-3))] min-[1280px]:inline">
             {t(eligibility.reasonKey)}

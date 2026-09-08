@@ -183,35 +183,69 @@ fn is_supported_ext(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
-fn walk_directory(dir: &Path, out: &mut Vec<String>, seen: &mut HashSet<String>) {
-    let entries = match fs::read_dir(dir) {
-        Ok(e) => e,
-        Err(_) => return,
-    };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.is_dir() {
-            walk_directory(&path, out, seen);
-        } else if is_supported_ext(&path) {
-            let s = path.to_string_lossy().into_owned();
-            if seen.insert(s.clone()) {
-                out.push(s);
-            }
-        }
-    }
-}
-
-/// Expand input paths: directories become their recursive image children;
-/// plain files pass through unchanged.
-fn expand_paths(paths: &[String]) -> Vec<String> {
+/// Iterative traversal with canonical directory identity prevents junction cycles.
+/// Limits bound a mistaken drop of a whole drive; unreadable entries are reported.
+fn expand_paths(paths: &[String], skipped: &mut Vec<SkippedFile>) -> Vec<String> {
     let mut result = Vec::new();
     let mut seen = HashSet::new();
-    for p in paths {
-        let path = Path::new(p);
-        if path.is_dir() {
-            walk_directory(path, &mut result, &mut seen);
-        } else if seen.insert(p.clone()) {
-            result.push(p.clone());
+    let mut directories = HashSet::new();
+    let mut pending: Vec<(std::path::PathBuf, bool)> =
+        paths.iter().rev().map(|p| (p.into(), true)).collect();
+    while let Some((path, explicit)) = pending.pop() {
+        if result.len() >= 10_000 || directories.len() >= 20_000 {
+            skipped.push(SkippedFile {
+                path: path.to_string_lossy().into(),
+                reason:
+                    "Import limit reached (10000 images / 20000 folders). Import a smaller folder."
+                        .into(),
+            });
+            break;
+        }
+        let canonical = match fs::canonicalize(&path) {
+            Ok(p) => p,
+            Err(e) => {
+                skipped.push(SkippedFile {
+                    path: path.to_string_lossy().into(),
+                    reason: e.to_string(),
+                });
+                continue;
+            }
+        };
+        if canonical.is_dir() {
+            if !directories.insert(canonical.clone()) {
+                continue;
+            }
+            match fs::read_dir(&canonical) {
+                Ok(entries) => {
+                    let mut children = Vec::new();
+                    for entry in entries {
+                        if children.len() + pending.len() >= 50_000 {
+                            skipped.push(SkippedFile {
+                                path: path.to_string_lossy().into(),
+                                reason:
+                                    "Folder entry limit reached (50000). Import a smaller folder."
+                                        .into(),
+                            });
+                            break;
+                        }
+                        match entry {
+                            Ok(entry) => children.push(entry.path()),
+                            Err(e) => skipped.push(SkippedFile {
+                                path: path.to_string_lossy().into(),
+                                reason: e.to_string(),
+                            }),
+                        }
+                    }
+                    children.sort();
+                    pending.extend(children.into_iter().rev().map(|p| (p, false)));
+                }
+                Err(e) => skipped.push(SkippedFile {
+                    path: path.to_string_lossy().into(),
+                    reason: e.to_string(),
+                }),
+            }
+        } else if (explicit || is_supported_ext(&canonical)) && seen.insert(canonical) {
+            result.push(path.to_string_lossy().into_owned());
         }
     }
     result
@@ -236,7 +270,7 @@ pub fn load_images(app: AppHandle, paths: Vec<String>) -> Result<LoadImagesResul
     let mut items = Vec::new();
     let mut skipped = Vec::new();
 
-    let expanded = expand_paths(&paths);
+    let expanded = expand_paths(&paths, &mut skipped);
     for path_str in &expanded {
         let path = Path::new(path_str);
 
@@ -337,6 +371,49 @@ mod tests {
     use super::*;
     use std::path::PathBuf;
     use std::time::Duration;
+
+    #[test]
+    fn traversal_deduplicates_aliases_and_reports_missing_entries() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("sample.png");
+        fs::write(&file, b"fixture").unwrap();
+        let mut skipped = Vec::new();
+        let paths = vec![
+            dir.path().to_string_lossy().into_owned(),
+            file.to_string_lossy().into_owned(),
+            dir.path()
+                .join("missing.png")
+                .to_string_lossy()
+                .into_owned(),
+        ];
+        assert_eq!(expand_paths(&paths, &mut skipped).len(), 1);
+        assert_eq!(skipped.len(), 1);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn traversal_terminates_on_windows_junction_cycle() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("sample.png"), b"fixture").unwrap();
+        let link = dir.path().join("cycle");
+        let status = std::process::Command::new("cmd")
+            .args(["/d", "/c", "mklink", "/J"])
+            .arg(&link)
+            .arg(dir.path())
+            .output()
+            .unwrap();
+        assert!(
+            status.status.success(),
+            "junction fixture failed: {}",
+            String::from_utf8_lossy(&status.stderr)
+        );
+        let mut skipped = Vec::new();
+        let result = expand_paths(&[dir.path().to_string_lossy().into_owned()], &mut skipped);
+        // Remove only the junction entry, never traverse/delete its target.
+        fs::remove_dir(&link).unwrap();
+        assert_eq!(result.len(), 1);
+        assert!(skipped.is_empty());
+    }
 
     #[test]
     fn cache_key_is_deterministic_for_same_inputs() {

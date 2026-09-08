@@ -79,7 +79,7 @@ fn log_line(msg: &str) {
 }
 
 #[tauri::command]
-pub fn process_batch(
+pub async fn process_batch(
     image_paths: Vec<String>,
     visible_config: VisibleConfig,
     image_watermark_config: ImageWatermarkConfig,
@@ -88,39 +88,29 @@ pub fn process_batch(
     export_config: ExportConfig,
     on_progress: Channel<BatchProgress>,
 ) -> Vec<ProcessingResult> {
-    let original_hook = std::panic::take_hook();
-    std::panic::set_hook(Box::new(|info| {
-        let msg = format!("RUST PANIC in process_batch: {info}");
-        let _ = writeln!(std::io::stderr(), "[lumark] {msg}");
-        let _ = std::io::stderr().flush();
-    }));
-    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        run_batch(
-            image_paths.clone(),
-            visible_config,
-            image_watermark_config,
-            image_watermark_path,
-            invisible_config,
-            export_config,
-            on_progress,
+    let paths_on_failure = image_paths.clone();
+    let paths_on_join_failure = image_paths.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            run_batch(
+                image_paths,
+                visible_config,
+                image_watermark_config,
+                image_watermark_path,
+                invisible_config,
+                export_config,
+                on_progress,
+            )
+        }))
+        .unwrap_or_else(|_| fail_all(&paths_on_failure, "Internal export error (panic)."))
+    })
+    .await
+    .unwrap_or_else(|error| {
+        fail_all(
+            &paths_on_join_failure,
+            &format!("Export worker failed: {error}"),
         )
-    }));
-    std::panic::set_hook(original_hook);
-
-    match result {
-        Ok(results) => results,
-        Err(_) => image_paths
-            .into_iter()
-            .map(|p| ProcessingResult {
-                source_path: p,
-                output_path: String::new(),
-                success: false,
-                error: Some(
-                    "Internal error in export pipeline (panic). Check the tauri dev terminal for [lumark] details.".to_string(),
-                ),
-            })
-            .collect(),
-    }
+    })
 }
 
 fn run_batch(
@@ -132,6 +122,18 @@ fn run_batch(
     export_config: ExportConfig,
     on_progress: Channel<BatchProgress>,
 ) -> Vec<ProcessingResult> {
+    if let Err(error) = lumark_engine::validation::visible(&visible_config)
+        .and_then(|_| lumark_engine::validation::image(&image_watermark_config))
+    {
+        return fail_all(&image_paths, &error);
+    }
+    if image_watermark_config.enabled
+        && image_watermark_path
+            .as_deref()
+            .is_none_or(|p| p.trim().is_empty())
+    {
+        return fail_all(&image_paths, "Logo is enabled but no image was selected.");
+    }
     let total = image_paths.len();
     let mut results = Vec::with_capacity(total);
 
@@ -176,7 +178,8 @@ fn run_batch(
 
     // Pre-flight: at least one watermark must be active.
     if !has_text && !has_image_wm && !has_hidden {
-        let msg = "No watermark configured. Add text, enable image overlay, or enable hidden mark.".to_string();
+        let msg = "No watermark configured. Add text, enable image overlay, or enable hidden mark."
+            .to_string();
         log_line(&format!("ABORT pre-flight: {msg}"));
         return fail_all(&image_paths, &msg);
     }
@@ -246,17 +249,25 @@ fn run_batch(
 
     for (i, image_path) in image_paths.iter().enumerate() {
         log_line(&format!("[{}/{}] processing: {image_path}", i + 1, total));
-        let result = process_one(
-            image_path,
-            &visible_config,
-            has_text,
-            &image_watermark_config,
-            overlay_image.as_ref(),
-            hidden_text,
-            &export_config,
-            font,
-            bold_font,
-        );
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            process_one(
+                image_path,
+                &visible_config,
+                has_text,
+                &image_watermark_config,
+                overlay_image.as_ref(),
+                hidden_text,
+                &export_config,
+                font,
+                bold_font,
+            )
+        }))
+        .unwrap_or_else(|_| ProcessingResult {
+            source_path: image_path.clone(),
+            output_path: String::new(),
+            success: false,
+            error: Some("Internal image export error (panic).".into()),
+        });
         if result.success {
             log_line(&format!(
                 "[{}/{}] OK: wrote {}",
@@ -300,101 +311,96 @@ fn process_one(
     font: Option<&ab_glyph::FontVec>,
     bold_font: Option<&ab_glyph::FontVec>,
 ) -> ProcessingResult {
-    let source = match image::open(image_path) {
-        Ok(img) => img,
-        Err(e) => {
-            return ProcessingResult {
-                source_path: image_path.to_string(),
-                output_path: String::new(),
-                success: false,
-                error: Some(format!("Could not open source image: {e}")),
-            };
-        }
-    };
-
-    let mut canvas = source.to_rgba8();
-
-    // Step 1: image overlay (logo/signature) — composited first so
-    // text sits on top.
-    if let Some(overlay) = overlay_image {
-        if let Err(e) = render_image_overlay(&mut canvas, overlay, image_wm_config) {
-            return ProcessingResult {
-                source_path: image_path.to_string(),
-                output_path: String::new(),
-                success: false,
-                error: Some(format!("Image overlay failed: {e}")),
-            };
-        }
-    }
-
-    // Step 2: text watermark.
-    let mut rendered = if has_text {
-        let text_source = image::DynamicImage::ImageRgba8(canvas);
-        match render(&text_source, visible_config, font.unwrap(), bold_font) {
-            Ok(img) => img,
-            Err(e) => {
-                return ProcessingResult {
-                    source_path: image_path.to_string(),
-                    output_path: String::new(),
-                    success: false,
-                    error: Some(format!("Text render failed: {e}")),
-                };
-            }
-        }
-    } else {
-        canvas
-    };
-
-    // Step 3: LSB steganography — embed hidden text.
-    // Forces output format to PNG (LSB is destroyed by lossy encoding).
     let effective_format = if hidden_text.is_some() {
         OutputFormat::Png
     } else {
         export_config.format
     };
+    let rendered = match render_source(
+        image_path,
+        visible_config,
+        has_text,
+        image_wm_config,
+        overlay_image,
+        hidden_text,
+        font,
+        bold_font,
+    ) {
+        Ok(image) => image,
+        Err(error) => {
+            return ProcessingResult {
+                source_path: image_path.into(),
+                output_path: String::new(),
+                success: false,
+                error: Some(error),
+            }
+        }
+    };
 
-    if let Some(text) = hidden_text {
-        if let Err(e) = lsb_embed(&mut rendered, text) {
+    let out_path = match build_output_path(Path::new(image_path), export_config, effective_format) {
+        Ok(p) => p,
+        Err(e) => {
             return ProcessingResult {
                 source_path: image_path.to_string(),
                 output_path: String::new(),
                 success: false,
-                error: Some(format!("Hidden mark embed failed: {e}")),
+                error: Some(e),
             };
         }
-    }
-
-    let out_path =
-        match build_output_path(Path::new(image_path), export_config, effective_format) {
-            Ok(p) => p,
-            Err(e) => {
-                return ProcessingResult {
-                    source_path: image_path.to_string(),
-                    output_path: String::new(),
-                    success: false,
-                    error: Some(e),
-                };
-            }
-        };
-    if let Err(e) = encode_to_path(
+    };
+    let out_path = match encode_to_path(
         &rendered,
         &out_path,
         effective_format,
         export_config.quality,
     ) {
-        return ProcessingResult {
-            source_path: image_path.to_string(),
-            output_path: String::new(),
-            success: false,
-            error: Some(e),
-        };
-    }
+        Ok(path) => path,
+        Err(e) => {
+            return ProcessingResult {
+                source_path: image_path.to_string(),
+                output_path: String::new(),
+                success: false,
+                error: Some(e),
+            }
+        }
+    };
     ProcessingResult {
         source_path: image_path.to_string(),
         output_path: out_path.to_string_lossy().into_owned(),
         success: true,
         error: None,
     }
+}
+
+/// Shared pixel pipeline for export and the exact selected-image size estimate.
+pub(crate) fn render_source(
+    image_path: &str,
+    visible: &VisibleConfig,
+    has_text: bool,
+    logo_config: &ImageWatermarkConfig,
+    logo: Option<&image::RgbaImage>,
+    hidden: Option<&str>,
+    font: Option<&ab_glyph::FontVec>,
+    bold: Option<&ab_glyph::FontVec>,
+) -> Result<image::RgbaImage, String> {
+    let mut canvas = image::open(image_path)
+        .map_err(|e| format!("Cannot open source: {e}"))?
+        .to_rgba8();
+    if let Some(logo) = logo {
+        render_image_overlay(&mut canvas, logo, logo_config)?;
+    }
+    if has_text {
+        canvas = render(
+            &image::DynamicImage::ImageRgba8(canvas),
+            visible,
+            font.ok_or("Missing font")?,
+            bold,
+        )?;
+    }
+    if let Some(hidden) = hidden {
+        lsb_embed(&mut canvas, hidden)?;
+    }
+    Ok(canvas)
 }
 
 fn fail_all(image_paths: &[String], err: &str) -> Vec<ProcessingResult> {

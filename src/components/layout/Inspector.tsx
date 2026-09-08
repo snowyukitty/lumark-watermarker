@@ -26,10 +26,8 @@ export const Inspector: React.FC = () => {
   const imageWatermarkConfig = useLumarkStore((s) => s.imageWatermarkConfig);
   const invisibleConfig = useLumarkStore((s) => s.invisibleConfig);
   const tokenValues = useLumarkStore((s) => s.tokenValues);
-  const setVisibleConfig = useLumarkStore((s) => s.setVisibleConfig);
-  const setImageWatermarkConfig = useLumarkStore((s) => s.setImageWatermarkConfig);
-  const setInvisibleConfig = useLumarkStore((s) => s.setInvisibleConfig);
-  const setTokenValues = useLumarkStore((s) => s.setTokenValues);
+  const applyProfile = useLumarkStore((s) => s.applyProfile);
+  const logoPath = useLumarkStore((s) => s.logoPath);
   const pushToast = useLumarkStore((s) => s.pushToast);
   const [busy, setBusy] = useState(false);
 
@@ -39,6 +37,8 @@ export const Inspector: React.FC = () => {
       const path = await saveProfileDialog();
       if (!path) return;
       await saveProfile(path, {
+        version: 1,
+        logoPath,
         name: path.split(/[/\\]/).pop()?.replace(/\.lumark$/, "") ?? "profile",
         visibleConfig,
         imageWatermarkConfig,
@@ -56,7 +56,7 @@ export const Inspector: React.FC = () => {
     } finally {
       setBusy(false);
     }
-  }, [visibleConfig, imageWatermarkConfig, invisibleConfig, tokenValues, pushToast, t]);
+  }, [visibleConfig, imageWatermarkConfig, invisibleConfig, tokenValues, logoPath, pushToast, t]);
 
   const handleLoad = useCallback(async () => {
     setBusy(true);
@@ -64,10 +64,7 @@ export const Inspector: React.FC = () => {
       const path = await openProfileDialog();
       if (!path) return;
       const profile = await loadProfile(path);
-      if (profile.visibleConfig) setVisibleConfig(profile.visibleConfig);
-      if (profile.imageWatermarkConfig) setImageWatermarkConfig(profile.imageWatermarkConfig);
-      if (profile.invisibleConfig) setInvisibleConfig(profile.invisibleConfig);
-      if (profile.tokenValues) setTokenValues(profile.tokenValues);
+      applyProfile(profile);
       pushToast({ kind: "success", message: t("profile.loaded") });
     } catch (e) {
       pushToast({
@@ -79,7 +76,7 @@ export const Inspector: React.FC = () => {
     } finally {
       setBusy(false);
     }
-  }, [setVisibleConfig, setImageWatermarkConfig, setInvisibleConfig, setTokenValues, pushToast, t]);
+  }, [applyProfile, pushToast, t]);
 
   return (
     <aside className="area-inspector region glass-panel flex h-full min-h-0 flex-col divide-l anim-scale-in">

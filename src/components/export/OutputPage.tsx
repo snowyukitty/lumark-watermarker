@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLumarkStore } from "../../lib/store";
-import { openFolderDialog, revealInOs, estimateFileSize } from "../../lib/tauri";
+import { openFolderDialog, revealInOs, estimateFileSize, planExport } from "../../lib/tauri";
 import { useExport } from "../../lib/useExport";
 import { Select } from "../ui/Select";
 import { Slider } from "../ui/Slider";
@@ -56,11 +56,14 @@ export const OutputPage: React.FC = () => {
   const config = useLumarkStore((s) => s.exportConfig);
   const setConfig = useLumarkStore((s) => s.setExportConfig);
   const invisibleConfig = useLumarkStore((s) => s.invisibleConfig);
-  const images = useLumarkStore((s) => s.images);
+  const visibleConfig = useLumarkStore((s) => s.visibleConfig);
+  const imageOverrides = useLumarkStore((s) => s.imageOverrides);
+  const imageWatermarkConfig = useLumarkStore((s) => s.imageWatermarkConfig);
+  const logoPath = useLumarkStore((s) => s.logoPath);
   const clearExportRun = useLumarkStore((s) => s.clearExportRun);
   const t = useT();
 
-  const { eligibility, startExport, exportRun } = useExport();
+  const { images, eligibility, startExport, exportRun, effectiveFormat, cancelExport, cancelRequested, retryFailed, canRetry } = useExport();
 
   const hiddenMarkPresent =
     invisibleConfig.enabled &&
@@ -74,24 +77,41 @@ export const OutputPage: React.FC = () => {
   useEffect(() => {
     setSizeEstimate(null);
     if (!firstImagePath) return;
+    let cancelled = false;
     if (estimateTimerRef.current) clearTimeout(estimateTimerRef.current);
     estimateTimerRef.current = setTimeout(() => {
-      estimateFileSize(firstImagePath, config.format, config.quality)
-        .then((bytes) => setSizeEstimate(bytes))
-        .catch(() => setSizeEstimate(null));
+      estimateFileSize(firstImagePath, { ...visibleConfig, ...imageOverrides[firstImagePath] }, imageWatermarkConfig, logoPath || null, invisibleConfig, config)
+        .then((bytes) => { if (!cancelled) setSizeEstimate(bytes); })
+        .catch(() => { if (!cancelled) setSizeEstimate(null); });
     }, 500);
     return () => {
+      cancelled = true;
       if (estimateTimerRef.current) clearTimeout(estimateTimerRef.current);
     };
-  }, [firstImagePath, config.format, config.quality]);
+  }, [firstImagePath, config, visibleConfig, imageOverrides, imageWatermarkConfig, logoPath, invisibleConfig]);
 
   const isQualityDisabled =
-    config.format === "png" || config.format === "webp";
+    effectiveFormat === "png" || effectiveFormat === "webp";
 
   const filenamePreview = useMemo(
-    () => previewName(config.filenameRule, config.filenameCustom, config.format),
-    [config.filenameRule, config.filenameCustom, config.format]
+    () => previewName(config.filenameRule, config.filenameCustom, effectiveFormat),
+    [config.filenameRule, config.filenameCustom, effectiveFormat]
   );
+
+  const pathsKey = JSON.stringify(images.map((image) => image.path));
+  const [plan, setPlan] = useState<Awaited<ReturnType<typeof planExport>>>([]);
+  const [planError, setPlanError] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    setPlan([]); setPlanError(null);
+    if (!config.outputDir || !images.length) return;
+    const timer = setTimeout(() => {
+      planExport(JSON.parse(pathsKey), config, invisibleConfig)
+        .then((value) => { if (!cancelled) setPlan(value); })
+        .catch((error) => { if (!cancelled) setPlanError(String(error)); });
+    }, 300);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [pathsKey, config, invisibleConfig, exportRun.active]);
 
   const handlePickFolder = useCallback(async () => {
     try {
@@ -154,7 +174,7 @@ export const OutputPage: React.FC = () => {
                 size="md"
                 title={t("export.openFolder")}
                 onClick={() => {
-                  revealInOs(config.outputDir).catch((e) =>
+                  revealInOs(useLumarkStore.getState().exportSnapshot?.exportConfig.outputDir ?? config.outputDir).catch((e) =>
                     console.error("reveal failed:", e)
                   );
                 }}
@@ -225,7 +245,7 @@ export const OutputPage: React.FC = () => {
               />
               {sizeEstimate !== null && (
                 <p className="t-num mt-2 text-[11px] text-[hsl(var(--color-text-2))]">
-                  {t("output.sizeEstimate", { size: formatFileSize(sizeEstimate) })}
+                  {t("output.sizeEstimate", { size: formatFileSize(sizeEstimate), name: images[0]?.name ?? "" })}
                 </p>
               )}
               {config.format === "webp" && (
@@ -309,6 +329,17 @@ export const OutputPage: React.FC = () => {
         </div>
       )}
 
+      {(plan.length > 0 || planError) && <section className="mt-6 min-w-0">
+        <h3 className="t-h3">{t("output.plan")}</h3>
+        <p className="t-meta mt-1">{t("output.keepBoth")}</p>
+        {planError && <p role="alert" className="t-meta break-words">{planError}</p>}
+        <ul className="mt-2 max-h-48 overflow-auto">
+          {plan.map((row) => <li key={row.sourcePath} className="t-mono truncate text-[11px]" title={`${row.sourcePath} → ${row.outputPath}`}>
+            {row.sourcePath.split(/[/\\]/).pop()} → {row.outputPath.split(/[/\\]/).pop()}
+          </li>)}
+        </ul>
+      </section>}
+
       {/* Summary footer — the real export trigger */}
       <div className="mt-8 rounded-[var(--r-5)] border border-[hsl(var(--color-hairline))] bg-[hsl(var(--color-surface))] p-5">
         <div className="flex items-start justify-between gap-4">
@@ -335,12 +366,15 @@ export const OutputPage: React.FC = () => {
                   ? t("output.readyQueued", {
                       count: images.length,
                       imageWord,
-                      format: config.format.toUpperCase(),
+                      format: effectiveFormat.toUpperCase(),
                       filename: filenamePreview,
                     })
                   : t("output.readyEmpty")}
             </p>
           </div>
+          {exporting && <Button variant="secondary" size="sm" onClick={cancelExport} disabled={cancelRequested}>
+            {t(cancelRequested ? "export.cancelling" : "export.cancel")}
+          </Button>}
           <Button
             variant="primary"
             size="md"
@@ -360,7 +394,7 @@ export const OutputPage: React.FC = () => {
         </div>
 
         {/* Per-image result strip */}
-        {(hasResults || exportRun.error) && (
+        {(exporting || hasResults || exportRun.error) && (
           <div className="mt-4 border-t border-[hsl(var(--color-hairline-soft))] pt-3">
             {exportRun.error && (
               <div className="mb-2 flex items-start gap-2 rounded-[var(--r-3)] border border-[hsl(var(--color-danger)/0.3)] bg-[hsl(var(--color-danger-tint))] px-3 py-2 text-[12px] text-[hsl(var(--color-danger))]">
@@ -370,8 +404,9 @@ export const OutputPage: React.FC = () => {
                 </span>
               </div>
             )}
-            <ul className="flex flex-col gap-1">
-              {exportRun.results.slice(0, 12).map((r) => (
+            {exporting && <p role="status" className="t-meta mt-2">{t("export.snapshotHint")}</p>}
+            <ul className="flex max-h-64 flex-col gap-1 overflow-y-auto">
+              {exportRun.results.map((r) => (
                 <li
                   key={r.sourcePath}
                   className="flex min-w-0 items-center gap-2 text-[11.5px]"
@@ -388,24 +423,20 @@ export const OutputPage: React.FC = () => {
                       className="shrink-0 text-[hsl(var(--color-danger))]"
                     />
                   )}
-                  <span className="t-mono min-w-0 truncate text-[hsl(var(--color-text-2))]">
+                  <span title={r.success ? r.outputPath : r.sourcePath} className="t-mono min-w-0 truncate text-[hsl(var(--color-text-2))]">
                     {r.success ? r.outputPath : r.sourcePath}
                   </span>
                   {!r.success && r.error && (
-                    <span className="shrink-0 text-[hsl(var(--color-danger))]">
+                    <span className="min-w-0 break-words text-[hsl(var(--color-danger))]">
                       · {r.error}
                     </span>
                   )}
                 </li>
               ))}
-              {exportRun.results.length > 12 && (
-                <li className="t-meta text-[11px]">
-                  +{exportRun.results.length - 12}
-                </li>
-              )}
             </ul>
             {hasResults && !exporting && (
               <div className="mt-3 flex flex-wrap items-center gap-2">
+                {canRetry && <Button variant="secondary" size="sm" onClick={retryFailed}>{t("export.retryFailed")}</Button>}
                 <Button variant="ghost" size="sm" onClick={clearExportRun}>
                   {t("export.clearResults")}
                 </Button>
@@ -414,7 +445,7 @@ export const OutputPage: React.FC = () => {
                     variant="secondary"
                     size="sm"
                     onClick={() => {
-                      revealInOs(config.outputDir).catch((e) =>
+                      revealInOs(useLumarkStore.getState().exportSnapshot?.exportConfig.outputDir ?? config.outputDir).catch((e) =>
                         console.error("reveal failed:", e)
                       );
                     }}

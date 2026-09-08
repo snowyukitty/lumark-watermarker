@@ -91,7 +91,7 @@ const ColorField: React.FC<ColorFieldProps> = ({ label, value, onChange, onCanva
             type="color"
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            className="absolute inset-0 cursor-pointer opacity-0"
+            className="absolute inset-0 h-full w-full min-w-0 cursor-pointer opacity-0"
             aria-label={label}
           />
         </label>

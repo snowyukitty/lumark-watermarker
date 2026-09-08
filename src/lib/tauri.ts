@@ -137,6 +137,8 @@ export interface WatermarkImageBytes {
   rgba: number[];
   width: number;
   height: number;
+  originalWidth: number;
+  originalHeight: number;
 }
 
 /**
@@ -184,20 +186,25 @@ export async function clearCache(): Promise<number> {
  * buffer at the given format and quality. Returns bytes.
  */
 export async function estimateFileSize(
-  imagePath: string,
-  format: string,
-  quality: number
+  imagePath: string, visibleConfig: VisibleWatermarkConfig,
+  imageWatermarkConfig: ImageWatermarkConfig, imageWatermarkPath: string | null,
+  invisibleConfig: InvisibleWatermarkConfig, exportConfig: ExportConfig,
 ): Promise<number> {
   return invoke<number>("estimate_file_size", {
-    imagePath,
-    format,
-    quality,
+    imagePath, visibleConfig, imageWatermarkConfig, imageWatermarkPath, invisibleConfig, exportConfig,
   });
+}
+
+export interface PlannedOutput { sourcePath: string; outputPath: string }
+export async function planExport(imagePaths: string[], exportConfig: ExportConfig, invisibleConfig: InvisibleWatermarkConfig): Promise<PlannedOutput[]> {
+  return invoke("plan_export", { imagePaths, exportConfig, invisibleConfig });
 }
 
 // --- Watermark profiles ---
 
 export interface WatermarkProfile {
+  version: number;
+  logoPath: string;
   name: string;
   visibleConfig: VisibleWatermarkConfig;
   imageWatermarkConfig: ImageWatermarkConfig;

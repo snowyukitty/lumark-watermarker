@@ -350,6 +350,7 @@ pub fn render(
     font: &FontVec,
     bold_font: Option<&FontVec>,
 ) -> Result<RgbaImage, String> {
+    crate::validation::visible(config)?;
     let mut canvas: RgbaImage = source.to_rgba8();
 
     if config.visible_mark_text.trim().is_empty() {
@@ -371,6 +372,13 @@ pub fn render(
     // the regular (and we'll synthesize bold below).
     let measure_font: &FontVec = bold_font.unwrap_or(font);
     let (text_w, text_h, line_h) = measure_block(measure_font, scale, &config.visible_mark_text);
+    let side = text_w as u64 + text_h as u64 + 256;
+    if side.saturating_mul(side) > 64_000_000 {
+        return Err(
+            "Watermark render buffer exceeds 64 megapixels. Reduce text length or font size."
+                .into(),
+        );
+    }
 
     let (origin_x, origin_y) = compute_position(
         img_w,
@@ -436,60 +444,53 @@ pub fn render(
     // stroke surrounds the glyph shapes evenly. Result is a single
     // composite buffer that the existing rotation/blit path treats
     // exactly like the old fill-only buffer (just bigger).
-    let (text_buf, content_offset_x, content_offset_y) =
-        if stroke_eff > 0 && stroke_alpha > 0 {
-            let s = stroke_eff as i32;
-            let stroke_color = parse_hex_color(&config.stroke_color);
-            let comp_w = (fill_buf.width() as i32 + 2 * s) as u32;
-            let comp_h = (fill_buf.height() as i32 + 2 * s) as u32;
-            let mut stroke_layer =
-                RgbaImage::from_pixel(comp_w, comp_h, Rgba([0, 0, 0, 0]));
+    let (text_buf, content_offset_x, content_offset_y) = if stroke_eff > 0 && stroke_alpha > 0 {
+        let s = stroke_eff as i32;
+        let stroke_color = parse_hex_color(&config.stroke_color);
+        let comp_w = (fill_buf.width() as i32 + 2 * s) as u32;
+        let comp_h = (fill_buf.height() as i32 + 2 * s) as u32;
+        let mut stroke_layer = RgbaImage::from_pixel(comp_w, comp_h, Rgba([0, 0, 0, 0]));
 
-            // Draw the text at every offset in the [-s, +s] square
-            // ring (excluding the centre, which the fill covers). The
-            // square outline is cheaper than a true round outline and
-            // visually indistinguishable at typical sizes (1-8 px).
-            // Stroke uses single-pass (no synthetic bold) so the
-            // outline stays crisp; the fill on top still uses
-            // synthetic/real bold as the user configured.
-            let stroke_draw_font = bold_font.unwrap_or(font);
-            for dy in -s..=s {
-                for dx in -s..=s {
-                    if dx == 0 && dy == 0 {
-                        continue;
-                    }
-                    draw_lines_onto(
-                        &mut stroke_layer,
-                        stroke_draw_font,
-                        scale,
-                        Rgba([
-                            stroke_color.0[0],
-                            stroke_color.0[1],
-                            stroke_color.0[2],
-                            255,
-                        ]),
-                        &config.visible_mark_text,
-                        line_h,
-                        s + dx,
-                        s + dy,
-                        text_w,
-                        config.position,
-                    );
+        // Draw the text at every offset in the [-s, +s] square
+        // ring (excluding the centre, which the fill covers). The
+        // square outline is cheaper than a true round outline and
+        // visually indistinguishable at typical sizes (1-8 px).
+        // Stroke uses single-pass (no synthetic bold) so the
+        // outline stays crisp; the fill on top still uses
+        // synthetic/real bold as the user configured.
+        let stroke_draw_font = bold_font.unwrap_or(font);
+        for dy in -s..=s {
+            for dx in -s..=s {
+                if dx == 0 && dy == 0 {
+                    continue;
+                }
+                draw_lines_onto(
+                    &mut stroke_layer,
+                    stroke_draw_font,
+                    scale,
+                    Rgba([stroke_color.0[0], stroke_color.0[1], stroke_color.0[2], 255]),
+                    &config.visible_mark_text,
+                    line_h,
+                    s + dx,
+                    s + dy,
+                    text_w,
+                    config.position,
+                );
+            }
+        }
+        if stroke_alpha < 255 {
+            for px in stroke_layer.pixels_mut() {
+                if px.0[3] > 0 {
+                    let scaled = (px.0[3] as u32 * stroke_alpha as u32) / 255;
+                    px.0[3] = scaled as u8;
                 }
             }
-            if stroke_alpha < 255 {
-                for px in stroke_layer.pixels_mut() {
-                    if px.0[3] > 0 {
-                        let scaled = (px.0[3] as u32 * stroke_alpha as u32) / 255;
-                        px.0[3] = scaled as u8;
-                    }
-                }
-            }
-            overlay(&mut stroke_layer, &fill_buf, s as i64, s as i64);
-            (stroke_layer, s, s)
-        } else {
-            (fill_buf, 0, 0)
-        };
+        }
+        overlay(&mut stroke_layer, &fill_buf, s as i64, s as i64);
+        (stroke_layer, s, s)
+    } else {
+        (fill_buf, 0, 0)
+    };
 
     // Build the final stamp (with optional rotation applied).
     let stamp = if config.rotation.abs() > 0.05 {
@@ -511,7 +512,8 @@ pub fn render(
 
     if config.tile.enabled {
         // Tile mode: repeat the stamp across the entire canvas.
-        let spacing = scale_to_image(config.tile.spacing, img_w, img_h).max(stamp.width().max(stamp.height()));
+        let spacing = scale_to_image(config.tile.spacing, img_w, img_h)
+            .max(stamp.width().max(stamp.height()));
         let sw = stamp.width() as i32;
         let sh = stamp.height() as i32;
         let sp = spacing as i32;
@@ -1200,11 +1202,8 @@ mod tests {
         // text's row. Both renders share the same source colour, so
         // any non-source pixel is watermark-related.
         let font = crate::fonts::Fonts::load().unwrap().latin;
-        let img = DynamicImage::ImageRgba8(RgbaImage::from_pixel(
-            1200,
-            800,
-            Rgba([200, 200, 200, 255]),
-        ));
+        let img =
+            DynamicImage::ImageRgba8(RgbaImage::from_pixel(1200, 800, Rgba([200, 200, 200, 255])));
 
         let cfg_no_stroke = VisibleConfig {
             visible_mark_text: "AA".to_string(),
@@ -1248,11 +1247,8 @@ mod tests {
         // Fill black, stroke red — there must be red pixels in the
         // output that didn't exist without a stroke.
         let font = crate::fonts::Fonts::load().unwrap().latin;
-        let img = DynamicImage::ImageRgba8(RgbaImage::from_pixel(
-            600,
-            400,
-            Rgba([255, 255, 255, 255]),
-        ));
+        let img =
+            DynamicImage::ImageRgba8(RgbaImage::from_pixel(600, 400, Rgba([255, 255, 255, 255])));
         let cfg = VisibleConfig {
             visible_mark_text: "B".to_string(),
             font_size: 64,
@@ -1283,11 +1279,8 @@ mod tests {
         // the painted glyph centre should land in those quadrants
         // respectively.
         let font = crate::fonts::Fonts::load().unwrap().latin;
-        let img = DynamicImage::ImageRgba8(RgbaImage::from_pixel(
-            800,
-            600,
-            Rgba([255, 255, 255, 255]),
-        ));
+        let img =
+            DynamicImage::ImageRgba8(RgbaImage::from_pixel(800, 600, Rgba([255, 255, 255, 255])));
         let cfg_tl = VisibleConfig {
             visible_mark_text: "X".to_string(),
             font_size: 48,
@@ -1323,8 +1316,14 @@ mod tests {
         let (cx_br, cy_br) = centroid(&img_br);
         // (0.1 * 800, 0.1 * 600) = (80, 60). Allow some slack for
         // glyph footprint vs centroid.
-        assert!(cx_tl < 200.0 && cy_tl < 200.0, "TL centroid {cx_tl},{cy_tl}");
-        assert!(cx_br > 600.0 && cy_br > 400.0, "BR centroid {cx_br},{cy_br}");
+        assert!(
+            cx_tl < 200.0 && cy_tl < 200.0,
+            "TL centroid {cx_tl},{cy_tl}"
+        );
+        assert!(
+            cx_br > 600.0 && cy_br > 400.0,
+            "BR centroid {cx_br},{cy_br}"
+        );
     }
 
     #[test]
@@ -1350,10 +1349,7 @@ mod tests {
 
         // Count non-white pixels. Tile mode should produce
         // significantly more watermark coverage than a single stamp.
-        let wm_pixels: u32 = out
-            .pixels()
-            .filter(|p| p.0 != [255, 255, 255, 255])
-            .count() as u32;
+        let wm_pixels: u32 = out.pixels().filter(|p| p.0 != [255, 255, 255, 255]).count() as u32;
 
         // With spacing 150 on an 800x600 image, we expect many tiles.
         // A single "SAMPLE" at font 24 is roughly 100x20 px — single

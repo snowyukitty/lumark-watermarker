@@ -4,6 +4,7 @@ pub mod estimate;
 pub mod extract;
 pub mod fonts;
 pub mod images;
+pub mod plan;
 pub mod preset_previews;
 pub mod profiles;
 pub mod reveal;

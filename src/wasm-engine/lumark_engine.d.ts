@@ -70,6 +70,8 @@ export function set_latin_bold_font(bytes: Uint8Array): void;
  */
 export function set_watermark_image(rgba_bytes: Uint8Array, width: number, height: number): void;
 
+export function set_watermark_image_with_dimensions(rgba_bytes: Uint8Array, width: number, height: number, original_width: number, original_height: number): void;
+
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
@@ -81,6 +83,7 @@ export interface InitOutput {
     readonly render_watermark_v2: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number, number];
     readonly set_latin_bold_font: (a: number, b: number) => [number, number];
     readonly set_watermark_image: (a: number, b: number, c: number, d: number) => [number, number];
+    readonly set_watermark_image_with_dimensions: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;

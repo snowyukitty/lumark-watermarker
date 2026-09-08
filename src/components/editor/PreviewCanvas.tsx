@@ -8,6 +8,7 @@ import React, {
 } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { useLumarkStore } from "../../lib/store";
+import { usePreviewAssets } from "../../lib/previewAssets";
 import {
   ensureEngineReady,
   renderWatermarkInWasm,
@@ -161,6 +162,10 @@ export const PreviewCanvas: React.FC = () => {
   const globalConfig = useLumarkStore((s) => s.visibleConfig);
   const imageOverrides = useLumarkStore((s) => s.imageOverrides);
   const imageWmConfig = useLumarkStore((s) => s.imageWatermarkConfig);
+  const logoPath = useLumarkStore((s) => s.logoPath);
+  const asset = usePreviewAssets();
+  const logoPending = imageWmConfig.enabled && (asset.path !== logoPath || asset.status === "loading");
+  const logoError = imageWmConfig.enabled && !logoPending && asset.status !== "ready";
   const setGlobalConfig = useLumarkStore((s) => s.setVisibleConfig);
   const setImageOverride = useLumarkStore((s) => s.setImageOverride);
 
@@ -476,15 +481,14 @@ export const PreviewCanvas: React.FC = () => {
       : null;
 
     if (frameIdRef.current !== null) return;
-    if (!wasmReady || !renderBuffer || !canvasRef.current) return;
+    if (!wasmReady || !renderBuffer || !canvasRef.current || logoPending || logoError) return;
 
     frameIdRef.current = requestAnimationFrame(() => {
       frameIdRef.current = null;
       const inputs = renderInputsRef.current;
-      if (!inputs || !inputs.wasmReady || !canvasRef.current) return;
+      const currentAsset = usePreviewAssets.getState();
+      if (!inputs || !inputs.wasmReady || !canvasRef.current || (inputs.imageWmConfig.enabled && (currentAsset.status !== "ready" || currentAsset.path !== useLumarkStore.getState().logoPath))) return;
       const canvas = canvasRef.current;
-      canvas.width = inputs.renderBuffer.width;
-      canvas.height = inputs.renderBuffer.height;
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
@@ -501,13 +505,15 @@ export const PreviewCanvas: React.FC = () => {
           inputs.renderBuffer.width,
           inputs.renderBuffer.height
         );
+        canvas.width = inputs.renderBuffer.width;
+        canvas.height = inputs.renderBuffer.height;
         ctx.putImageData(id, 0, 0);
         setRenderError(null);
       } catch (e) {
         setRenderError(e instanceof Error ? e.message : String(e));
       }
     });
-  }, [wasmReady, renderBuffer, config, imageWmConfig]);
+  }, [wasmReady, renderBuffer, config, imageWmConfig, asset.revision, logoPending, logoError]);
 
   // Cancel any in-flight frame on unmount so we don't reach into a
   // dead canvas. Per-effect cleanup is intentionally NOT used —
@@ -625,13 +631,13 @@ export const PreviewCanvas: React.FC = () => {
     );
   }
 
-  const errorDetail = renderError ?? loadError;
+  const errorDetail = (logoError ? t("imageWm.relink") : null) ?? renderError ?? loadError;
   const showError = errorDetail !== null;
 
   return (
     <div className="region-canvas relative flex min-w-0 flex-1 flex-col overflow-hidden">
       <div className="flex min-h-0 flex-1 items-center justify-center px-8 pt-8 pb-4">
-        {showError ? (
+        {showError && (
           <div className="flex max-w-[420px] flex-col items-center gap-3 rounded-[var(--r-5)] border border-[hsl(var(--color-hairline))] bg-[hsl(var(--color-surface))] px-6 py-7 text-center shadow-[var(--depth-2)]">
             <div className="flex h-10 w-10 items-center justify-center rounded-[var(--r-4)] bg-[hsl(var(--color-surface-2))] text-[hsl(var(--color-text-3))]">
               <ImageOff size={18} strokeWidth={1.6} />
@@ -648,8 +654,9 @@ export const PreviewCanvas: React.FC = () => {
               )}
             </div>
           </div>
-        ) : renderBuffer ? (
-          <div className="relative inline-block max-h-full max-w-full overflow-hidden rounded-[var(--r-5)] bg-[hsl(var(--color-surface))] shadow-[0_8px_30px_hsl(0_0%_0%/0.12),0_2px_8px_hsl(0_0%_0%/0.08)] anim-canvas-fade">
+        )}
+        {renderBuffer ? (
+          <div style={{ display: showError ? "none" : undefined }} className="relative inline-block max-h-full max-w-full overflow-hidden rounded-[var(--r-5)] bg-[hsl(var(--color-surface))] shadow-[0_8px_30px_hsl(0_0%_0%/0.12),0_2px_8px_hsl(0_0%_0%/0.08)] anim-canvas-fade">
             <div
               className="relative checkerboard"
               onMouseEnter={() => setHovering(true)}
@@ -682,7 +689,7 @@ export const PreviewCanvas: React.FC = () => {
               />
             </div>
           </div>
-        ) : (
+        ) : !showError ? (
           // First-time setup: WASM engine still booting and/or
           // the source preview is decoding. Subtle skeleton so
           // the canvas area doesn't look empty; the user sees
@@ -697,9 +704,10 @@ export const PreviewCanvas: React.FC = () => {
               </span>
             </div>
           </div>
-        )}
+        ) : null}
       </div>
 
+      {logoPending && <p role="status" className="t-meta px-6">{t("preview.preparing")}</p>}
       <div className="flex shrink-0 items-center justify-between gap-3 px-6 pb-4 pt-1">
         <p className="t-meta min-w-0 truncate text-[11.5px] font-medium text-[hsl(var(--color-text-2))]">
           {selectedImage.name}

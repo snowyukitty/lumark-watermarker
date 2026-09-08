@@ -18,7 +18,7 @@
 use ab_glyph::FontVec;
 use image::{DynamicImage, RgbaImage};
 use lumark_engine::fonts::Fonts;
-use lumark_engine::image_overlay::{render_image_overlay, ImageWatermarkConfig};
+use lumark_engine::image_overlay::{render_image_overlay_with_dimensions, ImageWatermarkConfig};
 use lumark_engine::visible::{compute_watermark_bbox, render};
 use lumark_engine::VisibleConfig;
 use std::cell::RefCell;
@@ -26,7 +26,7 @@ use wasm_bindgen::prelude::*;
 
 thread_local! {
     static FONTS: RefCell<Option<Fonts>> = RefCell::new(None);
-    static WATERMARK_IMAGE: RefCell<Option<RgbaImage>> = RefCell::new(None);
+    static WATERMARK_IMAGE: RefCell<Option<(RgbaImage, (u32, u32))>> = RefCell::new(None);
 }
 
 fn with_fonts<F, R>(f: F) -> Result<R, String>
@@ -139,11 +139,7 @@ pub fn init_fonts() -> Result<(), JsValue> {
 /// Returns a JSON string `{"x":…,"y":…,"w":…,"h":…}` or `null`
 /// for tile mode / empty text.
 #[wasm_bindgen]
-pub fn compute_bbox(
-    image_w: u32,
-    image_h: u32,
-    config_json: &str,
-) -> Result<JsValue, JsValue> {
+pub fn compute_bbox(image_w: u32, image_h: u32, config_json: &str) -> Result<JsValue, JsValue> {
     let config: VisibleConfig = serde_json::from_str(config_json)
         .map_err(|e| JsValue::from_str(&format!("Invalid config JSON: {e}")))?;
 
@@ -170,11 +166,21 @@ pub fn compute_bbox(
 /// here. The image is reused across `render_watermark_v2` calls
 /// until replaced or cleared.
 #[wasm_bindgen]
-pub fn set_watermark_image(
+pub fn set_watermark_image(rgba_bytes: &[u8], width: u32, height: u32) -> Result<(), JsValue> {
+    set_watermark_image_with_dimensions(rgba_bytes, width, height, width, height)
+}
+
+#[wasm_bindgen]
+pub fn set_watermark_image_with_dimensions(
     rgba_bytes: &[u8],
     width: u32,
     height: u32,
+    original_width: u32,
+    original_height: u32,
 ) -> Result<(), JsValue> {
+    if original_width == 0 || original_height == 0 {
+        return Err(JsValue::from_str("Overlay dimensions must be positive"));
+    }
     let expected = (width as usize)
         .checked_mul(height as usize)
         .and_then(|n| n.checked_mul(4))
@@ -190,7 +196,8 @@ pub fn set_watermark_image(
     }
     let img = RgbaImage::from_raw(width, height, rgba_bytes.to_vec())
         .ok_or_else(|| JsValue::from_str("Could not construct RgbaImage for overlay"))?;
-    WATERMARK_IMAGE.with(|cell| *cell.borrow_mut() = Some(img));
+    WATERMARK_IMAGE
+        .with(|cell| *cell.borrow_mut() = Some((img, (original_width, original_height))));
     Ok(())
 }
 
@@ -231,14 +238,14 @@ pub fn render_watermark_v2(
     let visible_config: VisibleConfig = serde_json::from_str(visible_config_json)
         .map_err(|e| JsValue::from_str(&format!("Invalid visible config JSON: {e}")))?;
 
-    let image_wm_config: Option<ImageWatermarkConfig> = if image_wm_config_json.is_empty() {
-        None
-    } else {
-        Some(
-            serde_json::from_str(image_wm_config_json)
-                .map_err(|e| JsValue::from_str(&format!("Invalid image watermark config JSON: {e}")))?,
-        )
-    };
+    let image_wm_config: Option<ImageWatermarkConfig> =
+        if image_wm_config_json.is_empty() {
+            None
+        } else {
+            Some(serde_json::from_str(image_wm_config_json).map_err(|e| {
+                JsValue::from_str(&format!("Invalid image watermark config JSON: {e}"))
+            })?)
+        };
 
     let buf = RgbaImage::from_raw(width, height, source_rgba.to_vec())
         .ok_or_else(|| JsValue::from_str("Could not construct RgbaImage from buffer"))?;
@@ -250,10 +257,13 @@ pub fn render_watermark_v2(
     if let Some(ref iw_cfg) = image_wm_config {
         if iw_cfg.enabled {
             WATERMARK_IMAGE.with(|cell| {
-                if let Some(ref overlay) = *cell.borrow() {
-                    let _ = render_image_overlay(&mut canvas, overlay, iw_cfg);
-                }
-            });
+                let slot = cell.borrow();
+                let (overlay, dimensions) = slot
+                    .as_ref()
+                    .ok_or_else(|| JsValue::from_str("Logo is not ready"))?;
+                render_image_overlay_with_dimensions(&mut canvas, overlay, *dimensions, iw_cfg)
+                    .map_err(|e| JsValue::from_str(&e))
+            })?;
         }
     }
 

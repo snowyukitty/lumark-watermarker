@@ -34,6 +34,8 @@ import type {
 import type { BatchProgress } from "./tauri";
 import { BUILT_IN_PRESETS } from "./presets";
 import { getDefaultTokenValues } from "./tokens";
+import { validateProfile } from "./profileValidation";
+import type { ExportSnapshot } from "./exportQueue";
 
 /** localStorage key. Bump when the persisted shape changes incompatibly.
  *  Exported so the runtime error boundary can clear the same slot that
@@ -116,8 +118,12 @@ function asString(value: unknown, fallback: string): string {
   return typeof value === "string" ? value : fallback;
 }
 
-function asNumber(value: unknown, fallback: number): number {
-  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+function asNumber(value: unknown, fallback: number, min = 0, max = 100, integer = true): number {
+  return typeof value === "number" && Number.isFinite(value) && value >= min && value <= max && (!integer || Number.isInteger(value)) ? value : fallback;
+}
+
+function asColor(value: unknown, fallback: string): string {
+  return typeof value === "string" && /^#?(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value) ? value : fallback;
 }
 
 function asBoolean(value: unknown, fallback: boolean): boolean {
@@ -133,8 +139,8 @@ function sanitizePosition(value: unknown, fallback: WatermarkPosition): Watermar
   }
   if (isRecord(value) && isRecord(value.custom)) {
     const { x, y } = value.custom;
-    if (typeof x === "number" && Number.isFinite(x) &&
-        typeof y === "number" && Number.isFinite(y)) {
+    if (typeof x === "number" && Number.isFinite(x) && Math.abs(x) <= 10 &&
+        typeof y === "number" && Number.isFinite(y) && Math.abs(y) <= 10) {
       return { custom: { x, y } };
     }
   }
@@ -153,17 +159,17 @@ function sanitizeVisibleConfig(value: unknown): VisibleWatermarkConfig {
     ...merged,
     visibleMarkText: asString(raw.visibleMarkText, defaultVisibleConfig.visibleMarkText),
     position: sanitizePosition(raw.position, defaultVisibleConfig.position),
-    fontSize: asNumber(raw.fontSize, defaultVisibleConfig.fontSize),
-    color: asString(raw.color, defaultVisibleConfig.color),
+    fontSize: asNumber(raw.fontSize, defaultVisibleConfig.fontSize, 1, 1000),
+    color: asColor(raw.color, defaultVisibleConfig.color),
     opacity: asNumber(raw.opacity, defaultVisibleConfig.opacity),
-    rotation: asNumber(raw.rotation, defaultVisibleConfig.rotation),
-    margin: asNumber(raw.margin, defaultVisibleConfig.margin),
-    strokeWidth: asNumber(raw.strokeWidth, defaultVisibleConfig.strokeWidth),
-    strokeColor: asString(raw.strokeColor, defaultVisibleConfig.strokeColor),
+    rotation: asNumber(raw.rotation, defaultVisibleConfig.rotation, -180, 180, false),
+    margin: asNumber(raw.margin, defaultVisibleConfig.margin, 0, 1000),
+    strokeWidth: asNumber(raw.strokeWidth, defaultVisibleConfig.strokeWidth, 0, 8),
+    strokeColor: asColor(raw.strokeColor, defaultVisibleConfig.strokeColor),
     strokeOpacity: asNumber(raw.strokeOpacity, defaultVisibleConfig.strokeOpacity),
     tile: {
       enabled: asBoolean(rawTile.enabled, defaultVisibleConfig.tile.enabled),
-      spacing: asNumber(rawTile.spacing, defaultVisibleConfig.tile.spacing),
+      spacing: asNumber(rawTile.spacing, defaultVisibleConfig.tile.spacing, 10, 2000),
     },
   };
 }
@@ -175,8 +181,8 @@ function sanitizeImageWatermarkConfig(value: unknown): ImageWatermarkConfig {
     enabled: asBoolean(raw.enabled, defaultImageWatermarkConfig.enabled),
     position: sanitizePosition(raw.position, defaultImageWatermarkConfig.position),
     opacity: asNumber(raw.opacity, defaultImageWatermarkConfig.opacity),
-    scale: asNumber(raw.scale, defaultImageWatermarkConfig.scale),
-    margin: asNumber(raw.margin, defaultImageWatermarkConfig.margin),
+    scale: asNumber(raw.scale, defaultImageWatermarkConfig.scale, 1, 500),
+    margin: asNumber(raw.margin, defaultImageWatermarkConfig.margin, 0, 1000),
   };
 }
 
@@ -289,6 +295,9 @@ function mergePersistedState(
 
 // --- Store Interface ---
 interface LumarkStore {
+  exportSnapshot: ExportSnapshot | null;
+  cancelRequested: boolean;
+  applyProfile: (profile: unknown) => void;
   // Images
   images: ImageItem[];
   selectedImagePath: string | null;
@@ -427,6 +436,19 @@ type PersistedSlice = Pick<
 export const useLumarkStore = create<LumarkStore>()(
   persist(
     (set) => ({
+      exportSnapshot: null,
+      cancelRequested: false,
+      applyProfile: (raw) => {
+        const profile = validateProfile(raw);
+        set({
+          visibleConfig: sanitizeVisibleConfig(profile.visibleConfig),
+          imageWatermarkConfig: sanitizeImageWatermarkConfig(profile.imageWatermarkConfig),
+          invisibleConfig: sanitizeInvisibleConfig(profile.invisibleConfig),
+          tokenValues: sanitizeTokenValues(profile.tokenValues),
+          logoPath: profile.logoPath,
+          imageOverrides: {},
+        });
+      },
       // --- Images (transient) ---
       images: [],
       selectedImagePath: null,
@@ -625,6 +647,7 @@ export const useLumarkStore = create<LumarkStore>()(
         })),
       clearExportRun: () =>
         set({
+          exportSnapshot: null, cancelRequested: false,
           exportRun: { active: false, progress: null, results: [], error: null },
         }),
 

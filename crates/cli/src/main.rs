@@ -133,7 +133,10 @@ fn main() {
 
     let has_overlay = cli.overlay.is_some();
     let has_text = cli.text.as_ref().map_or(false, |t| !t.trim().is_empty());
-    let has_hidden = cli.hidden_text.as_ref().map_or(false, |t| !t.trim().is_empty());
+    let has_hidden = cli
+        .hidden_text
+        .as_ref()
+        .map_or(false, |t| !t.trim().is_empty());
 
     if !has_overlay && !has_text && !has_hidden {
         eprintln!("error: provide --overlay, --text, and/or --hidden-text");
@@ -149,9 +152,15 @@ fn main() {
     };
 
     // Hidden text forces PNG — LSB data is destroyed by lossy encoding.
-    let effective_format = if has_hidden { OutputFormat::Png } else { format };
+    let effective_format = if has_hidden {
+        OutputFormat::Png
+    } else {
+        format
+    };
     if has_hidden && format != OutputFormat::Png {
-        eprintln!("note: --hidden-text forces PNG output (LSB data is destroyed by lossy encoding)");
+        eprintln!(
+            "note: --hidden-text forces PNG output (LSB data is destroyed by lossy encoding)"
+        );
     }
 
     if let Err(e) = std::fs::create_dir_all(&cli.output) {
@@ -278,19 +287,21 @@ fn main() {
         }
 
         // Step 4: encode
-        let out_path =
-            match build_output_path(Path::new(input), &export_config, effective_format) {
-                Ok(p) => p,
-                Err(e) => {
-                    eprintln!("FAIL path ({e})");
-                    continue;
-                }
-            };
+        let out_path = match build_output_path(Path::new(input), &export_config, effective_format) {
+            Ok(p) => p,
+            Err(e) => {
+                eprintln!("FAIL path ({e})");
+                continue;
+            }
+        };
 
-        if let Err(e) = encode_to_path(&rendered, &out_path, effective_format, cli.quality) {
-            eprintln!("FAIL encode ({e})");
-            continue;
-        }
+        let out_path = match encode_to_path(&rendered, &out_path, effective_format, cli.quality) {
+            Ok(path) => path,
+            Err(e) => {
+                eprintln!("FAIL encode ({e})");
+                continue;
+            }
+        };
 
         eprintln!("OK → {}", out_path.display());
         ok += 1;

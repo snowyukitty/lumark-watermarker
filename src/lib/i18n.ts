@@ -215,7 +215,6 @@ const en: Dict = {
     "Load images in the workspace to see what will be exported.",
   "output.readyQueued":
     "{count} {imageWord} queued · {format} · {filename}",
-  "output.sizeEstimate": "Estimated ~{size} per image",
   "output.formatPng": "PNG",
   "output.formatJpg": "JPG",
   "output.formatWebp": "WebP",
@@ -339,6 +338,15 @@ const en: Dict = {
 
   // Drag-drop folder support
   "empty.dragHintFolder": "…or drag images or folders anywhere into this window",
+  "export.snapshotHint": "This run keeps its starting settings. Changes apply to the next run.",
+  "export.cancel": "Cancel after this image",
+  "export.cancelling": "Stopping…",
+  "export.cancelled": "Cancelled. Completed files are kept.",
+  "export.retryFailed": "Retry unfinished",
+  "output.plan": "Proposed filenames",
+  "output.keepBoth": "Existing files are kept. Names may receive a numbered suffix at export.",
+  "imageWm.relink": "Logo unavailable. Choose the logo again to relink it.",
+  "output.sizeEstimate": "Estimated {size} for {name} with current watermark settings",
 };
 
 const ja: Dict = {
@@ -552,7 +560,6 @@ const ja: Dict = {
     "ワークスペースに画像を読み込むと、書き出される内容が表示されます。",
   "output.readyQueued":
     "{count}{imageWord} を準備 · {format} · {filename}",
-  "output.sizeEstimate": "推定 〜{size} / 画像",
   "output.formatPng": "PNG",
   "output.formatJpg": "JPG",
   "output.formatWebp": "WebP",
@@ -673,6 +680,15 @@ const ja: Dict = {
   "settings.licensesShow": "ライセンスを表示",
   "settings.licensesHide": "ライセンスを隠す",
   "empty.dragHintFolder": "…または���ィンドウの任意���場所に画像やフォルダをドラッグ",
+  "export.snapshotHint": "この処理は開始時の設定を使います。変更は次の処理に適用されます。",
+  "export.cancel": "この画像の後にキャンセル",
+  "export.cancelling": "停止中…",
+  "export.cancelled": "キャンセルしました。完了したファイルは保持されます。",
+  "export.retryFailed": "未完了を再試行",
+  "output.plan": "出力予定のファイル名",
+  "output.keepBoth": "既存のファイルは保持されます。書き出し時に連番が付く場合があります。",
+  "imageWm.relink": "ロゴを読み込めません。ロゴを再選択してください。",
+  "output.sizeEstimate": "現在の透かし設定で {name} は約 {size}",
 };
 
 const zhTW: Dict = {
@@ -881,7 +897,6 @@ const zhTW: Dict = {
     "請先在工作區載入圖片,以查看將會匯出的內容。",
   "output.readyQueued":
     "已準備 {count} {imageWord} · {format} · {filename}",
-  "output.sizeEstimate": "預估每張約 {size}",
   "output.formatPng": "PNG",
   "output.formatJpg": "JPG",
   "output.formatWebp": "WebP",
@@ -1000,6 +1015,15 @@ const zhTW: Dict = {
   "settings.licensesShow": "顯示授權條款",
   "settings.licensesHide": "隱藏授權條款",
   "empty.dragHintFolder": "…或者直接把圖片或資料夾拖到視窗任何地方",
+  "export.snapshotHint": "本次輸出使用開始時的設定；編輯會套用到下一次輸出。",
+  "export.cancel": "這張完成後取消",
+  "export.cancelling": "正在停止…",
+  "export.cancelled": "已取消，完成的檔案已保留。",
+  "export.retryFailed": "重試未完成項目",
+  "output.plan": "預計輸出檔名",
+  "output.keepBoth": "保留既有檔案；匯出時可能在檔名後加入流水號。",
+  "imageWm.relink": "無法載入 Logo，請重新選擇檔案以連結。",
+  "output.sizeEstimate": "依目前浮水印設定，{name} 預估為 {size}",
 };
 
 const zhCN: Dict = {
@@ -1208,7 +1232,6 @@ const zhCN: Dict = {
     "请先在工作区载入图片,以查看将会导出的内容。",
   "output.readyQueued":
     "已准备 {count} {imageWord} · {format} · {filename}",
-  "output.sizeEstimate": "预估每张约 {size}",
   "output.formatPng": "PNG",
   "output.formatJpg": "JPG",
   "output.formatWebp": "WebP",
@@ -1328,6 +1351,15 @@ const zhCN: Dict = {
   "settings.licensesShow": "显示许可证",
   "settings.licensesHide": "隐藏许可证",
   "empty.dragHintFolder": "…或者直接把图片或文件夹拖到窗口任何位置",
+  "export.snapshotHint": "本次导出使用开始时的设置；编辑会应用到下一次导出。",
+  "export.cancel": "这张完成后取消",
+  "export.cancelling": "正在停止…",
+  "export.cancelled": "已取消，完成的文件已保留。",
+  "export.retryFailed": "重试未完成项目",
+  "output.plan": "预计输出文件名",
+  "output.keepBoth": "保留已有文件；导出时可能在文件名后加入序号。",
+  "imageWm.relink": "无法加载 Logo，请重新选择文件以链接。",
+  "output.sizeEstimate": "按当前水印设置，{name} 预计为 {size}",
 };
 
 const dictionaries: Record<LanguageCode, Dict> = {

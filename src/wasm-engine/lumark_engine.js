@@ -142,6 +142,22 @@ export function set_watermark_image(rgba_bytes, width, height) {
         throw takeFromExternrefTable0(ret[0]);
     }
 }
+
+/**
+ * @param {Uint8Array} rgba_bytes
+ * @param {number} width
+ * @param {number} height
+ * @param {number} original_width
+ * @param {number} original_height
+ */
+export function set_watermark_image_with_dimensions(rgba_bytes, width, height, original_width, original_height) {
+    const ptr0 = passArray8ToWasm0(rgba_bytes, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.set_watermark_image_with_dimensions(ptr0, len0, width, height, original_width, original_height);
+    if (ret[1]) {
+        throw takeFromExternrefTable0(ret[0]);
+    }
+}
 function __wbg_get_imports() {
     const import0 = {
         __proto__: null,

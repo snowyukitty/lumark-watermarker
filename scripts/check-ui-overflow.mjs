@@ -1,7 +1,8 @@
+import { fixtureNativeBridge, loadedFixture, checkLoadedInteractions } from "./ui-fixture.mjs";
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, dirname } from "node:path";
+import { join, dirname, resolve, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { createServer } from "node:net";
@@ -15,26 +16,26 @@ const forceTheme = process.env.LUMARK_FORCE_THEME;
 const screenshotSet = process.env.LUMARK_SCREENSHOT_SET;
 
 const viewports = [
+  { width: 960, height: 600 },
   { width: 1280, height: 800 },
   { width: 1440, height: 900 },
 ];
 
 const screens = [
-  { name: "workspace-visible", action: "document.querySelector('button[title=\"Workspace\"]')?.click();" },
-  {
-    name: "workspace-hidden",
-    action:
-      "document.querySelector('button[title=\"Workspace\"]')?.click(); Array.from(document.querySelectorAll('button')).find((button) => button.textContent?.includes('Hidden'))?.click();",
-  },
-  {
-    name: "workspace-export",
-    action:
-      "document.querySelector('button[title=\"Workspace\"]')?.click(); Array.from(document.querySelectorAll('button')).find((button) => button.textContent?.includes('Export'))?.click();",
-  },
-  { name: "presets", action: "document.querySelector('button[title=\"Presets\"]')?.click();" },
-  { name: "output", action: "document.querySelector('button[title=\"Output\"]')?.click();" },
-  { name: "settings", action: "document.querySelector('button[title=\"Settings\"]')?.click();" },
+  { name: "workspace-visible", panel: "Workspace" },
+  { name: "workspace-hidden", panel: "Workspace", expand: "Hidden mark", loaded: true },
+  { name: "presets", panel: "Presets" },
+  { name: "output", panel: "Output" },
+  { name: "settings", panel: "Settings" },
+  { name: "workspace-loaded", panel: "Workspace", loaded: true },
+  { name: "output-loaded", panel: "Output", loaded: true },
 ];
+
+async function evaluate(cdp, expression) {
+  const result = await cdp.send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+  if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
+  return result.result.value;
+}
 
 async function getFreeTcpPort() {
   return await new Promise((resolve, reject) => {
@@ -177,7 +178,10 @@ async function evaluateOverflow(cdp, viewport, screen) {
 
   await cdp.send("Page.navigate", { url: `${appUrl}?ui-overflow=${Date.now()}` });
   await cdp.once("Page.loadEventFired").catch(() => {});
-  await delay(500);
+  for (let attempt = 0; attempt < 200; attempt++) {
+    if (await evaluate(cdp, `!!document.querySelector('button[title="Workspace"]')`)) break;
+    await delay(100);
+  }
 
   if (forceTheme === "light" || forceTheme === "dark") {
     await cdp.send("Runtime.evaluate", {
@@ -186,11 +190,38 @@ async function evaluateOverflow(cdp, viewport, screen) {
     await delay(150);
   }
 
-  await cdp.send("Runtime.evaluate", {
-    expression: screen.action,
-    awaitPromise: false,
-  });
+  if (screen.loaded) await evaluate(cdp, loadedFixture);
+  await evaluate(cdp, `(() => {
+    const button = document.querySelector('button[title="${screen.panel}"]');
+    if (!button) throw new Error('Missing navigation target: ${screen.panel}; ' + document.body.innerText.slice(0,300));
+    button.click();
+  })()`);
   await delay(350);
+  await evaluate(cdp, `(() => {
+    if (!document.querySelector('button[title="${screen.panel}"].rail-item-active')) throw new Error('Navigation did not reach ${screen.panel}');
+  })()`);
+  if (screen.expand) {
+    await evaluate(cdp, `(() => {
+      const button = [...document.querySelectorAll('button')].find(b => [...b.querySelectorAll('span')].some(s => s.textContent.trim() === '${screen.expand}'));
+      if (!button) throw new Error('Missing section: ${screen.expand}');
+      button.click();
+    })()`);
+    await delay(200);
+  }
+  if (screen.name === "workspace-loaded") {
+    await delay(900);
+    await evaluate(cdp, `(() => {
+      const canvas = document.querySelector('canvas[title]');
+      if (!canvas || canvas.width !== 640) throw new Error('Loaded editor did not render');
+      const pixels = canvas.getContext('2d').getImageData(0,0,640,420).data;
+      if (!pixels.some((v,i) => i % 4 !== 3 && v !== 184)) throw new Error('WASM watermark was not painted');
+      if (document.querySelectorAll('canvas').length > 40) throw new Error('Offscreen thumbnails remain mounted');
+    })()`);
+  }
+
+  if (screen.name === "workspace-loaded" && viewport.width === 1280) {
+    console.log(await evaluate(cdp, `(${checkLoadedInteractions.toString()})()`));
+  }
 
   const result = await cdp.send("Runtime.evaluate", {
     returnByValue: true,
@@ -280,6 +311,10 @@ async function stopChild(child) {
 }
 
 async function removeProfileDir(path) {
+  const target = resolve(path);
+  if (dirname(target) !== resolve(tmpdir()) || !basename(target).startsWith("lumark-ui-overflow-")) {
+    throw new Error("Refusing to remove an unexpected browser profile directory");
+  }
   for (let attempt = 0; attempt < 8; attempt += 1) {
     try {
       rmSync(path, { recursive: true, force: true });
@@ -349,8 +384,11 @@ try {
     });
     const cdp = new CdpClient(await getPageDebuggerUrl());
     await cdp.open();
+    await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: `(${fixtureNativeBridge.toString()})()` });
     await cdp.send("Page.enable");
     await cdp.send("Runtime.enable");
+    const runtimeErrors = [];
+    cdp.events.set("Runtime.exceptionThrown", [(event) => runtimeErrors.push(event.exceptionDetails.exception?.description ?? event.exceptionDetails.text)]);
 
     let total = 0;
     for (const viewport of viewports) {
@@ -368,8 +406,9 @@ try {
     }
 
     cdp.close();
+    if (runtimeErrors.length) throw new Error(runtimeErrors.join("\n"));
     if (total === 0) {
-      console.log("No horizontal text/control overflow detected at 1280x800 or 1440x900.");
+      console.log("No horizontal text/control overflow detected at 960x600, 1280x800, or 1440x900 (empty and loaded fixtures).");
     } else {
       process.exitCode = 1;
     }

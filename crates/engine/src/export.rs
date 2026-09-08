@@ -7,14 +7,13 @@
 //! Honest defaults:
 //! - WebP is **lossless-only** in this build (matches what the UI claims).
 //! - EXIF preservation is **not implemented** (also matches the UI).
-//! - The exporter never overwrites the source path. It refuses if the
-//!   computed output path would collide.
+//! - Encoding writes a temporary file, flushes and syncs it, then finalizes
+//!   without replacing an existing path. Collisions receive numbered names.
 
 use chrono::Local;
 use image::{codecs::jpeg::JpegEncoder, ImageEncoder, ImageFormat, RgbaImage};
 use serde::{Deserialize, Serialize};
-use std::fs::File;
-use std::io::{BufWriter, Write};
+use std::io::{BufWriter, Seek, Write};
 use std::path::{Path, PathBuf};
 
 /// Mirrors the frontend `OutputFormat`.
@@ -99,6 +98,13 @@ pub fn build_output_path(
     config: &ExportConfig,
     effective_format: OutputFormat,
 ) -> Result<PathBuf, String> {
+    if matches!(
+        config.filename_rule,
+        FilenameRule::PrefixOriginal | FilenameRule::OriginalSuffix
+    ) && !config.filename_custom.trim().is_empty()
+    {
+        validate_filename_component(config.filename_custom.trim())?;
+    }
     let stem = source_path
         .file_stem()
         .and_then(|s| s.to_str())
@@ -121,6 +127,7 @@ pub fn build_output_path(
         effective_format.extension(),
         &today,
     );
+    validate_filename_component(&filename)?;
 
     let dir = Path::new(&config.output_dir);
     if config.output_dir.trim().is_empty() {
@@ -143,6 +150,111 @@ pub fn build_output_path(
     }
 
     Ok(out)
+}
+
+/// Apply Windows filename rules on every platform so profiles remain portable.
+pub fn validate_filename_component(name: &str) -> Result<(), String> {
+    let base = name.split('.').next().unwrap_or("").to_ascii_uppercase();
+    let reserved = matches!(base.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || ["COM", "LPT"].iter().any(|prefix| {
+            base.strip_prefix(prefix).is_some_and(|tail| {
+                matches!(
+                    tail,
+                    "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
+                )
+            })
+        });
+    if name.is_empty()
+        || name == "."
+        || name == ".."
+        || reserved
+        || name.ends_with(['.', ' '])
+        || name.encode_utf16().count() > 240
+        || name
+            .chars()
+            .any(|c| c.is_control() || "<>:\"/\\|?*".contains(c))
+    {
+        return Err("Invalid filename: use a short filename without separators, reserved names, or special characters.".into());
+    }
+    Ok(())
+}
+
+fn numbered_path(path: &Path, index: u32) -> PathBuf {
+    if index == 0 {
+        return path.to_owned();
+    }
+    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+    let ext = path.extension().unwrap_or_default().to_string_lossy();
+    path.with_file_name(format!("{stem} ({index}).{ext}"))
+}
+
+/// Encode privately, flush and sync, then publish without replacing any path.
+/// Existing files, source aliases, directories, and links are never opened for writing.
+fn write_new_output(
+    out_path: &Path,
+    encode: impl FnOnce(&mut BufWriter<&mut std::fs::File>) -> Result<(), String>,
+) -> Result<PathBuf, String> {
+    let dir = out_path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let mut temp = tempfile::Builder::new()
+        .prefix(".lumark-")
+        .suffix(".tmp")
+        .tempfile_in(dir)
+        .map_err(|e| format!("Cannot create output temporary file: {e}"))?;
+    write_and_flush(temp.as_file_mut(), encode)?;
+    temp.as_file()
+        .sync_all()
+        .map_err(|e| format!("Output sync failed: {e}"))?;
+    for index in 0..10_000 {
+        let candidate = numbered_path(out_path, index);
+        match temp.persist_noclobber(&candidate) {
+            Ok(_) => return Ok(candidate),
+            Err(error) => {
+                // Some platforms report directories/links as PermissionDenied.
+                // The metadata probe only chooses whether to retry; no-clobber
+                // persistence, never this probe, enforces non-overwrite safety.
+                let occupied = error.error.kind() == std::io::ErrorKind::AlreadyExists
+                    || std::fs::symlink_metadata(&candidate).is_ok();
+                if !occupied {
+                    return Err(format!("Cannot finalize output: {}", error.error));
+                }
+                temp = error.file;
+            }
+        }
+    }
+    Err("Too many output filename collisions (10000). Choose another destination.".into())
+}
+
+/// Advisory names for UI preflight. Publication still enforces no-clobber later.
+pub fn suggest_output_path(
+    path: &Path,
+    reserved: &mut std::collections::HashSet<String>,
+) -> Result<PathBuf, String> {
+    for index in 0..10_000 {
+        let candidate = numbered_path(path, index);
+        let key = candidate.to_string_lossy().to_lowercase();
+        if !reserved.contains(&key)
+            && std::fs::symlink_metadata(&candidate)
+                .is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
+        {
+            reserved.insert(key);
+            return Ok(candidate);
+        }
+    }
+    Err("Cannot propose an available output filename.".into())
+}
+
+fn write_and_flush<W: Write>(
+    writer: W,
+    encode: impl FnOnce(&mut BufWriter<W>) -> Result<(), String>,
+) -> Result<(), String> {
+    let mut writer = BufWriter::new(writer);
+    encode(&mut writer)?;
+    writer
+        .flush()
+        .map_err(|e| format!("Output flush failed: {e}"))
 }
 
 fn encode_jpeg_to_vec(image: &RgbaImage, quality: u32) -> Result<Vec<u8>, String> {
@@ -240,11 +352,18 @@ pub fn encode_to_path(
     out_path: &Path,
     format: OutputFormat,
     quality: u32,
-) -> Result<(), String> {
-    let file = File::create(out_path)
-        .map_err(|e| format!("Failed to create '{}': {e}", out_path.display()))?;
-    let mut writer = BufWriter::new(file);
+) -> Result<PathBuf, String> {
+    write_new_output(out_path, |writer| {
+        encode_to_writer(image, writer, format, quality)
+    })
+}
 
+fn encode_to_writer<W: Write + Seek>(
+    image: &RgbaImage,
+    mut writer: W,
+    format: OutputFormat,
+    quality: u32,
+) -> Result<(), String> {
     match format {
         OutputFormat::Png => {
             image
@@ -297,51 +416,140 @@ pub fn encode_to_memory_size(
     format: OutputFormat,
     quality: u32,
 ) -> Result<u64, String> {
-    let mut buf: Vec<u8> = Vec::new();
-    match format {
-        OutputFormat::Png => {
-            image
-                .write_with_encoder(image::codecs::png::PngEncoder::new(&mut buf))
-                .map_err(|e| format!("PNG encode failed: {e}"))?;
-        }
-        OutputFormat::Jpg => {
-            let mut rgb = image::RgbImage::new(image.width(), image.height());
-            for (x, y, p) in image.enumerate_pixels() {
-                let a = p.0[3] as f32 / 255.0;
-                let r = (p.0[0] as f32 * a + 255.0 * (1.0 - a)).round() as u8;
-                let g = (p.0[1] as f32 * a + 255.0 * (1.0 - a)).round() as u8;
-                let b = (p.0[2] as f32 * a + 255.0 * (1.0 - a)).round() as u8;
-                rgb.put_pixel(x, y, image::Rgb([r, g, b]));
-            }
-            let q = quality.clamp(1, 100) as u8;
-            let encoder = JpegEncoder::new_with_quality(&mut buf, q);
-            encoder
-                .write_image(
-                    rgb.as_raw(),
-                    rgb.width(),
-                    rgb.height(),
-                    image::ExtendedColorType::Rgb8,
-                )
-                .map_err(|e| format!("JPG encode failed: {e}"))?;
-        }
-        OutputFormat::Webp => {
-            let dyn_img = image::DynamicImage::ImageRgba8(image.clone());
-            dyn_img
-                .write_to(&mut std::io::Cursor::new(&mut buf), ImageFormat::WebP)
-                .map_err(|e| format!("WebP encode failed: {e}"))?;
-        }
-        OutputFormat::Pdf => {
-            let jpeg = encode_jpeg_to_vec(image, quality)?;
-            let pdf = build_single_page_pdf(&jpeg, image.width(), image.height());
-            buf = pdf;
-        }
-    }
-    Ok(buf.len() as u64)
+    let mut buffer = std::io::Cursor::new(Vec::new());
+    encode_to_writer(image, &mut buffer, format, quality)?;
+    Ok(buffer.into_inner().len() as u64)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn output_collisions_keep_both_and_preserve_source_aliases() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = dir.path().join("source.png");
+        let target = dir.path().join("result.png");
+        std::fs::write(&source, b"original").unwrap();
+        std::fs::hard_link(&source, &target).unwrap();
+        let image = RgbaImage::from_pixel(8, 8, image::Rgba([10, 20, 30, 255]));
+        let first = encode_to_path(&image, &target, OutputFormat::Png, 90).unwrap();
+        let second = encode_to_path(&image, &target, OutputFormat::Png, 90).unwrap();
+        assert_eq!(first.file_name().unwrap(), "result (1).png");
+        assert_eq!(second.file_name().unwrap(), "result (2).png");
+        assert_eq!(std::fs::read(source).unwrap(), b"original");
+        assert_eq!(std::fs::read(target).unwrap(), b"original");
+        assert_eq!(image::open(first).unwrap().to_rgba8(), image);
+        assert_eq!(image::open(second).unwrap().to_rgba8(), image);
+    }
+
+    #[test]
+    fn concurrent_exports_never_replace_each_other() {
+        let dir = tempfile::tempdir().unwrap();
+        let barrier = std::sync::Arc::new(std::sync::Barrier::new(4));
+        let threads: Vec<_> = (0..4)
+            .map(|n| {
+                let target = dir.path().join("photo.png");
+                let barrier = barrier.clone();
+                std::thread::spawn(move || {
+                    let image = RgbaImage::from_pixel(8, 8, image::Rgba([n, 0, 0, 255]));
+                    barrier.wait();
+                    let path = encode_to_path(&image, &target, OutputFormat::Png, 90).unwrap();
+                    (path, image)
+                })
+            })
+            .collect();
+        let mut paths = std::collections::HashSet::new();
+        for thread in threads {
+            let (path, image) = thread.join().unwrap();
+            assert_eq!(image::open(&path).unwrap().to_rgba8(), image);
+            assert!(paths.insert(path));
+        }
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 4);
+    }
+
+    #[test]
+    fn encoding_failure_leaves_no_partial_output_or_temp_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let result = write_new_output(&dir.path().join("result.png"), |writer| {
+            writer.write_all(b"partial bytes").unwrap();
+            Err("Injected encoder failure".into())
+        });
+        assert!(result.unwrap_err().contains("Injected"));
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn buffered_write_failure_cannot_be_reported_as_success() {
+        struct FailingDisk;
+        impl Write for FailingDisk {
+            fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+                Err(std::io::Error::other("injected disk full"))
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let result = write_and_flush(FailingDisk, |writer| {
+            writer.write_all(b"buffered successfully").unwrap();
+            Ok(())
+        });
+        assert!(result.unwrap_err().contains("injected disk full"));
+    }
+
+    #[test]
+    fn finalization_failure_removes_owned_temp() {
+        let dir = tempfile::tempdir().unwrap();
+        let result = write_new_output(&dir.path().join("missing").join("result.png"), |_| Ok(()));
+        assert!(result.is_err());
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+        // A filename exceeding the filesystem limit fails after temporary creation.
+        let result = write_new_output(&dir.path().join("x".repeat(300)), |_| Ok(()));
+        assert!(result.is_err());
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn case_and_directory_aliases_do_not_overwrite() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("photo.png"), b"source").unwrap();
+        let image = RgbaImage::from_pixel(4, 4, image::Rgba([0, 0, 0, 255]));
+        let path = encode_to_path(
+            &image,
+            &dir.path().join(".").join("PHOTO.PNG"),
+            OutputFormat::Png,
+            90,
+        )
+        .unwrap();
+        assert_ne!(path.file_name().unwrap(), "PHOTO.PNG");
+        assert_eq!(
+            std::fs::read(dir.path().join("photo.png")).unwrap(),
+            b"source"
+        );
+    }
+
+    #[test]
+    fn filenames_cannot_escape_destination_or_use_windows_devices() {
+        for name in [
+            "../escape",
+            "..\\escape",
+            "/tmp/x",
+            "C:\\x",
+            "NUL",
+            "CON.txt",
+            "COM1",
+            "LPT²",
+            "a:b",
+            "trailing.",
+            "bad\nname",
+        ] {
+            assert!(validate_filename_component(name).is_err(), "{name}");
+        }
+        for name in ["Client A", "作品", "photo_lumark.png", "revision.2"] {
+            assert!(validate_filename_component(name).is_ok(), "{name}");
+        }
+    }
 
     fn d() -> &'static str {
         // Matches the format used at runtime: YYYY-MM-DD_HH-MM-SS
@@ -417,14 +625,14 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let img = RgbaImage::from_pixel(8, 8, image::Rgba([10, 20, 30, 255]));
 
-        let png_path = dir.join("roundtrip.png");
-        encode_to_path(&img, &png_path, OutputFormat::Png, 100).unwrap();
+        let png_path =
+            encode_to_path(&img, &dir.join("roundtrip.png"), OutputFormat::Png, 100).unwrap();
         let decoded = image::open(&png_path).unwrap().to_rgba8();
         assert_eq!(decoded.dimensions(), (8, 8));
         assert_eq!(decoded.get_pixel(0, 0).0, [10, 20, 30, 255]);
 
-        let jpg_path = dir.join("roundtrip.jpg");
-        encode_to_path(&img, &jpg_path, OutputFormat::Jpg, 95).unwrap();
+        let jpg_path =
+            encode_to_path(&img, &dir.join("roundtrip.jpg"), OutputFormat::Jpg, 95).unwrap();
         let decoded_jpg = image::open(&jpg_path).unwrap().to_rgb8();
         assert_eq!(decoded_jpg.dimensions(), (8, 8));
         // JPG is lossy; pixel won't match exactly but must be close.

@@ -3,6 +3,11 @@
   "type": "module",
   "description": "WASM bindings for the Lumark engine — runs in the webview to render the editor preview without IPC.",
   "version": "0.1.0",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/snowyukitty/lumark-watermarker"
+  },
   "files": [
     "lumark_engine_bg.wasm",
     "lumark_engine.js",

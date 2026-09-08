@@ -14,7 +14,7 @@ import init, {
   render_watermark_v2,
   compute_bbox,
   set_latin_bold_font,
-  set_watermark_image,
+  set_watermark_image_with_dimensions,
   clear_watermark_image,
 } from "../wasm-engine/lumark_engine.js";
 import { loadOptionalLatinBoldFont } from "./tauri";
@@ -63,10 +63,12 @@ export function isEngineReady(): boolean {
 export function setWasmWatermarkImage(
   rgbaBytes: Uint8Array,
   width: number,
-  height: number
+  height: number,
+  originalWidth = width,
+  originalHeight = height
 ): void {
   if (!engineReady) return;
-  set_watermark_image(rgbaBytes, width, height);
+  set_watermark_image_with_dimensions(rgbaBytes, width, height, originalWidth, originalHeight);
 }
 
 /** Clear the cached overlay image. No-op before engine init. */

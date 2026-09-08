@@ -11,6 +11,8 @@ pub struct WatermarkImageBytes {
     pub rgba: Vec<u8>,
     pub width: u32,
     pub height: u32,
+    pub original_width: u32,
+    pub original_height: u32,
 }
 
 #[tauri::command]
@@ -31,6 +33,8 @@ pub fn load_watermark_image_bytes(path: String) -> Result<WatermarkImageBytes, S
     };
 
     Ok(WatermarkImageBytes {
+        original_width: w,
+        original_height: h,
         width: rgba.width(),
         height: rgba.height(),
         rgba: rgba.into_raw(),

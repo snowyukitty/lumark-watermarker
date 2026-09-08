@@ -70,8 +70,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         assert_changed(&source, &rendered, filename)?;
 
         let out_path = out_dir.join(filename);
-        let _ = std::fs::remove_file(&out_path);
-        encode_to_path(&rendered, &out_path, format, 92)?;
+        let out_path = encode_to_path(&rendered, &out_path, format, 92)?;
         validate_written_image(&out_path, 1200, 800)?;
         println!("[lumark-qa] wrote: {}", out_path.display());
     }

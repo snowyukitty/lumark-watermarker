@@ -1,17 +1,12 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
 import { useLumarkStore } from "../../lib/store";
 import { Switch } from "../ui/Switch";
 import { Slider } from "../ui/Slider";
 import { PositionGrid } from "./PositionGrid";
 import { useT } from "../../lib/i18n";
 import { cn } from "../../lib/utils";
-import { loadWatermarkImageBytes } from "../../lib/tauri";
+import { usePreviewAssets } from "../../lib/previewAssets";
 import { openImageDialog } from "../../lib/tauri";
-import {
-  setWasmWatermarkImage,
-  clearWasmWatermarkImage,
-  ensureEngineReady,
-} from "../../lib/wasmEngine";
 import type { WatermarkAnchor } from "../../lib/types";
 import { ChevronDown, ImagePlus, Trash2 } from "lucide-react";
 
@@ -20,63 +15,22 @@ export const ImageWatermarkPanel: React.FC = () => {
   const setConfig = useLumarkStore((s) => s.setImageWatermarkConfig);
   const logoPath = useLumarkStore((s) => s.logoPath);
   const setLogoPath = useLumarkStore((s) => s.setLogoPath);
-  const pushToast = useLumarkStore((s) => s.pushToast);
   const t = useT();
 
   const [open, setOpen] = useState(false);
-  const [logoName, setLogoName] = useState<string>("");
-  const [loading, setLoading] = useState(false);
-
-  // Load logo bytes into WASM when logoPath changes (including on
-  // app restart when the persisted path is restored).
-  useEffect(() => {
-    if (!logoPath) {
-      clearWasmWatermarkImage();
-      setLogoName("");
-      return;
-    }
-    let cancelled = false;
-    setLoading(true);
-    (async () => {
-      try {
-        await ensureEngineReady();
-        const result = await loadWatermarkImageBytes(logoPath);
-        if (cancelled) return;
-        setWasmWatermarkImage(
-          new Uint8Array(result.rgba),
-          result.width,
-          result.height
-        );
-        const name = logoPath.replace(/\\/g, "/").split("/").pop() ?? logoPath;
-        setLogoName(name);
-      } catch {
-        if (cancelled) return;
-        clearWasmWatermarkImage();
-        setLogoName("");
-        setLogoPath("");
-        pushToast({
-          kind: "error",
-          message: `Logo file not found: ${logoPath.split(/[\\/]/).pop()}`,
-        });
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [logoPath, setLogoPath, pushToast]);
+  const asset = usePreviewAssets();
+  const logoName = logoPath.split(/[/\\]/).pop() ?? "";
+  const loading = asset.path !== logoPath || asset.status === "loading";
 
   const handleChooseLogo = useCallback(async () => {
     const paths = await openImageDialog();
     if (!paths || paths.length === 0) return;
     setLogoPath(paths[0]);
+    usePreviewAssets.setState((s) => ({ reloadKey: s.reloadKey + 1 }));
   }, [setLogoPath]);
 
   const handleRemoveLogo = useCallback(() => {
     setLogoPath("");
-    clearWasmWatermarkImage();
-    setLogoName("");
   }, [setLogoPath]);
 
   const handlePositionChange = useCallback(
@@ -114,6 +68,9 @@ export const ImageWatermarkPanel: React.FC = () => {
             onChange={(checked) => setConfig({ enabled: checked })}
           />
 
+          {asset.status === "error" && (
+            <p role="alert" className="t-meta text-[hsl(var(--color-danger))]">{t("imageWm.relink")}</p>
+          )}
           {/* Logo picker */}
           <div className="flex flex-col gap-2">
             {logoName ? (
@@ -134,7 +91,7 @@ export const ImageWatermarkPanel: React.FC = () => {
                   <Trash2 size={12} />
                 </button>
               </div>
-            ) : (
+            ) : null}
               <button
                 type="button"
                 onClick={handleChooseLogo}
@@ -146,7 +103,6 @@ export const ImageWatermarkPanel: React.FC = () => {
                   {loading ? "…" : t("imageWm.chooseLogo")}
                 </span>
               </button>
-            )}
           </div>
 
           <Slider

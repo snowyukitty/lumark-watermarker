@@ -1,6 +1,9 @@
 mod commands;
 
-use commands::{batch, cache, estimate, extract, fonts, images, preset_previews, profiles, reveal, watermark_image};
+use commands::{
+    batch, cache, estimate, extract, fonts, images, preset_previews, profiles, reveal,
+    watermark_image,
+};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -21,6 +24,7 @@ pub fn run() {
             profiles::save_profile,
             profiles::load_profile,
             estimate::estimate_file_size,
+            commands::plan::plan_export,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Lumark");

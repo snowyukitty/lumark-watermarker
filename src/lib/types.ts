@@ -181,6 +181,8 @@ export interface TokenValues {
 
 // --- Processing ---
 export interface ProcessingResult {
+  /** Cancelled before this image started; safe to retry from the snapshot. */
+  cancelled?: boolean;
   /** Source image path */
   sourcePath: string;
   /** Output image path */

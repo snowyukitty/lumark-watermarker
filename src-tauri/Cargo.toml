@@ -24,3 +24,4 @@ imageproc = { workspace = true }
 ab_glyph = { workspace = true }
 chrono = { workspace = true }
 lumark-engine = { path = "../crates/engine" }
+tempfile = "3.27"

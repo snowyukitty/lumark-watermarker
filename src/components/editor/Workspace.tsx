@@ -19,20 +19,17 @@ const ROW_HEIGHT = 68;
 const VirtualRow: React.FC<{
   children: React.ReactNode;
   active: boolean;
-}> = ({ children, active }) => {
+  height?: number;
+}> = ({ children, active, height = ROW_HEIGHT }) => {
   const ref = useRef<HTMLLIElement | null>(null);
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (active) {
-      setVisible(true);
-      return;
-    }
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting) setVisible(true);
+        setVisible(entry.isIntersecting);
       },
       { rootMargin: "200px" }
     );
@@ -40,13 +37,11 @@ const VirtualRow: React.FC<{
     return () => observer.disconnect();
   }, [active]);
 
-  if (!visible) {
-    return (
-      <li ref={ref} style={{ height: ROW_HEIGHT }} className="shrink-0" />
-    );
-  }
-
-  return <>{children}</>;
+  return (
+    <li ref={ref} className="shrink-0 min-w-0" style={{ minHeight: height }}>
+      {visible || active ? children : null}
+    </li>
+  );
 };
 
 export const Workspace: React.FC = () => {
@@ -109,7 +104,7 @@ export const Workspace: React.FC = () => {
             {images.map((img) => {
               const active = selectedPath === img.path;
               return (
-                <li key={img.path}>
+                <VirtualRow key={img.path} active={active} height={36}>
                   <button
                     type="button"
                     onClick={() => selectImage(img.path)}
@@ -123,7 +118,7 @@ export const Workspace: React.FC = () => {
                   >
                     <WatermarkedThumb thumbnailPath={img.thumbnailPath} imagePath={img.path} alt={img.name} size={12} />
                   </button>
-                </li>
+                </VirtualRow>
               );
             })}
           </ul>
@@ -189,7 +184,7 @@ export const Workspace: React.FC = () => {
             const active = selectedPath === img.path;
             return (
               <VirtualRow key={img.path} active={active}>
-              <li className="group relative min-w-0">
+              <div className="group relative min-w-0">
                 <button
                   type="button"
                   onClick={(e) => {
@@ -255,7 +250,7 @@ export const Workspace: React.FC = () => {
                 >
                   <X size={11} />
                 </button>
-              </li>
+              </div>
               </VirtualRow>
             );
           })}
