@@ -1,5 +1,17 @@
 # Lumark — WYSIWYG contract
 
+> Review clarification (2026-09-08): the shared Rust renderer is the
+> required architecture, but does not by itself prove preview/export
+> parity. Decoded assets, dimensions, fonts, and effective configuration
+> must also match. The current logo preview downscales oversized logos
+> while native export uses their original dimensions, and logo-cache
+> changes do not invalidate the preview. See
+> [the current review](next-milestone.md) for these open defects.
+> Cached source previews are resized, white-flattened JPEGs, so the
+> pixel-perfect statements below are architectural intent, not an
+> end-to-end guarantee for every current input. Same-input native/WASM
+> parity still needs an executable cross-target fixture gate.
+
 ## TL;DR (current architecture — B.8 WASM in webview)
 
 The watermark engine is a Rust library (`crates/engine`)

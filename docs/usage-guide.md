@@ -88,12 +88,13 @@ substitution from presets fills this field automatically — see §5.
 | **Position** | 9-grid (top-left … bottom-right). Same proportional model as ImageMagick `-gravity` and Lightroom's anchor. |
 | **Margin** | Distance from the edge in the same scaled units as font size — 24 means "24 px at the 1000-px reference". |
 
-### Hidden mark (Beta)
+### Hidden mark (LSB)
 
-Bottom of the inspector. Configuration-only in v0.1 — typing here
-stores `hiddenMarkText` separately from the visible text, but **no
-embed happens** until Milestone C ships. If you turn this on the
-Output page warns that the hidden text isn't embedded yet.
+The hidden-mark panel supports embedding and extraction. Enable embed
+mode and enter the separate hidden text; export saves PNG to preserve
+the pixel data. In extract mode, choose an image and extract its message.
+LSB messages do not survive JPEG recompression reliably and are not
+cryptographic proof of ownership.
 
 ---
 

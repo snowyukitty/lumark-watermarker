@@ -6,8 +6,9 @@ watermark studio.
 Everything runs on your machine: no cloud upload, no account, no
 telemetry, no network calls at all. Built with Tauri v2, React,
 TypeScript, Tailwind CSS v4, and a Rust image engine that renders the
-**same pixels** in the live preview (via WebAssembly) and in the final
-export (native code) — what you see is what you export.
+**shared rendering code** in the live preview (via WebAssembly) and in
+the final export (native code). Preview assets are downscaled; current
+parity limitations are tracked in [the project review](docs/next-milestone.md).
 
 ![Lumark empty workbench](docs/screenshots/ui-v3-empty-1280x800.png)
 
@@ -42,14 +43,15 @@ export (native code) — what you see is what you export.
 
 ### Workflow
 
-- **True WYSIWYG preview** — the editor preview calls the identical
+- **Shared-engine preview** — the editor preview calls the identical
   Rust render function as the export, compiled to WASM and drawn on
-  Canvas2D. One renderer, zero drift. Typical re-render: 15–40 ms.
+  Canvas2D. Preview/export asset parity remains an active hardening area.
 - **Batch export** — PNG (lossless), JPG (quality slider),
   WebP (lossless), or single-page **PDF** per image. Per-image
   progress and per-image results, plus a file-size estimate before
-  you run. Output filenames are timestamped and the exporter
-  **never overwrites your source file**.
+  you run. Four filename rules, including an optional timestamp.
+  Repeated exports and duplicate source basenames can overwrite outputs;
+  collision hardening remains open.
 - **Presets + tokens** — seven built-in templates (Verification /
   Protection / Social) parameterised by `{purpose}` `{platform}`
   `{name}` `{handle}` `{date}`, live preview chips, and
@@ -148,6 +150,7 @@ gate in front of it.
 ## Validate
 
 ```powershell
+pnpm check:state
 pnpm wasm:build
 pnpm build
 cargo test --workspace            # 90 / 90

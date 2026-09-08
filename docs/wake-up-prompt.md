@@ -1,253 +1,47 @@
-# Lumark — Wake-Up Prompt
+# Lumark — wake-up prompt
 
-Paste the **fenced block** below as the first message to a fresh
-Claude Code or Codex session opened in this repository. It is
-self-contained: the receiving model does not need any chat history
-from the previous session.
-
-The block restates the few hard product rules so a misaligned agent
-fails fast rather than drifting into cloud / login / fake-success
-territory.
-
----
+Updated: 2026-09-08. Paste the block below into a new project session.
 
 ```text
-You are continuing the Lumark v0.1 project.
+Continue Lumark, a local-first desktop watermark studio.
+Read the AI_Projects workspace AGENTS.md explicitly, then repo AGENTS.md.
+Inspect git status/history and coordination leases before writing.
 
-Lumark = Luma + Mark. A local-first, privacy-first desktop
-watermark tool built with Tauri v2, React, TypeScript, Tailwind
-CSS v4, Rust, and pnpm.
+Read in order:
+1. docs/v0.1-preview-alpha-freeze.md — current state and verification.
+2. docs/next-milestone.md — Batch Confidence review/design.
+3. docs/usage-guide.md — workflow; some historical copy remains stale.
+4. docs/wysiwyg-contract.md — required before PreviewCanvas/engine edits.
+5. docs/session-2026-05-19-retrospective.md — rejected renderer approaches.
+6. docs/manual-qa-image-preview.md — required for renderer/asset changes.
+The handoff, old roadmap, and UI redesign history are historical references.
 
-The repo is at the v0.1 preview-alpha + bug-fix-and-polish state.
-The freeze tag `v0.1-preview-alpha` is at commit df8a502 (initial
-freeze) and later work is bug-fix-and-polish on top, on branch
-`ui-v3-product-flow`. Latest milestones in order:
-B.8 (WASM engine in webview — pixel-perfect WYSIWYG, single
-renderer), Windows release-candidate hardening (`v0.1.0-rc3` at
-`8e4600a`), B.9 UX polish pass — collapsible thumbnail strip,
-free drag-to-position (new `WatermarkPosition::Custom { x, y }`
-engine variant), text stroke (independent width / colour /
-opacity), 16-swatch curated palette, inline output-folder picker,
-default-dark theme on first launch, author/publisher metadata =
-`snowy_smile`. Plus build automation (`pnpm build:exe` for local
-one-shot, `.github/workflows/windows-snapshot.yml` for per-push CI
-installer artifacts). Then **B.10 honest cleanup** at `cf6befe`
-— bug bundle (Toast color tokens, AppErrorBoundary persist key,
-Workspace nested button, clearImages confirm, load_images skipped
-files toast), finished the PNG-force removal, deleted 4 dead
-Tauri/UI files + dead IPC wrappers (−467 lines). **B.10.1
-preview drag + shortcuts** at `449c018` — 8-px drag threshold,
-rAF coalesce for the WASM render, keyboard-shortcut help in
-Settings. **B.11 UI elegance** at `0ab91b7` — spring-based
-motion tokens, sidebar rail indicator animation + press scale,
-tooltip pop animation, button press feedback (scale 0.97),
-glass-panel backdrop-blur on Inspector/TaskBar, page-enter
-transitions, enhanced canvas shadow + scale-in, position grid
-bounce feedback, thumbnail nudge, switch spring easing, slider
-thumb glow ring; all reduced-motion compliant. **B.12 license +
-cache + folder import** at `0302b4a` — OSS licenses section in
-Settings (SIL OFL v1.1 for Noto Sans TC, collapsible, 4 locales),
-cache management (file count + size display, open folder, clear
-with confirmation), folder drag-to-import (Rust `load_images`
-recursively walks directories for supported extensions). **B.13
-precision placement + eyedropper** at `6149bb2` — undo ring buffer
-for Custom anchor (Cmd/Ctrl+Z, last 8 positions), Alt+Arrow
-keyboard nudge (0.5% / 3% with Shift), EyeDropper API pipette
-button on both fill and stroke color fields. **C1+C5 image
-watermark + CLI** at `dfb011d` — image overlay engine module
-(`image_overlay.rs`), WASM `render_watermark_v2` with overlay
-cache, GUI panel in Inspector, batch integration (logo loaded once,
-composited before text), `lumark-cli` crate with clap. **Milestone
-C LSB steganography** — `steganography.rs` engine module with
-`lsb_embed`/`lsb_extract`/`lsb_capacity`, batch pipeline
-integration (forces PNG output), `extract_hidden_mark` Tauri
-command, full frontend panel (embed + extract modes), i18n across
-all 4 locales. 7 new tests.
+Baseline is v0.1 preview-alpha on master. The September review patch uses
+review/batch-confidence. Inspect actual Git state; do not switch blindly.
+Text, logo overlay, tile, per-image overrides, profiles, PNG/JPG/WebP/PDF,
+CLI, and Milestone C PNG-only LSB embed/extract are already implemented.
 
-The release workflow runs the same validation gates as `ci.yml`
-before bundling — so any tag that produces a Windows installer has
-cleared `cargo test --workspace`, `pnpm qa:image`, and
-`pnpm check:ui-overflow`. Latest validation passed:
+Preserve the shared native/WASM engine and in-webview Canvas2D rendering.
+No CSS watermark overlay or hybrid renderer. Shared code does not fix
+mismatched assets: oversized-logo and cache-invalidation defects remain.
+Rebuild WASM after engine edits and perform required real Tauri QA.
 
-- pnpm install --frozen-lockfile: pass
-- pnpm wasm:build: pass
-- pnpm build: pass
-- cargo test --workspace: 90 / 90 pass
-- pnpm qa:image: pass
-- pnpm check:ui-overflow: clean at 1280x800 and 1440x900
-- pnpm tauri build --bundles nsis: last verified 15.3 MiB on rc3
-- GitHub Actions CI on ui-v3-product-flow: pass
+Recommended next implementation: output collision/finalization safety,
+then logo asset parity. Batch Confidence is a proposal, not a completed
+release. The review patch repairs selection cleanup, persisted positions,
+reset completeness, and per-image export eligibility.
 
-Project is now a Cargo workspace:
+Keep local-first, no cloud/login/telemetry, scoped assets, separate visible
+and hidden text, disabled EXIF preservation, lossless WebP, and PNG-only LSB.
+LSB is not robust ownership proof. Keep the accepted Studio UI and 4 locales.
 
-   /              workspace root (Cargo.toml + Cargo.lock)
-   /crates/engine        pure watermark engine, dual-target (native + wasm32)
-   /crates/engine-wasm   thin wasm-bindgen wrapper
-   /crates/cli           CLI batch tool (lumark-cli)
-   /src-tauri            Tauri 2 backend; depends on lumark-engine
-   /src                  React frontend; imports the WASM module
-   /src/wasm-engine      wasm-pack output (committed to repo)
+Checks: pnpm check:state; pnpm build; cargo test --workspace;
+pnpm qa:image; pnpm check:ui-overflow.
+September review: 12 frontend tests and 90 Rust tests passed. Overflow
+checks do not cover loaded-editor behavior. No WASM rebuild, installer,
+or real Tauri manual QA was run in the review.
 
-Before changing any code, read in this order:
-1. AGENTS.md                              scope and milestone rules
-2. docs/v0.1-preview-alpha-freeze.md      state-of-project snapshot
-3. docs/wysiwyg-contract.md               REQUIRED before touching
-                                          PreviewCanvas.tsx or
-                                          crates/engine/. Documents
-                                          the architecture history
-                                          and why pre-B.8 approaches
-                                          were each rejected. Do not
-                                          re-introduce a CSS overlay
-                                          watermark renderer.
-4. docs/session-2026-05-19-retrospective.md  failure + success
-                                          notes from the prior
-                                          session (architecture loop,
-                                          tainted canvas, etc.)
-5. docs/usage-guide.md                    user-facing operations
-6. docs/handoff-to-codex.md               engineering log
-7. docs/ux-review-and-roadmap.md          what to build next
-8. docs/watermark-engine-references.md    engine internals
-9. docs/manual-qa-image-preview.md        manual QA after engine /
-                                          preview / asset-protocol
-                                          changes (required, not
-                                          optional)
-
-Then run the validation baseline:
-
-   pnpm install --frozen-lockfile
-   pnpm wasm:build
-   pnpm build
-   cargo test --workspace
-   pnpm qa:image
-   pnpm check:ui-overflow
-
-If anything fails, document what broke before changing code.
-
-To build a fresh installer locally (rebuild WASM, run release
-build, package NSIS, print final path + SHA-256):
-
-   pnpm build:exe
-
-To get a snapshot installer from CI without doing the work
-locally: push to `ui-v3-product-flow` and download
-`lumark-windows-snapshot-<short-sha>` from the Actions run.
-
-First-time setup (only needed if `src/wasm-engine/` is missing
-or you plan to rebuild it):
-
-   rustup target add wasm32-unknown-unknown
-   cargo install wasm-pack
-
-The WASM artifacts in `src/wasm-engine/` are committed (6.5 MB
-binary) so cloning + `pnpm install` + `pnpm tauri dev` is enough
-to run. If you edit `crates/engine/`, run `pnpm wasm:build` to
-refresh the WASM bundle — otherwise the editor's live preview
-will show stale engine behaviour while native tests pass.
-
-HARD PRODUCT RULES — do not violate without explicit human
-approval:
-
-- Local-first. No cloud upload. No login. No telemetry.
-- No fake success states. Honest disabled states for unfinished
-  features.
-- Store image paths and metadata, not full-resolution base64.
-- Keep visibleMarkText and hiddenMarkText separate.
-- Tauri commands accept imagePath, not imageId.
-- Invisible watermark uses LSB steganography (PNG-only). Embed
-  forces PNG output; lossy formats destroy the data.
-- EXIF preservation stays disabled in v0.1.
-- WebP stays lossless-only via the image crate.
-- The webview only loads files through the Tauri asset protocol
-  scoped to $APPCACHE / $APPDATA / $APPLOCALDATA. NEVER feed an
-  arbitrary user path into convertFileSrc.
-- Inter Variable is embedded at compile time. Noto Sans TC is
-  BUNDLED at src-tauri/resources/fonts/NotoSansTC-Regular.otf (SIL
-  OFL v1.1, TC subset, ~5.7 MB; see OFL.txt). The engine still
-  loads it at runtime so it can be swapped or overridden.
-  Inter-Bold.ttf remains an OPTIONAL drop-in. Native export loads it
-  directly; the WASM preview receives the same validated bytes once at
-  startup via `load_optional_latin_bold_font`, so true-bold and
-  synthetic-bold paths stay matched. If a CJK font is needed but
-  missing or unreadable, return a clear error — never tofu.
-- Do not redesign the UI again. The Claude Studio v3 visual
-  direction is accepted. Future UI work is small refinement
-  passes only.
-- WYSIWYG architecture is settled: single renderer (Rust engine
-  in WASM for preview, same Rust engine native for export). Do
-  NOT re-introduce a CSS overlay or any second render path.
-  Subpixel rasterizer drift is solved by construction. See
-  docs/wysiwyg-contract.md.
-- Dev port is 19993, not 1993. Windows excluded port ranges grew
-  to swallow 1993 on the maintainer's machine. If 19993 also
-  EACCESes on a fresh box: `netsh interface ipv4 show
-  excludedportrange protocol=tcp` and pick a free high port.
-
-DEBUG HINT: when something is wrong with the export, look at the
-`pnpm tauri dev` terminal for `[lumark]` log lines. Every export
-step logs there with explicit stdout+stderr flush. No lines after
-an Export click = JS exception before invoke(); look at DevTools
-Console. ABORT lines = output folder problem. FAIL lines = per-
-image error. PANIC lines = engine bug worth a fix.
-
-STATUS: v0.1 feature-complete. The roadmap
-(`docs/ux-review-and-roadmap.md`) has every item either shipped or
-explicitly deferred to v0.2 with a technical rationale.
-
-CLI supports all features including steganography:
-  lumark --overlay logo.png --hidden-text "ID:123" *.jpg
-  lumark --text SAMPLE --tile -f pdf photos/*.png
-
-DEFAULT NEXT-STEP OPTIONS:
-
-A. Release hardening — code signing, macOS packaging /
-   notarization, and human installer smoke before sharing a build.
-   Windows NSIS packaging, CI, and unsigned artifact upload are
-   already in place.
-
-B. v0.2 planning — font variation axis support (swc or
-   rustybuzz), EXIF preservation + tokens, multi-text-layer
-   stack. These are the three items explicitly deferred from v0.1.
-
-WHEN YOU ARE DONE:
-
-- Commit on `ui-v3-product-flow`. Do not merge to master without
-  human sign-off.
-- Push.
-- Report:
-  - branch and commit hash
-  - validation results
-  - files changed
-  - whether Milestone C (steganography) was modified
-  - whether crates/engine/ was changed AND whether you ran
-    pnpm wasm:build to refresh the WASM bundle
-  - one paragraph on the next reasonable step
+Work on a task branch. Follow current owner/workspace publication authority;
+old logs do not grant automatic push/merge/release permission. Report files,
+actual verification, remaining findings, WASM status, and lease state.
 ```
-
----
-
-## Notes for the human pasting this
-
-- The block above is intentionally **paste-friendly**. No
-  formatting tricks the receiving model has to parse.
-- It locks in branch (`ui-v3-product-flow`) and freeze tag
-  (`v0.1-preview-alpha` at `df8a502`) so a fresh agent can verify
-  it's on the expected commit before doing anything.
-- It enumerates the hard product rules so a misaligned agent
-  fails fast rather than slowly drifting.
-- If you want the next session to go straight into Option B
-  (release hardening) or Option C (Milestone C), add one line at
-  the bottom: `Pick Option B.` or `Pick Option C.`
-
-## When to update this prompt
-
-Refresh this file (and the freeze doc) whenever:
-
-- A new bug-fix or feature commit lands that future sessions need
-  to know about.
-- A milestone status changes (e.g. Milestone C ships).
-- A new hard product rule is added.
-- A doc in the "read in this order" list is renamed, moved, or
-  removed.
-
-Do **not** update for routine refactors. Update for material
-changes only.

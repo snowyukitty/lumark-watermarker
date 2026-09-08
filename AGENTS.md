@@ -5,20 +5,21 @@
 Lumark v0.1 is a local-first desktop watermark tool built with Tauri v2,
 React, TypeScript, Tailwind CSS v4, Rust, and pnpm.
 
-**Current status:** v0.1 **preview-alpha** + bug-fix series. Milestone
-A (scaffold), Milestone B (real visible-watermark export), B.2 (image
-preview pipeline), B.3a–e (export visual fidelity and diagnostics),
-B.4 (persistence + recent files + optional Inter Bold), B.5 (Presets
-page documentation pass + post-Apply navigation), and B.6 (real
-preset preview thumbnails + bundled Noto Sans TC) are shipped.
-Milestone C (invisible watermark embed/extract) is **not started**
-and must not be started without explicit approval.
+**Current status (reviewed 2026-09-08):** v0.1 **preview-alpha**.
+Text, image overlays, tiling, per-image overrides, profiles, PDF,
+CLI, and Milestone C (PNG LSB embed/extract) are implemented.
+The baseline is on `master`; work on a task branch. Next milestone
+proposal: **Batch Confidence**, specified in `docs/next-milestone.md`.
+Historical milestone entries below describe past iterations, including
+superseded implementations; use the current snapshot for present state.
 
 When resuming work, read in this order:
 
 1. **`docs/v0.1-preview-alpha-freeze.md`** — canonical state snapshot.
 2. **`docs/wake-up-prompt.md`** — paste-ready prompt for a fresh
    Claude Code or Codex session.
+   Read `docs/next-milestone.md` for the latest review, outstanding
+   correctness findings, and proposed acceptance criteria.
 3. `docs/usage-guide.md` — user-facing operations (helpful before
    touching UI).
 4. `docs/handoff-to-codex.md` — full engineering log.
@@ -50,7 +51,8 @@ When resuming work, read in this order:
 - Store image paths and metadata, not full-resolution base64.
 - Keep `visibleMarkText` and `hiddenMarkText` separate.
 - Tauri commands accept `imagePath`, not `imageId`.
-- Invisible watermark stays configuration-only until Milestone C.
+- Invisible watermark uses the existing PNG-only LSB implementation.
+  Do not present it as robust ownership proof or lossy-format protection.
 - EXIF preservation stays disabled in v0.1.
 - WebP stays lossless-only via the `image` crate.
 - The webview only loads files via the Tauri asset protocol scoped to
@@ -279,6 +281,7 @@ backwards-compat deserialization).
 ```powershell
 pnpm install --frozen-lockfile
 pnpm build                          # frontend prod build
+pnpm check:state                    # frontend persistence + selection + eligibility regressions
 pnpm tauri dev                      # full app (rebuilds Rust on save)
 pnpm build:exe                      # one-shot: wasm:build + NSIS installer
                                     # writes <repo>/target/release/bundle/nsis/Lumark_*.exe
