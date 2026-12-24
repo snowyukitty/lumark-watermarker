@@ -10,7 +10,7 @@ use std::path::Path;
 use image::metadata::Orientation;
 use image::{DynamicImage, ImageDecoder, ImageReader, RgbaImage};
 
-use crate::color::Conversion;
+use crate::color::PhotoSpace;
 
 /// Longest side kept from a logo. The preview has to hold it in WASM
 /// memory, and export must use the same pixels to come out the same size.
@@ -64,8 +64,8 @@ pub fn open_logo(path: &Path) -> Result<RgbaImage, String> {
     };
     let mut image = image.into_rgba8();
     // Everything Lumark adds to a picture is handled as sRGB.
-    if let Some(conversion) = icc.as_deref().and_then(Conversion::to_srgb) {
-        conversion.image(&mut image)?;
+    if let Some(space) = icc.as_deref().and_then(PhotoSpace::new) {
+        image = space.to_srgb(&image)?;
     }
     Ok(image)
 }

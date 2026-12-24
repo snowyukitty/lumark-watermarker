@@ -62,12 +62,12 @@ pub fn render_image_overlay(
     canvas: &mut RgbaImage,
     overlay_src: &RgbaImage,
     config: &ImageWatermarkConfig,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     if !config.enabled {
-        return Ok(());
+        return Ok(false);
     }
     if overlay_src.width() == 0 || overlay_src.height() == 0 {
-        return Ok(());
+        return Ok(false);
     }
 
     let (img_w, img_h) = (canvas.width(), canvas.height());
@@ -103,7 +103,10 @@ pub fn render_image_overlay(
     }
 
     overlay(canvas, &composited, ox as i64, oy as i64);
-    Ok(())
+    Ok(composited.enumerate_pixels().any(|(x, y, pixel)| {
+        let (x, y) = (ox as i64 + x as i64, oy as i64 + y as i64);
+        pixel.0[3] > 0 && (0..img_w as i64).contains(&x) && (0..img_h as i64).contains(&y)
+    }))
 }
 
 #[cfg(test)]

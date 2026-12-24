@@ -63,11 +63,11 @@ already settled on: run the engine in the webview itself.
   from the preview JPG instead could flip the choice on a borderline
   picture.
 - **Colour** — settings are sRGB, like the preview canvas. A photo with
-  another RGB profile keeps it in the export, and the colours of the text
-  and the logo are translated into that profile (`crates/engine/src/color.rs`).
-  Partly transparent marks blend in the photo's own colour space there,
-  so they can differ from the preview by a few levels.
-- **Render resolution** — the only other intentional difference.
+  another RGB profile keeps it in the export. The marks are drawn in sRGB
+  there too, and only the pixels under them are translated back into the
+  photo's profile (`crates/engine/src/color.rs`). Under a mark, colours
+  outside sRGB are therefore reduced to sRGB, as the preview shows them.
+- **Render resolution** — the only intentional difference.
   Preview clamps the source's short edge to ≤ 1000 px for
   speed (15-40 ms in WASM); export runs against the full
   source. The watermark itself scales proportionally

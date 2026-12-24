@@ -6,7 +6,7 @@ use std::sync::Mutex;
 
 use image::RgbaImage;
 
-use crate::color::Conversion;
+use crate::color::PhotoSpace;
 use crate::compose::draw_marks;
 use crate::export::{build_output_path, encode_to_path, ExportConfig, OutputFormat, OutputPlan};
 use crate::fonts::Fonts;
@@ -103,25 +103,27 @@ impl Job<'_> {
             .map_err(|e| format!("Could not open source image: {e}"))?;
         let mut canvas = source.image.into_rgba8();
         let tone = (item.visible.ink == InkMode::Auto).then(|| ToneMap::from_image(&canvas));
-        if self.format() == OutputFormat::Pdf {
-            // The PDF writer cannot attach a profile.
-            if let Some(conversion) = source.icc.take().as_deref().and_then(Conversion::to_srgb) {
-                conversion.image(&mut canvas)?;
+        let draw = |canvas: &mut RgbaImage| {
+            draw_marks(canvas, item.visible, logo, self.fonts, tone.as_ref())
+        };
+        let drawn = match source.icc.as_deref().and_then(PhotoSpace::new) {
+            None => draw(&mut canvas)?,
+            Some(space) => {
+                let mut marked = space.to_srgb(&canvas)?;
+                let drawn = draw(&mut marked)?;
+                if self.format() == OutputFormat::Pdf {
+                    // The PDF writer cannot attach a profile.
+                    canvas = marked;
+                    source.icc = None;
+                } else {
+                    space.take_over(&mut canvas, &marked)?;
+                }
+                drawn
             }
-        }
-        match source.icc.as_deref().and_then(Conversion::from_srgb) {
-            None => draw_marks(&mut canvas, item.visible, logo, self.fonts, tone.as_ref())?,
-            Some(conversion) => {
-                let visible = conversion.config(item.visible)?;
-                let logo = logo
-                    .map(|(image, config)| {
-                        let mut image = image.clone();
-                        conversion.image(&mut image).map(|()| (image, config))
-                    })
-                    .transpose()?;
-                let logo = logo.as_ref().map(|(image, config)| (image, *config));
-                draw_marks(&mut canvas, &visible, logo, self.fonts, tone.as_ref())?;
-            }
+        };
+        // A mark may also lie completely outside the picture.
+        if !drawn && self.hidden_text.is_none() {
+            return Err(NO_MARK.into());
         }
         if let Some(text) = self.hidden_text {
             lsb_embed(&mut canvas, text).map_err(|e| format!("Hidden mark failed: {e}"))?;
@@ -160,6 +162,7 @@ mod tests {
     use crate::export::FilenameRule;
     use crate::visible::WatermarkPosition;
     use image::Rgba;
+    use moxcms::{ColorProfile, ToneReprCurve};
 
     fn folder(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join("lumark-batch").join(name);
@@ -246,6 +249,10 @@ mod tests {
             mark(" \n"),
             mark("\u{200B}\u{FE0F}"),
             VisibleConfig { opacity: 0, ..mark("Mark") },
+            VisibleConfig {
+                position: WatermarkPosition::Custom { x: 3.0, y: 0.5 },
+                ..mark("Mark")
+            },
         ];
         let items: Vec<Item> = std::iter::once(&good)
             .chain(&empty)
@@ -282,7 +289,7 @@ mod tests {
     #[test]
     fn a_wide_gamut_picture_shows_the_chosen_colour() {
         let dir = folder("p3");
-        let profile = moxcms::ColorProfile::new_display_p3().encode().unwrap();
+        let profile = ColorProfile::new_display_p3().encode().unwrap();
         let path = dir.join("p3.png");
         let grey = RgbaImage::from_pixel(300, 200, Rgba([128, 128, 128, 255]));
         encode_to_path(&grey, &path, OutputFormat::Png, 90, Some(&profile)).unwrap();
@@ -304,9 +311,9 @@ mod tests {
 
             // Look at the file the way a colour-managed viewer does.
             let written = source::open(&out).unwrap();
-            let mut seen = written.image.into_rgba8();
-            let plain = seen.clone();
-            Conversion::to_srgb(&written.icc.expect("keeps its profile")).unwrap().image(&mut seen).unwrap();
+            let plain = written.image.into_rgba8();
+            let space = PhotoSpace::new(&written.icc.expect("keeps its profile")).unwrap();
+            let seen = space.to_srgb(&plain).unwrap();
             let red = |image: &RgbaImage| {
                 image
                     .enumerate_pixels()
@@ -316,6 +323,71 @@ mod tests {
             assert!(red(&seen) > 200, "{format:?}: text shows as chosen");
             assert_eq!(red(&plain), 0, "{format:?}: the stored numbers differ from sRGB");
             assert!(seen.get_pixel(5, 5).0[0].abs_diff(0xE0) <= 3, "{format:?}: logo");
+        }
+    }
+
+    /// The preview draws on an sRGB canvas. Half transparent marks must
+    /// come out the same on photos with another tone curve or gamut.
+    #[test]
+    fn transparent_marks_look_like_the_preview_in_every_profile() {
+        let dir = folder("blend");
+        let mut linear = ColorProfile::new_srgb();
+        for curve in [&mut linear.red_trc, &mut linear.green_trc, &mut linear.blue_trc] {
+            *curve = Some(ToneReprCurve::Lut(Vec::new()));
+        }
+        let profiles = [("p3", ColorProfile::new_display_p3()), ("linear", linear)];
+        let fonts = Fonts::load().unwrap();
+        let visible = VisibleConfig {
+            ink: InkMode::Fixed,
+            color: "#FFFFFF".into(),
+            opacity: 50,
+            stroke_width: 6,
+            stroke_color: "#2040E0".into(),
+            stroke_opacity: 50,
+            ..mark("MMM")
+        };
+        let logo = RgbaImage::from_pixel(80, 80, Rgba([0xE0, 0x20, 0x20, 255]));
+        let overlay = ImageWatermarkConfig {
+            enabled: true,
+            opacity: 50,
+            position: WatermarkPosition::TopLeft,
+            margin: 0,
+            ..Default::default()
+        };
+        for (name, profile) in profiles {
+            let icc = profile.encode().unwrap();
+            let space = PhotoSpace::new(&icc).unwrap();
+            let path = dir.join(format!("{name}.png"));
+            let photo = RgbaImage::from_fn(300, 200, |x, _| {
+                if x < 150 { Rgba([0, 0, 0, 255]) } else { Rgba([30, 200, 90, 255]) }
+            });
+            encode_to_path(&photo, &path, OutputFormat::Png, 90, Some(&icc)).unwrap();
+
+            let mut preview = space.to_srgb(&photo).unwrap();
+            let untouched = preview.clone();
+            let logo = Some((&logo, &overlay));
+            assert!(draw_marks(&mut preview, &visible, logo, &fonts, None).unwrap());
+
+            let export = export(&dir);
+            let job = Job { fonts: &fonts, logo, hidden_text: None, export: &export };
+            let out = job.run(&[Item { path: &path, visible: &visible }], |_, _| {}).remove(0);
+            let written = source::open(&out.unwrap()).unwrap().image.into_rgba8();
+            let seen = space.to_srgb(&written).unwrap();
+            for (x, y, pixel) in preview.enumerate_pixels() {
+                if pixel == untouched.get_pixel(x, y) {
+                    assert_eq!(written.get_pixel(x, y), photo.get_pixel(x, y), "{name} {x},{y}");
+                    continue;
+                }
+                // Eight bits are coarse in the shadows, linear ones more so.
+                let allowed = |c: u8| match (name, c) {
+                    ("linear", ..100) => 13,
+                    (_, ..32) => 8,
+                    _ => 4,
+                };
+                let close = |(a, b): (&u8, &u8)| a.abs_diff(*b) <= allowed(*a);
+                let other = seen.get_pixel(x, y);
+                assert!(pixel.0.iter().zip(&other.0).all(close), "{name} {pixel:?} {other:?}");
+            }
         }
     }
 

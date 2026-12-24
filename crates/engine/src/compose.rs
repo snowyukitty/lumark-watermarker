@@ -9,7 +9,8 @@ use crate::image_overlay::{render_image_overlay, ImageWatermarkConfig};
 use crate::tone::ToneMap;
 use crate::visible::{render_onto, InkMode, VisibleConfig};
 
-/// Draw the logo, then the text on top of it.
+/// Draw the logo, then the text on top of it. Returns whether any of it
+/// landed on the picture.
 ///
 /// `tone` describes the original picture. Pass `None` when `canvas` is
 /// that picture at full size.
@@ -19,15 +20,16 @@ pub fn draw_marks(
     logo: Option<(&RgbaImage, &ImageWatermarkConfig)>,
     fonts: &Fonts,
     tone: Option<&ToneMap>,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     // Measure before the logo lands, or the text would adapt to the logo
     // in one path and to the picture in the other.
     let measured = (tone.is_none() && logo.is_some() && visible.ink == InkMode::Auto)
         .then(|| ToneMap::from_image(canvas));
-    if let Some((logo, config)) = logo {
-        render_image_overlay(canvas, logo, config)?;
-    }
-    render_onto(canvas, visible, fonts, tone.or(measured.as_ref()))
+    let logo_drawn = match logo {
+        Some((logo, config)) => render_image_overlay(canvas, logo, config)?,
+        None => false,
+    };
+    Ok(render_onto(canvas, visible, fonts, tone.or(measured.as_ref()))? || logo_drawn)
 }
 
 #[cfg(test)]

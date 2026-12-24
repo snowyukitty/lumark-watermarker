@@ -548,7 +548,8 @@ impl Stamp {
         })
     }
 
-    fn draw(&self, canvas: &mut RgbaImage, centre: (f32, f32), paint: Paint) {
+    /// Returns whether any of the mark landed on the canvas.
+    fn draw(&self, canvas: &mut RgbaImage, centre: (f32, f32), paint: Paint) -> bool {
         let x = (centre.0 + self.offset.0).round() as i32;
         let y = (centre.1 + self.offset.1).round() as i32;
         let mut layer = |mask: &Mask, paint| match &self.turn {
@@ -559,14 +560,13 @@ impl Stamp {
                 mask.data[(my * mask.width + mx) as usize]
             }),
         };
-        if let Some(edge) = &self.edge {
-            layer(edge, paint.edge);
-        }
-        layer(&self.fill, paint.fill);
+        let edge = self.edge.as_ref().is_some_and(|edge| layer(edge, paint.edge));
+        layer(&self.fill, paint.fill) || edge
     }
 }
 
 /// Composite one colour through a mask of `size`, clipped to the canvas.
+/// Returns whether anything was left to draw.
 fn blend_mask(
     canvas: &mut RgbaImage,
     size: (u32, u32),
@@ -574,10 +574,11 @@ fn blend_mask(
     y: i32,
     (color, opacity): (Rgba<u8>, f32),
     coverage_at: impl Fn(u32, u32) -> u8,
-) {
+) -> bool {
     if opacity <= 0.0 {
-        return;
+        return false;
     }
+    let mut drawn = false;
     let (canvas_w, canvas_h) = (canvas.width() as i32, canvas.height() as i32);
     let columns = 0.max(-x)..(size.0 as i32).min(canvas_w - x);
     for my in 0.max(-y)..(size.1 as i32).min(canvas_h - y) {
@@ -586,9 +587,11 @@ fn blend_mask(
             if coverage > 0 {
                 let pixel = canvas.get_pixel_mut((x + mx) as u32, (y + my) as u32);
                 blend(pixel, color, coverage as f32 / 255.0 * opacity);
+                drawn = true;
             }
         }
     }
+    drawn
 }
 
 /// Source-over on non-premultiplied pixels.
@@ -617,7 +620,8 @@ pub fn render(
     Ok(canvas)
 }
 
-/// Draw the visible mark on `canvas`.
+/// Draw the visible mark on `canvas`. Returns whether any of it landed
+/// there.
 ///
 /// `tone` is the original picture's tone map. Without it, automatic ink
 /// is chosen from `canvas` itself, which is right only when that is the
@@ -627,10 +631,10 @@ pub fn render_onto(
     config: &VisibleConfig,
     fonts: &Fonts,
     tone: Option<&ToneMap>,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     let (width, height) = canvas.dimensions();
     if config.visible_mark_text.trim().is_empty() || width == 0 || height == 0 {
-        return Ok(());
+        return Ok(false);
     }
 
     let typeface = fonts.typeface_for(&config.visible_mark_text)?;
@@ -640,10 +644,11 @@ pub fn render_onto(
 
     if config.ink == InkMode::Fixed {
         let paint = Paint::fixed(config);
+        let mut drawn = false;
         for centre in centres(&layout) {
-            stamp.draw(canvas, (centre.0 * scale, centre.1 * scale), paint);
+            drawn |= stamp.draw(canvas, (centre.0 * scale, centre.1 * scale), paint);
         }
-        return Ok(());
+        return Ok(drawn);
     }
 
     let measured;
@@ -661,18 +666,18 @@ pub fn render_onto(
     if !config.tile.enabled {
         let ink = tone.ink_for(original.area(original.centre()));
         let (x, y) = layout.centre();
-        stamp.draw(canvas, (x * scale, y * scale), Paint::automatic(config, ink));
-        return Ok(());
+        return Ok(stamp.draw(canvas, (x * scale, y * scale), Paint::automatic(config, ink)));
     }
 
     let overall = tone.ink_for(Area { left: 0.0, top: 0.0, right: 1.0, bottom: 1.0 });
+    let mut drawn = false;
     for (dx, dy) in layout.lattice() {
         let spot = (original.width / 2.0 + dx, original.height / 2.0 + dy);
         let ink = tone.ink_near(original.area(spot), overall);
         let centre = ((layout.width / 2.0 + dx) * scale, (layout.height / 2.0 + dy) * scale);
-        stamp.draw(canvas, centre, Paint::automatic(config, ink));
+        drawn |= stamp.draw(canvas, centre, Paint::automatic(config, ink));
     }
-    Ok(())
+    Ok(drawn)
 }
 
 /// Every mark's centre in reference units.
