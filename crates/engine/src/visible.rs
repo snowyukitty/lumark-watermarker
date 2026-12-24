@@ -26,20 +26,14 @@
 //!    Cross-stack evidence: ImageMagick's `%[fx:min(w,h)*N/100]`,
 //!    Lightroom's "Proportional" size slider, every PIL watermark recipe.
 //!
-//! 2. `rotation` draws text into a transparent buffer sized to the
-//!    upright text's diagonal, rotates the buffer around its center, and
-//!    composites it so the buffer's center lands at the upright text's
-//!    center. This preserves the expected "rotated around the text's own
-//!    centre, overflowing its position cell" behaviour.
+//! 2. `rotation` turns the text around its own centre. Corners may
+//!    overflow the position cell.
 //!
-//! 3. **No drop shadow.** A previous version layered a semi-transparent
-//!    black shadow under the foreground for visual richness. At low
-//!    opacity (≤ 30 %) the shadow alpha ends up larger than the
-//!    foreground alpha *relative to the chosen colour*, dragging the
-//!    visible result toward black. The user reported "exported colour
-//!    is wrong" — the shadow was the cause. The fix is to render the
-//!    text exactly once, with exactly the colour and opacity the user
-//!    asked for.
+//! 3. **The colour is exactly the colour.** Fill, outline and contrast
+//!    edge never overlap: the outline is cut away under the glyphs, so a
+//!    translucent fill shows the picture through it and nothing else. An
+//!    earlier drop shadow lay under the fill and tinted it, which users
+//!    reported as "the colour is wrong".
 //!
 //! 4. **No word wrap.** Text is split only at literal `\n`. Long
 //!    single-line text that exceeds the image width is rendered as
@@ -53,9 +47,8 @@
 //!    extends past both image edges equally. A previous version did
 //!    `(x.max(0), y.max(0))` which silently shifted overflowing
 //!    centered text to the left edge, lying to the user about where
-//!    their watermark would actually sit. The rasterizer
-//!    (`draw_text_mut` + `overlay`) clips out-of-bounds pixels cleanly,
-//!    so negative origins are safe to pass through.
+//!    their watermark would actually sit. Compositing clips
+//!    out-of-bounds pixels, so negative origins are safe.
 //!
 //! 6. **Line spacing = font height (1.0 multiplier).** Each
 //!    successive line is drawn `scale.y` pixels below the previous
@@ -65,20 +58,28 @@
 //!    renderer is the single place to change it.
 //!
 //! 7. **Per-line horizontal alignment matches the chosen anchor.**
-//!    `draw_lines_onto` aligns each line within the text block:
+//!    [`crate::text`] aligns each line within the text block:
 //!    *Left positions left-align each line to `origin_x`, *Right
 //!    positions right-align each line to `origin_x + text_w`, and
 //!    *Center positions center each line within `text_w`. A previous
 //!    CSS-overlay preview used `text-align: center` uniformly, breaking
 //!    parity for multi-line text with varying line widths at *Left /
 //!    *Right anchors.
+//!
+//! 8. **Automatic ink is decided from the original file.** See
+//!    [`crate::tone`]. The preview receives the same [`ToneMap`] the
+//!    export computes, so both make the same choice.
+//!
+//! 9. **Nothing is a fixed number of pixels.** Layout happens in
+//!    reference units and is multiplied by one scale factor at the end.
 
-use ab_glyph::{FontVec, PxScale};
-use image::imageops::overlay;
 use image::{DynamicImage, Rgba, RgbaImage};
-use imageproc::drawing::{draw_text_mut, text_size};
-use imageproc::geometric_transformations::{rotate_about_center, Interpolation};
 use serde::{Deserialize, Serialize};
+
+use crate::fonts::{Fonts, Typeface};
+use crate::mask::{rotated_half_extents, sin_cos, Mask};
+use crate::text::{Align, TextBlock};
+use crate::tone::{Area, Ink, ToneMap};
 
 /// The reference short-edge length the slider's font-size / margin values
 /// are anchored to. The WASM preview calls this same function, so no
@@ -119,16 +120,28 @@ fn default_stroke_opacity() -> u32 {
     100
 }
 
+/// How the mark gets its colour.
+#[derive(Debug, Clone, Copy, PartialEq, Default, Deserialize, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum InkMode {
+    /// Use `color` and the `stroke_*` fields as given.
+    #[default]
+    Fixed,
+    /// Pick light or dark ink for each picture, with a soft contrast edge
+    /// where the background needs one. `color` and `stroke_*` are ignored.
+    Auto,
+}
+
 /// Tile/repeat watermark across the entire image — the strongest
 /// anti-screenshot pattern. When enabled, position and margin are
-/// ignored; the text is stamped in a regular grid at the configured
-/// spacing, with each stamp rotated by `rotation`.
+/// ignored; rows of marks follow the direction of `rotation`, and every
+/// other row is shifted by half a step.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TileConfig {
     pub enabled: bool,
-    /// Distance between tile centres at REFERENCE_EDGE=1000. Scaled
-    /// the same way fontSize and margin are.
+    /// Clear space between marks at REFERENCE_EDGE=1000. Scaled the same
+    /// way fontSize and margin are.
     pub spacing: u32,
 }
 
@@ -168,6 +181,9 @@ pub struct VisibleConfig {
     /// are ignored.
     #[serde(default)]
     pub tile: TileConfig,
+    /// Saved settings from before this field keep their fixed colour.
+    #[serde(default)]
+    pub ink: InkMode,
 }
 
 impl Default for VisibleConfig {
@@ -184,6 +200,7 @@ impl Default for VisibleConfig {
             stroke_color: default_stroke_color(),
             stroke_opacity: default_stroke_opacity(),
             tile: TileConfig::default(),
+            ink: InkMode::Fixed,
         }
     }
 }
@@ -208,475 +225,404 @@ pub fn parse_hex_color(s: &str) -> Rgba<u8> {
     Rgba([bytes[0], bytes[1], bytes[2], 255])
 }
 
-pub fn compute_position(
-    image_w: u32,
-    image_h: u32,
-    text_w: u32,
-    text_h: u32,
+/// Top-left corner of a `block_w` x `block_h` block on the picture.
+///
+/// There is deliberately no clamping. When the block is larger than the
+/// picture it overflows both edges equally for centred anchors and the
+/// far edge for the others, and the user sees exactly that.
+pub fn anchor_origin(
+    (image_w, image_h): (f32, f32),
+    (block_w, block_h): (f32, f32),
     position: WatermarkPosition,
-    margin: u32,
-) -> (i32, i32) {
-    let iw = image_w as i32;
-    let ih = image_h as i32;
-    let tw = text_w as i32;
-    let th = text_h as i32;
-    let m = margin as i32;
-
+    margin: f32,
+) -> (f32, f32) {
     use WatermarkPosition::*;
-
-    // Custom anchor: (x, y) fractions in [0,1] specify the text
-    // BLOCK CENTER. Margin is intentionally ignored — the user
-    // dragged the watermark to exactly this point. Fractions
-    // outside [0,1] are honoured (drag past the image edge ⇒ the
-    // watermark really goes off-canvas; consistent with the
-    // grid-anchor overflow contract).
-    if let Custom { x, y } = position {
-        let anchor_x = (x * image_w as f32).round() as i32;
-        let anchor_y = (y * image_h as f32).round() as i32;
-        return (anchor_x - tw / 2, anchor_y - th / 2);
-    }
-
     let x = match position {
-        TopLeft | CenterLeft | BottomLeft => m,
-        TopCenter | Center | BottomCenter => (iw - tw) / 2,
-        TopRight | CenterRight | BottomRight => iw - tw - m,
-        Custom { .. } => unreachable!("handled above"),
+        TopLeft | CenterLeft | BottomLeft => margin,
+        TopCenter | Center | BottomCenter => (image_w - block_w) / 2.0,
+        TopRight | CenterRight | BottomRight => image_w - block_w - margin,
+        // The fractions name the block's centre, margin not applied: the
+        // user dragged the mark to exactly this point.
+        Custom { x, .. } => x * image_w - block_w / 2.0,
     };
     let y = match position {
-        TopLeft | TopCenter | TopRight => m,
-        CenterLeft | Center | CenterRight => (ih - th) / 2,
-        BottomLeft | BottomCenter | BottomRight => ih - th - m,
-        Custom { .. } => unreachable!("handled above"),
+        TopLeft | TopCenter | TopRight => margin,
+        CenterLeft | Center | CenterRight => (image_h - block_h) / 2.0,
+        BottomLeft | BottomCenter | BottomRight => image_h - block_h - margin,
+        Custom { y, .. } => y * image_h - block_h / 2.0,
     };
-
-    // No `.max(0)` clamp here. When the text is wider or taller than
-    // the image, the raw origin is what CSS's translate(-50%, -50%)
-    // and right/bottom anchoring produce — overflow extends past the
-    // image edges symmetrically for centered positions and past the
-    // far edge for *right / *bottom positions. Clamping to (0,0)
-    // would silently re-anchor overflowing centered text to the
-    // top-left corner, which is the WYSIWYG violation we explicitly
-    // refuse. `draw_text_mut` and `overlay()` both clip out-of-bounds
-    // pixels safely, so negative origins are not a crash risk.
     (x, y)
 }
 
-fn measure_block(font: &FontVec, scale: PxScale, text: &str) -> (u32, u32, u32) {
-    let line_height = scale.y as u32;
-    if text.is_empty() {
-        return (0, 0, line_height);
+/// [`anchor_origin`] on whole pixels.
+pub fn compute_position(
+    image_w: u32,
+    image_h: u32,
+    block_w: u32,
+    block_h: u32,
+    position: WatermarkPosition,
+    margin: u32,
+) -> (i32, i32) {
+    let (x, y) = anchor_origin(
+        (image_w as f32, image_h as f32),
+        (block_w as f32, block_h as f32),
+        position,
+        margin as f32,
+    );
+    (x.round() as i32, y.round() as i32)
+}
+
+fn alignment(position: WatermarkPosition) -> Align {
+    use WatermarkPosition::*;
+    match position {
+        TopLeft | CenterLeft | BottomLeft => Align::Left,
+        TopCenter | Center | BottomCenter | Custom { .. } => Align::Center,
+        TopRight | CenterRight | BottomRight => Align::Right,
     }
-    let mut max_w: u32 = 0;
-    let mut lines: u32 = 0;
-    for line in text.split('\n') {
-        let (w, _h) = text_size(scale, font, line);
-        if w > max_w {
-            max_w = w;
+}
+
+/// Rotations smaller than this are drawn upright, without resampling.
+const MIN_ROTATION: f32 = 0.05;
+
+/// Smallest step between repeated marks, in reference units.
+const MIN_TILE_STEP: f32 = 12.0;
+
+/// Reach of the automatic contrast edge, as a fraction of the font size.
+const EDGE_REACH: f32 = 0.14;
+
+/// Opacity of the contrast edge next to the glyph when the background
+/// needs all of it.
+const EDGE_STRENGTH: f32 = 0.62;
+
+/// Where the marks go, in reference units: the picture's short edge is
+/// always [`REFERENCE_EDGE`] long, whatever its size in pixels.
+struct Layout<'a> {
+    config: &'a VisibleConfig,
+    /// Pixels per reference unit.
+    scale: f32,
+    width: f32,
+    height: f32,
+    block_w: f32,
+    block_h: f32,
+    rotation: f32,
+}
+
+impl<'a> Layout<'a> {
+    fn new(config: &'a VisibleConfig, typeface: &Typeface, width: u32, height: u32) -> Self {
+        let scale = width.min(height).max(1) as f32 / REFERENCE_EDGE;
+        let block = TextBlock::new(typeface, font_units(config), &config.visible_mark_text);
+        Layout {
+            config,
+            scale,
+            width: width as f32 / scale,
+            height: height as f32 / scale,
+            block_w: block.width,
+            block_h: block.height,
+            rotation: if config.rotation.abs() > MIN_ROTATION {
+                config.rotation
+            } else {
+                0.0
+            },
         }
-        lines += 1;
     }
-    let total_h = lines.saturating_mul(line_height);
-    (max_w, total_h, line_height)
+
+    /// Centre of a single mark.
+    fn centre(&self) -> (f32, f32) {
+        let (x, y) = anchor_origin(
+            (self.width, self.height),
+            (self.block_w, self.block_h),
+            self.config.position,
+            self.config.margin as f32,
+        );
+        (x + self.block_w / 2.0, y + self.block_h / 2.0)
+    }
+
+    /// Centres of the repeated marks relative to the picture's centre.
+    /// Rows run along the text, like the lines of a page turned with it.
+    fn lattice(&self) -> Vec<(f32, f32)> {
+        let gap = self.config.tile.spacing as f32;
+        let along = (self.block_w + gap).max(MIN_TILE_STEP);
+        let across = (self.block_h + gap).max(MIN_TILE_STEP);
+        let (sin, cos) = sin_cos(self.rotation);
+        let (reach_x, reach_y) =
+            rotated_half_extents(self.block_w, self.block_h, self.rotation);
+        let (limit_x, limit_y) = (self.width / 2.0 + reach_x, self.height / 2.0 + reach_y);
+        let radius = (limit_x * limit_x + limit_y * limit_y).sqrt();
+
+        let rows = (radius / across).ceil() as i32;
+        let columns = (radius / along).ceil() as i32 + 1;
+        let mut centres = Vec::new();
+        for row in -rows..=rows {
+            let shift = if row % 2 == 0 { 0.0 } else { along / 2.0 };
+            let v = row as f32 * across;
+            for column in -columns..=columns {
+                let u = column as f32 * along + shift;
+                let (x, y) = (u * cos - v * sin, u * sin + v * cos);
+                if x.abs() < limit_x && y.abs() < limit_y {
+                    centres.push((x, y));
+                }
+            }
+        }
+        centres
+    }
+
+    /// The upright box around a mark centred at `centre`, as fractions
+    /// of the picture.
+    fn area(&self, centre: (f32, f32)) -> Area {
+        let (half_w, half_h) = rotated_half_extents(self.block_w, self.block_h, self.rotation);
+        let (w, h) = (self.width as f64, self.height as f64);
+        Area {
+            left: (centre.0 - half_w) as f64 / w,
+            top: (centre.1 - half_h) as f64 / h,
+            right: (centre.0 + half_w) as f64 / w,
+            bottom: (centre.1 + half_h) as f64 / h,
+        }
+    }
 }
 
-fn rotation_buffer_side(text_w: u32, text_h: u32) -> u32 {
-    let diag = ((text_w as f32).hypot(text_h as f32)).ceil() as u32;
-    diag.saturating_add(4)
+fn font_units(config: &VisibleConfig) -> f32 {
+    config.font_size.max(1) as f32
 }
 
-/// Compute the bounding box of the watermark without rendering pixels.
-/// Returns `(x, y, width, height)` in image coordinates. For tile mode,
-/// returns `None` since there's no single meaningful bbox.
+/// Bounding box of a single mark in pixels, `(x, y, width, height)`.
+/// `None` when there is no text, when the text cannot be drawn, or in
+/// tile mode, where no single box exists.
 pub fn compute_watermark_bbox(
     image_w: u32,
     image_h: u32,
     config: &VisibleConfig,
-    font: &FontVec,
-    bold_font: Option<&FontVec>,
+    fonts: &Fonts,
 ) -> Option<(i32, i32, u32, u32)> {
-    if config.tile.enabled {
+    if config.tile.enabled || config.visible_mark_text.trim().is_empty() {
         return None;
     }
-    if config.visible_mark_text.trim().is_empty() {
-        return None;
+    let typeface = fonts.typeface_for(&config.visible_mark_text).ok()?;
+    let layout = Layout::new(config, &typeface, image_w, image_h);
+    let area = layout.area(layout.centre());
+    let (w, h) = (image_w as f64, image_h as f64);
+    let (left, top) = ((area.left * w).floor(), (area.top * h).floor());
+    Some((
+        left as i32,
+        top as i32,
+        ((area.right * w).ceil() - left) as u32,
+        ((area.bottom * h).ceil() - top) as u32,
+    ))
+}
+
+/// One mark, ready to composite: the glyphs and what surrounds them.
+struct Stamp {
+    fill: Mask,
+    /// Outline or contrast edge, already cut away under the glyphs.
+    edge: Option<Mask>,
+    /// From the mark's centre to the masks' top-left corner, in pixels.
+    offset: (f32, f32),
+}
+
+/// Colour and opacity (0 to 1) of the two layers of a stamp.
+#[derive(Clone, Copy)]
+struct Paint {
+    fill: (Rgba<u8>, f32),
+    edge: (Rgba<u8>, f32),
+}
+
+impl Paint {
+    fn fixed(config: &VisibleConfig) -> Self {
+        Paint {
+            fill: (parse_hex_color(&config.color), percent(config.opacity)),
+            edge: (
+                parse_hex_color(&config.stroke_color),
+                percent(config.stroke_opacity),
+            ),
+        }
     }
 
-    let effective_font = scale_to_image(config.font_size, image_w, image_h);
-    let effective_margin = scale_to_image(config.margin, image_w, image_h);
-    let scale = PxScale {
-        x: effective_font as f32,
-        y: effective_font as f32,
-    };
-
-    let measure_font = bold_font.unwrap_or(font);
-    let (text_w, text_h, _line_h) = measure_block(measure_font, scale, &config.visible_mark_text);
-
-    let (origin_x, origin_y) = compute_position(
-        image_w,
-        image_h,
-        text_w,
-        text_h,
-        config.position,
-        effective_margin,
-    );
-
-    let stroke_eff = if config.stroke_width > 0 {
-        scale_to_image(config.stroke_width, image_w, image_h).min(64) as i32
-    } else {
-        0
-    };
-
-    if config.rotation.abs() > 0.05 {
-        let buf_w = text_w + 2 + (stroke_eff as u32 * 2);
-        let buf_h = text_h + (text_h / 5).max(4) + (stroke_eff as u32 * 2);
-        let rot_side = rotation_buffer_side(buf_w, buf_h);
-        let text_centre_x = origin_x + text_w as i32 / 2;
-        let text_centre_y = origin_y + text_h as i32 / 2;
-        let bx = text_centre_x - rot_side as i32 / 2;
-        let by = text_centre_y - rot_side as i32 / 2;
-        Some((bx, by, rot_side, rot_side))
-    } else {
-        let bx = origin_x - stroke_eff;
-        let by = origin_y - stroke_eff;
-        let bw = text_w + 2 + (stroke_eff as u32 * 2);
-        let bh = text_h + (text_h / 5).max(4) + (stroke_eff as u32 * 2);
-        Some((bx, by, bw, bh))
+    fn automatic(config: &VisibleConfig, ink: Ink) -> Self {
+        let opacity = percent(config.opacity);
+        Paint {
+            fill: (ink.fill(), opacity),
+            edge: (ink.edge_color(), opacity * ink.edge * EDGE_STRENGTH),
+        }
     }
 }
 
+fn percent(value: u32) -> f32 {
+    value.min(100) as f32 / 100.0
+}
+
+impl Stamp {
+    fn new(config: &VisibleConfig, typeface: &Typeface, layout: &Layout) -> Self {
+        let font_px = font_units(config) * layout.scale;
+        let automatic = config.ink == InkMode::Auto;
+        let reach = if automatic {
+            font_px * EDGE_REACH
+        } else {
+            config.stroke_width as f32 * layout.scale
+        };
+
+        let pad = reach.ceil() as u32 + 1;
+        let block = TextBlock::new(typeface, font_px, &config.visible_mark_text);
+        let mut fill = block.rasterize(alignment(config.position), pad);
+        let mut edge = (reach > 0.0).then(|| {
+            let mut edge = if automatic {
+                fill.map_distance(|d| {
+                    let near = (1.0 - d / reach).max(0.0);
+                    near * near
+                })
+            } else {
+                fill.map_distance(|d| reach + 0.5 - d)
+            };
+            for (outside, glyph) in edge.data.iter_mut().zip(&fill.data) {
+                *outside = (*outside as u32 * (255 - *glyph as u32) / 255) as u8;
+            }
+            edge
+        });
+
+        // The masks carry more spare room on the right and below, so
+        // their centre is not the block's centre. Follow the difference
+        // through the rotation.
+        let from_centre = (
+            pad as f32 + block.width / 2.0 - fill.width as f32 / 2.0,
+            pad as f32 + block.height / 2.0 - fill.height as f32 / 2.0,
+        );
+        let mut shift = from_centre;
+        if layout.rotation != 0.0 {
+            fill = fill.rotate(layout.rotation);
+            edge = edge.map(|mask| mask.rotate(layout.rotation));
+            let (sin, cos) = sin_cos(layout.rotation);
+            shift = (
+                from_centre.0 * cos - from_centre.1 * sin,
+                from_centre.0 * sin + from_centre.1 * cos,
+            );
+        }
+        Stamp {
+            offset: (
+                -shift.0 - fill.width as f32 / 2.0,
+                -shift.1 - fill.height as f32 / 2.0,
+            ),
+            fill,
+            edge,
+        }
+    }
+
+    fn draw(&self, canvas: &mut RgbaImage, centre: (f32, f32), paint: Paint) {
+        let x = (centre.0 + self.offset.0).round() as i32;
+        let y = (centre.1 + self.offset.1).round() as i32;
+        if let Some(edge) = &self.edge {
+            blend_mask(canvas, edge, x, y, paint.edge);
+        }
+        blend_mask(canvas, &self.fill, x, y, paint.fill);
+    }
+}
+
+/// Composite one colour through a mask, clipped to the canvas.
+fn blend_mask(canvas: &mut RgbaImage, mask: &Mask, x: i32, y: i32, (color, opacity): (Rgba<u8>, f32)) {
+    if opacity <= 0.0 {
+        return;
+    }
+    let (canvas_w, canvas_h) = (canvas.width() as i32, canvas.height() as i32);
+    let columns = 0.max(-x)..(mask.width as i32).min(canvas_w - x);
+    for my in 0.max(-y)..(mask.height as i32).min(canvas_h - y) {
+        for mx in columns.clone() {
+            let coverage = mask.data[(my as u32 * mask.width + mx as u32) as usize];
+            if coverage > 0 {
+                let pixel = canvas.get_pixel_mut((x + mx) as u32, (y + my) as u32);
+                blend(pixel, color, coverage as f32 / 255.0 * opacity);
+            }
+        }
+    }
+}
+
+/// Source-over on non-premultiplied pixels.
+fn blend(under: &mut Rgba<u8>, color: Rgba<u8>, alpha: f32) {
+    let under_alpha = under.0[3] as f32 / 255.0;
+    let out_alpha = alpha + under_alpha * (1.0 - alpha);
+    if out_alpha <= 0.0 {
+        return;
+    }
+    let share = alpha / out_alpha;
+    for channel in 0..3 {
+        let below = under.0[channel] as f32;
+        under.0[channel] = (below + (color.0[channel] as f32 - below) * share).round() as u8;
+    }
+    under.0[3] = (out_alpha * 255.0).round() as u8;
+}
+
+/// Draw the visible mark on a copy of `source`.
 pub fn render(
     source: &DynamicImage,
     config: &VisibleConfig,
-    font: &FontVec,
-    bold_font: Option<&FontVec>,
+    fonts: &Fonts,
 ) -> Result<RgbaImage, String> {
-    let mut canvas: RgbaImage = source.to_rgba8();
-
-    if config.visible_mark_text.trim().is_empty() {
-        return Ok(canvas);
-    }
-
-    let (img_w, img_h) = (canvas.width(), canvas.height());
-
-    let effective_font = scale_to_image(config.font_size, img_w, img_h);
-    let effective_margin = scale_to_image(config.margin, img_w, img_h);
-
-    let scale = PxScale {
-        x: effective_font as f32,
-        y: effective_font as f32,
-    };
-
-    // If a real bold font was passed in, measure with it so the buffer
-    // matches the actual rendered glyph metrics. Otherwise measure with
-    // the regular (and we'll synthesize bold below).
-    let measure_font: &FontVec = bold_font.unwrap_or(font);
-    let (text_w, text_h, line_h) = measure_block(measure_font, scale, &config.visible_mark_text);
-
-    let (origin_x, origin_y) = compute_position(
-        img_w,
-        img_h,
-        text_w,
-        text_h,
-        config.position,
-        effective_margin,
-    );
-
-    let color = parse_hex_color(&config.color);
-    let opacity_clamped = config.opacity.min(100);
-    let user_alpha = ((opacity_clamped as f32 / 100.0) * 255.0).round() as u8;
-
-    // Stroke: scale-to-image and clamp to a reasonable cap so a
-    // misconfigured stroke can't quadratically blow up render
-    // time. 12 px at the reference 1000-px edge is already a very
-    // thick outline; the inspector slider tops out at 8.
-    let stroke_eff = if config.stroke_width > 0 {
-        scale_to_image(config.stroke_width, img_w, img_h).min(64)
-    } else {
-        0
-    };
-    let stroke_alpha = if stroke_eff > 0 {
-        let s = config.stroke_opacity.min(100);
-        ((s as f32 / 100.0) * 255.0).round() as u8
-    } else {
-        0
-    };
-
-    // Build a transparent text buffer with SOLID-ALPHA colour so the
-    // optional synthetic-bold double-draw saturates to 255 in overlap
-    // regions (no alpha pileup). Apply the user's opacity uniformly
-    // after.
-    //
-    // Path A: `bold_font` is `Some(...)` — the user has dropped a real
-    // Inter-Bold.ttf into resources/fonts/. Draw the text **once**
-    // with that font, single pass, true bold glyph outlines. Pixel-
-    // accurate native export when the optional font is present.
-    //
-    // Path B: `bold_font` is `None` — ab_glyph cannot set the wght
-    // axis on Inter Variable, so the only way to approximate bold is
-    // to draw each glyph twice shifted by +1 px horizontally. Strokes
-    // thicken by ~1 px — close to Inter Bold's ~1.5× stroke weight
-    // but the underlying *letterforms* are still Inter Regular's.
-    // Documented honestly in docs/watermark-engine-references.md.
-    let fill_buf = render_bold_text_buffer(
-        font,
-        bold_font,
-        scale,
-        Rgba([color.0[0], color.0[1], color.0[2], 255]),
-        user_alpha,
-        &config.visible_mark_text,
-        line_h,
-        text_w,
-        text_h,
-        config.position,
-    );
-
-    // If stroke is enabled, build an outline layer the same size as
-    // fill_buf + 2*stroke_eff padding on each side. The fill is then
-    // composited at (stroke_eff, stroke_eff) inside the layer so the
-    // stroke surrounds the glyph shapes evenly. Result is a single
-    // composite buffer that the existing rotation/blit path treats
-    // exactly like the old fill-only buffer (just bigger).
-    let (text_buf, content_offset_x, content_offset_y) =
-        if stroke_eff > 0 && stroke_alpha > 0 {
-            let s = stroke_eff as i32;
-            let stroke_color = parse_hex_color(&config.stroke_color);
-            let comp_w = (fill_buf.width() as i32 + 2 * s) as u32;
-            let comp_h = (fill_buf.height() as i32 + 2 * s) as u32;
-            let mut stroke_layer =
-                RgbaImage::from_pixel(comp_w, comp_h, Rgba([0, 0, 0, 0]));
-
-            // Draw the text at every offset in the [-s, +s] square
-            // ring (excluding the centre, which the fill covers). The
-            // square outline is cheaper than a true round outline and
-            // visually indistinguishable at typical sizes (1-8 px).
-            // Stroke uses single-pass (no synthetic bold) so the
-            // outline stays crisp; the fill on top still uses
-            // synthetic/real bold as the user configured.
-            let stroke_draw_font = bold_font.unwrap_or(font);
-            for dy in -s..=s {
-                for dx in -s..=s {
-                    if dx == 0 && dy == 0 {
-                        continue;
-                    }
-                    draw_lines_onto(
-                        &mut stroke_layer,
-                        stroke_draw_font,
-                        scale,
-                        Rgba([
-                            stroke_color.0[0],
-                            stroke_color.0[1],
-                            stroke_color.0[2],
-                            255,
-                        ]),
-                        &config.visible_mark_text,
-                        line_h,
-                        s + dx,
-                        s + dy,
-                        text_w,
-                        config.position,
-                    );
-                }
-            }
-            if stroke_alpha < 255 {
-                for px in stroke_layer.pixels_mut() {
-                    if px.0[3] > 0 {
-                        let scaled = (px.0[3] as u32 * stroke_alpha as u32) / 255;
-                        px.0[3] = scaled as u8;
-                    }
-                }
-            }
-            overlay(&mut stroke_layer, &fill_buf, s as i64, s as i64);
-            (stroke_layer, s, s)
-        } else {
-            (fill_buf, 0, 0)
-        };
-
-    // Build the final stamp (with optional rotation applied).
-    let stamp = if config.rotation.abs() > 0.05 {
-        let rot_side = rotation_buffer_side(text_buf.width(), text_buf.height());
-        let mut rot_buf = RgbaImage::from_pixel(rot_side, rot_side, Rgba([0, 0, 0, 0]));
-        let dst_x = ((rot_side as i32 - text_buf.width() as i32) / 2) as i64;
-        let dst_y = ((rot_side as i32 - text_buf.height() as i32) / 2) as i64;
-        overlay(&mut rot_buf, &text_buf, dst_x, dst_y);
-        let radians = config.rotation.to_radians();
-        rotate_about_center(
-            &rot_buf,
-            radians,
-            Interpolation::Bilinear,
-            Rgba([0, 0, 0, 0]),
-        )
-    } else {
-        text_buf
-    };
-
-    if config.tile.enabled {
-        // Tile mode: repeat the stamp across the entire canvas.
-        let spacing = scale_to_image(config.tile.spacing, img_w, img_h).max(stamp.width().max(stamp.height()));
-        let sw = stamp.width() as i32;
-        let sh = stamp.height() as i32;
-        let sp = spacing as i32;
-
-        // Centre the grid on the image so the pattern looks balanced.
-        let cx = img_w as i32 / 2;
-        let cy = img_h as i32 / 2;
-        let start_x = cx - ((cx / sp) + 1) * sp;
-        let start_y = cy - ((cy / sp) + 1) * sp;
-
-        let mut gx = start_x;
-        while gx < img_w as i32 + sw {
-            let mut gy = start_y;
-            while gy < img_h as i32 + sh {
-                let blit_x = (gx - sw / 2) as i64;
-                let blit_y = (gy - sh / 2) as i64;
-                overlay(&mut canvas, &stamp, blit_x, blit_y);
-                gy += sp;
-            }
-            gx += sp;
-        }
-    } else {
-        // Single placement.
-        if config.rotation.abs() > 0.05 {
-            let text_centre_x = origin_x + text_w as i32 / 2;
-            let text_centre_y = origin_y + text_h as i32 / 2;
-            let comp_x = (text_centre_x - stamp.width() as i32 / 2) as i64;
-            let comp_y = (text_centre_y - stamp.height() as i32 / 2) as i64;
-            overlay(&mut canvas, &stamp, comp_x, comp_y);
-        } else {
-            overlay(
-                &mut canvas,
-                &stamp,
-                (origin_x - content_offset_x) as i64,
-                (origin_y - content_offset_y) as i64,
-            );
-        }
-    }
-
+    let mut canvas = source.to_rgba8();
+    render_onto(&mut canvas, config, fonts, None)?;
     Ok(canvas)
 }
 
-/// Build a transparent RGBA buffer containing the watermark text drawn
-/// with synthetic-bold weight at exactly `user_alpha` opacity.
+/// Draw the visible mark on `canvas`.
 ///
-/// The buffer's width is `text_w + 2` so the +1-px offset bold pass has
-/// somewhere to land without clipping at the right edge.
-fn render_bold_text_buffer(
-    font: &FontVec,
-    bold_font: Option<&FontVec>,
-    scale: PxScale,
-    color_solid: Rgba<u8>,
-    user_alpha: u8,
-    text: &str,
-    line_h: u32,
-    text_w: u32,
-    text_h: u32,
-    position: WatermarkPosition,
-) -> RgbaImage {
-    // Buffer is intentionally a little bigger than the measured text:
-    // +2 px wide for the +1-px synthetic-bold offset, +20 % tall so
-    // glyph descenders (g, y, p, etc.) don't get clipped at the
-    // bottom edge when `line_h` approximates `scale.y`.
-    let buf_w = text_w + 2;
-    let buf_h = text_h + (text_h / 5).max(4);
-    let mut buf = RgbaImage::from_pixel(buf_w, buf_h, Rgba([0, 0, 0, 0]));
+/// `tone` is the original picture's tone map. Without it, automatic ink
+/// is chosen from `canvas` itself, which is right only when that is the
+/// original at full size.
+pub fn render_onto(
+    canvas: &mut RgbaImage,
+    config: &VisibleConfig,
+    fonts: &Fonts,
+    tone: Option<&ToneMap>,
+) -> Result<(), String> {
+    let (width, height) = canvas.dimensions();
+    if config.visible_mark_text.trim().is_empty() || width == 0 || height == 0 {
+        return Ok(());
+    }
 
-    match bold_font {
-        Some(bold) => {
-            // Real bold available — single pass, true bold outlines.
-            // Real bold outlines for native export when available.
-            draw_lines_onto(
-                &mut buf,
-                bold,
-                scale,
-                color_solid,
-                text,
-                line_h,
-                0,
-                0,
-                text_w,
-                position,
-            );
+    let typeface = fonts.typeface_for(&config.visible_mark_text)?;
+    let layout = Layout::new(config, &typeface, width, height);
+    let stamp = Stamp::new(config, &typeface, &layout);
+    let scale = layout.scale;
+
+    if config.ink == InkMode::Fixed {
+        let paint = Paint::fixed(config);
+        for centre in centres(&layout) {
+            stamp.draw(canvas, (centre.0 * scale, centre.1 * scale), paint);
         }
+        return Ok(());
+    }
+
+    let measured;
+    let tone = match tone {
+        Some(tone) => tone,
         None => {
-            // Fallback: synthetic bold via 2-pass horizontal offset.
-            // The buffer's solid alpha means overlap saturates at 255
-            // — no compound-alpha colour drift.
-            draw_lines_onto(
-                &mut buf,
-                font,
-                scale,
-                color_solid,
-                text,
-                line_h,
-                0,
-                0,
-                text_w,
-                position,
-            );
-            draw_lines_onto(
-                &mut buf,
-                font,
-                scale,
-                color_solid,
-                text,
-                line_h,
-                1,
-                0,
-                text_w,
-                position,
-            );
+            measured = ToneMap::from_image(canvas);
+            &measured
         }
+    };
+    // Ink is chosen in the original's layout. The canvas may be a scaled
+    // copy whose sides were rounded to whole pixels.
+    let original = Layout::new(config, &typeface, tone.width, tone.height);
+
+    if !config.tile.enabled {
+        let ink = tone.ink_for(original.area(original.centre()));
+        let (x, y) = layout.centre();
+        stamp.draw(canvas, (x * scale, y * scale), Paint::automatic(config, ink));
+        return Ok(());
     }
 
-    // Apply the user's opacity uniformly. The buffer now carries
-    // exactly the alpha the user asked for, on every pixel — no
-    // pileup, no colour drift.
-    if user_alpha < 255 {
-        for px in buf.pixels_mut() {
-            if px.0[3] > 0 {
-                let scaled = (px.0[3] as u32 * user_alpha as u32) / 255;
-                px.0[3] = scaled as u8;
-            }
-        }
+    let overall = tone.ink_for(Area { left: 0.0, top: 0.0, right: 1.0, bottom: 1.0 });
+    for (dx, dy) in layout.lattice() {
+        let spot = (original.width / 2.0 + dx, original.height / 2.0 + dy);
+        let ink = tone.ink_near(original.area(spot), overall);
+        let centre = ((layout.width / 2.0 + dx) * scale, (layout.height / 2.0 + dy) * scale);
+        stamp.draw(canvas, centre, Paint::automatic(config, ink));
     }
-
-    buf
+    Ok(())
 }
 
-fn draw_lines_onto(
-    canvas: &mut RgbaImage,
-    font: &FontVec,
-    scale: PxScale,
-    rgba: Rgba<u8>,
-    text: &str,
-    line_h: u32,
-    origin_x: i32,
-    origin_y: i32,
-    text_w: u32,
-    position: WatermarkPosition,
-) {
-    for (i, line) in text.split('\n').enumerate() {
-        if line.is_empty() {
-            continue;
-        }
-        let line_y = origin_y + (i as i32) * (line_h as i32);
-        let (this_line_w, _h) = text_size(scale, font, line);
-        // Custom positions center each line within the block, same
-        // as the grid Center anchors — the watermark visually sits
-        // around its anchor point and short lines look balanced.
-        let line_x = match position {
-            WatermarkPosition::TopCenter
-            | WatermarkPosition::Center
-            | WatermarkPosition::BottomCenter
-            | WatermarkPosition::Custom { .. } => {
-                origin_x + ((text_w as i32 - this_line_w as i32) / 2)
-            }
-            WatermarkPosition::TopRight
-            | WatermarkPosition::CenterRight
-            | WatermarkPosition::BottomRight => origin_x + (text_w as i32 - this_line_w as i32),
-            _ => origin_x,
-        };
-        draw_text_mut(canvas, rgba, line_x, line_y, scale, font, line);
+/// Every mark's centre in reference units.
+fn centres(layout: &Layout) -> Vec<(f32, f32)> {
+    if !layout.config.tile.enabled {
+        return vec![layout.centre()];
     }
+    let (cx, cy) = (layout.width / 2.0, layout.height / 2.0);
+    layout.lattice().iter().map(|(x, y)| (cx + x, cy + y)).collect()
 }
 
 #[cfg(test)]
@@ -780,164 +726,6 @@ mod tests {
     }
 
     #[test]
-    fn measure_block_uses_unity_line_height() {
-        // Contract rule 6: line spacing = font height (1.0
-        // multiplier). If anyone bumps this to a typographic 1.2,
-        // both WASM preview and native export will change because
-        // they call this same renderer.
-        let font = crate::fonts::Fonts::load().unwrap().latin;
-        let scale = PxScale { x: 40.0, y: 40.0 };
-        let (_w, total_h, line_h) = measure_block(&font, scale, "A\nB\nC");
-        assert_eq!(
-            line_h, 40,
-            "line_height must equal scale.y, not 1.2x scale.y"
-        );
-        assert_eq!(
-            total_h, 120,
-            "3 lines × 40px each = 120 px (no extra leading)"
-        );
-    }
-
-    #[test]
-    fn draw_lines_per_line_alignment_matches_anchor_center() {
-        // Contract rule 7: for *Center positions, each line is
-        // centered within the block's `text_w` (the widest line's
-        // width). We verify by rendering two lines of different
-        // widths and checking that the shorter line's drawn pixels
-        // start *to the right of* the longer line's left edge.
-        use crate::fonts::Fonts;
-        let fonts = Fonts::load().unwrap();
-        let scale = PxScale { x: 40.0, y: 40.0 };
-        let mut canvas = RgbaImage::from_pixel(400, 200, Rgba([255, 255, 255, 255]));
-        // Two lines: "WIDE LINE" (long) and "SHORT" (short).
-        let text = "WIDE LINE\nSHORT";
-        let (text_w, _h, line_h) = measure_block(&fonts.latin, scale, text);
-        draw_lines_onto(
-            &mut canvas,
-            &fonts.latin,
-            scale,
-            Rgba([0, 0, 0, 255]),
-            text,
-            line_h,
-            0,
-            0,
-            text_w,
-            WatermarkPosition::Center,
-        );
-        // Find the leftmost dark pixel on line 1 (y in [0, 40)).
-        let leftmost_line1 = leftmost_dark_x(&canvas, 0..40);
-        // Find the leftmost dark pixel on line 2 (y in [40, 80)).
-        let leftmost_line2 = leftmost_dark_x(&canvas, 40..80);
-        assert!(
-            leftmost_line2 > leftmost_line1,
-            "Center anchor must center short lines: line2 leftmost {leftmost_line2} \
-             should be > line1 leftmost {leftmost_line1}"
-        );
-    }
-
-    #[test]
-    fn draw_lines_per_line_alignment_matches_anchor_right() {
-        // Contract rule 7: for *Right positions, each line is
-        // right-aligned to (origin_x + text_w). Short lines should
-        // have their RIGHT edges flush with the long line's right
-        // edge — i.e., short line is drawn further right than
-        // origin_x + 0.
-        use crate::fonts::Fonts;
-        let fonts = Fonts::load().unwrap();
-        let scale = PxScale { x: 40.0, y: 40.0 };
-        let mut canvas = RgbaImage::from_pixel(400, 200, Rgba([255, 255, 255, 255]));
-        let text = "WIDE LINE\nSHORT";
-        let (text_w, _h, line_h) = measure_block(&fonts.latin, scale, text);
-        draw_lines_onto(
-            &mut canvas,
-            &fonts.latin,
-            scale,
-            Rgba([0, 0, 0, 255]),
-            text,
-            line_h,
-            0,
-            0,
-            text_w,
-            WatermarkPosition::BottomRight,
-        );
-        let leftmost_line1 = leftmost_dark_x(&canvas, 0..40);
-        let leftmost_line2 = leftmost_dark_x(&canvas, 40..80);
-        assert!(
-            leftmost_line2 > leftmost_line1,
-            "Right anchor must push short lines rightward: line2 leftmost \
-             {leftmost_line2} should be > line1 leftmost {leftmost_line1}"
-        );
-        // The right edges of both lines should align near text_w.
-        let rightmost_line1 = rightmost_dark_x(&canvas, 0..40);
-        let rightmost_line2 = rightmost_dark_x(&canvas, 40..80);
-        let edge_diff = (rightmost_line1 as i32 - rightmost_line2 as i32).abs();
-        assert!(
-            edge_diff <= 3,
-            "Right edges must align within a few px: line1 right={rightmost_line1}, \
-             line2 right={rightmost_line2}"
-        );
-    }
-
-    #[test]
-    fn draw_lines_per_line_alignment_matches_anchor_left() {
-        // Contract rule 7: for *Left positions, each line is drawn
-        // at origin_x (no per-line adjustment). Short and long
-        // lines share the same left edge.
-        use crate::fonts::Fonts;
-        let fonts = Fonts::load().unwrap();
-        let scale = PxScale { x: 40.0, y: 40.0 };
-        let mut canvas = RgbaImage::from_pixel(400, 200, Rgba([255, 255, 255, 255]));
-        let text = "WIDE LINE\nSHORT";
-        let (text_w, _h, line_h) = measure_block(&fonts.latin, scale, text);
-        draw_lines_onto(
-            &mut canvas,
-            &fonts.latin,
-            scale,
-            Rgba([0, 0, 0, 255]),
-            text,
-            line_h,
-            0,
-            0,
-            text_w,
-            WatermarkPosition::TopLeft,
-        );
-        let leftmost_line1 = leftmost_dark_x(&canvas, 0..40);
-        let leftmost_line2 = leftmost_dark_x(&canvas, 40..80);
-        let edge_diff = (leftmost_line1 as i32 - leftmost_line2 as i32).abs();
-        assert!(
-            edge_diff <= 3,
-            "Left edges must align within a few px: line1 left={leftmost_line1}, \
-             line2 left={leftmost_line2}"
-        );
-    }
-
-    fn leftmost_dark_x(img: &RgbaImage, y_range: std::ops::Range<u32>) -> u32 {
-        for x in 0..img.width() {
-            for y in y_range.clone() {
-                let p = img.get_pixel(x, y);
-                // Source canvas is white (255,255,255); dark glyph
-                // pixels are anything noticeably below 128.
-                if p.0[0] < 128 || p.0[1] < 128 || p.0[2] < 128 {
-                    return x;
-                }
-            }
-        }
-        img.width()
-    }
-
-    fn rightmost_dark_x(img: &RgbaImage, y_range: std::ops::Range<u32>) -> u32 {
-        for x in (0..img.width()).rev() {
-            for y in y_range.clone() {
-                let p = img.get_pixel(x, y);
-                if p.0[0] < 128 || p.0[1] < 128 || p.0[2] < 128 {
-                    return x;
-                }
-            }
-        }
-        0
-    }
-
-    #[test]
     fn position_bottom_right_with_overflowing_width_returns_negative_x() {
         // For *Right positions: x = iw - tw - m. Overflow makes this
         // negative. CSS puts the text element's right edge at
@@ -951,7 +739,7 @@ mod tests {
 
     #[test]
     fn render_with_empty_text_returns_original() {
-        let font = crate::fonts::Fonts::load().unwrap().latin;
+        let fonts = Fonts::load().unwrap();
         let img =
             DynamicImage::ImageRgba8(RgbaImage::from_pixel(10, 10, Rgba([255, 255, 255, 255])));
         let cfg = VisibleConfig {
@@ -964,14 +752,14 @@ mod tests {
             margin: 0,
             ..Default::default()
         };
-        let out = render(&img, &cfg, &font, None).unwrap();
+        let out = render(&img, &cfg, &fonts).unwrap();
         assert_eq!(out.width(), 10);
         assert_eq!(out.height(), 10);
     }
 
     #[test]
     fn render_ascii_changes_pixels() {
-        let font = crate::fonts::Fonts::load().unwrap().latin;
+        let fonts = Fonts::load().unwrap();
         let img =
             DynamicImage::ImageRgba8(RgbaImage::from_pixel(1200, 800, Rgba([255, 255, 255, 255])));
         let cfg = VisibleConfig {
@@ -984,7 +772,7 @@ mod tests {
             margin: 8,
             ..Default::default()
         };
-        let out = render(&img, &cfg, &font, None).unwrap();
+        let out = render(&img, &cfg, &fonts).unwrap();
         let mut darkened = false;
         for p in out.pixels() {
             if p.0 != [255, 255, 255, 255] {
@@ -1020,19 +808,13 @@ mod tests {
     }
 
     #[test]
-    fn rotation_buffer_side_fits_diagonal() {
-        let side = rotation_buffer_side(100, 40);
-        assert!(side >= 108, "got {side}");
-    }
-
-    #[test]
     fn render_then_encode_produces_a_valid_png_file() {
         // End-to-end pipeline test: render watermark, then encode to
         // disk through the export module, then re-open the result.
         // If any step silently fails, this test catches it.
         use crate::export::{encode_to_path, OutputFormat};
 
-        let font = crate::fonts::Fonts::load().unwrap().latin;
+        let fonts = Fonts::load().unwrap();
         let img =
             DynamicImage::ImageRgba8(RgbaImage::from_pixel(1200, 800, Rgba([220, 220, 220, 255])));
         let cfg = VisibleConfig {
@@ -1047,7 +829,7 @@ mod tests {
         };
 
         let rendered =
-            render(&img, &cfg, &font, None).expect("render must not fail on a normal config");
+            render(&img, &cfg, &fonts).expect("render must not fail on a normal config");
         assert_eq!(rendered.width(), 1200);
         assert_eq!(rendered.height(), 800);
 
@@ -1056,7 +838,7 @@ mod tests {
         let out = dir.join("watermarked.png");
         let _ = std::fs::remove_file(&out);
 
-        encode_to_path(&rendered, &out, OutputFormat::Png, 100)
+        encode_to_path(&rendered, &out, OutputFormat::Png, 100, None)
             .expect("encode_to_path must succeed");
 
         assert!(
@@ -1090,30 +872,185 @@ mod tests {
     }
 
     #[test]
-    fn render_bold_buffer_preserves_user_opacity() {
-        // Synthetic bold must NOT amplify the user's chosen opacity.
-        // The buffer approach guarantees this: the buffer is drawn at
-        // solid alpha, then alpha is scaled to user_alpha once.
-        let font = crate::fonts::Fonts::load().unwrap().latin;
-        let buf = render_bold_text_buffer(
-            &font,
-            None,
-            PxScale { x: 40.0, y: 40.0 },
-            Rgba([255, 0, 0, 255]),
-            128, // user_alpha = 50 %
-            "test",
-            40,
-            // measure_block would give text_w/h but we use a generous
-            // upper bound here so the test does not depend on exact
-            // glyph metrics.
-            200,
-            48,
-            WatermarkPosition::TopLeft,
-        );
-        // Find the maximum alpha in the buffer; it must equal user_alpha
-        // (128), proving no pileup pushed any pixel above it.
-        let max_alpha = buf.pixels().map(|p| p.0[3]).max().unwrap_or(0);
-        assert_eq!(max_alpha, 128, "alpha pileup detected: max={max_alpha}");
+    fn opacity_is_never_exceeded() {
+        // Thickened CJK glyphs are drawn twice, and glyphs may touch.
+        // Neither may push a pixel past the opacity the user chose.
+        let fonts = Fonts::load().unwrap();
+        for text in ["test", "僅供測試"] {
+            let mut canvas = RgbaImage::from_pixel(1000, 1000, Rgba([0, 0, 0, 255]));
+            let cfg = VisibleConfig {
+                visible_mark_text: text.to_string(),
+                font_size: 80,
+                color: "#ffffff".to_string(),
+                opacity: 50,
+                ..Default::default()
+            };
+            render_onto(&mut canvas, &cfg, &fonts, None).unwrap();
+            let brightest = canvas.pixels().map(|p| p.0[0]).max().unwrap();
+            assert_eq!(brightest, 128, "{text}");
+        }
+    }
+
+    #[test]
+    fn stroke_does_not_tint_a_translucent_fill() {
+        // White at 50 % over mid-grey must stay lighter than the picture
+        // inside the letters even with a solid black outline.
+        let fonts = Fonts::load().unwrap();
+        let mut canvas = RgbaImage::from_pixel(1000, 1000, Rgba([120, 120, 120, 255]));
+        let cfg = VisibleConfig {
+            visible_mark_text: "I".to_string(),
+            font_size: 600,
+            color: "#ffffff".to_string(),
+            opacity: 50,
+            stroke_width: 6,
+            ..Default::default()
+        };
+        render_onto(&mut canvas, &cfg, &fonts, None).unwrap();
+        assert_eq!(canvas.get_pixel(500, 500).0, [188, 188, 188, 255]);
+        assert!(canvas.pixels().any(|p| p.0[0] < 5), "outline must be solid black");
+    }
+
+    #[test]
+    fn rotated_light_text_has_no_dark_fringe() {
+        let fonts = Fonts::load().unwrap();
+        let mut canvas = RgbaImage::from_pixel(1000, 1000, Rgba([120, 120, 120, 255]));
+        let cfg = VisibleConfig {
+            visible_mark_text: "Fringe".to_string(),
+            font_size: 120,
+            color: "#ffffff".to_string(),
+            rotation: -25.0,
+            ..Default::default()
+        };
+        render_onto(&mut canvas, &cfg, &fonts, None).unwrap();
+        assert!(canvas.pixels().all(|p| p.0[0] >= 120));
+    }
+
+    /// Share of the picture's area the mark darkens, and its centroid
+    /// and extent in fractions of the picture.
+    fn footprint(size: (u32, u32), cfg: &VisibleConfig, fonts: &Fonts) -> [f64; 7] {
+        let mut canvas = RgbaImage::from_pixel(size.0, size.1, Rgba([255, 255, 255, 255]));
+        render_onto(&mut canvas, cfg, fonts, None).unwrap();
+        let (w, h) = (size.0 as f64, size.1 as f64);
+        let (mut ink, mut sx, mut sy) = (0.0, 0.0, 0.0);
+        let mut edges = [1.0f64, 1.0, 0.0, 0.0];
+        for (x, y, p) in canvas.enumerate_pixels() {
+            let amount = (255 - p.0[0]) as f64 / 255.0;
+            let (fx, fy) = ((x as f64 + 0.5) / w, (y as f64 + 0.5) / h);
+            ink += amount;
+            sx += amount * fx;
+            sy += amount * fy;
+            if amount > 0.5 {
+                edges = [edges[0].min(fx), edges[1].min(fy), edges[2].max(fx), edges[3].max(fy)];
+            }
+        }
+        [ink / (w * h), sx / ink, sy / ink, edges[0], edges[1], edges[2], edges[3]]
+    }
+
+    #[test]
+    fn preview_size_and_export_size_draw_the_same_mark() {
+        // The contract in one test: weight, place and extent do not
+        // depend on resolution. A 1-pixel synthetic bold used to make a
+        // mark visibly thinner in a 24-megapixel export.
+        let fonts = Fonts::load().unwrap();
+        let base = VisibleConfig {
+            visible_mark_text: "© Snow Studio\n2026".to_string(),
+            font_size: 34,
+            position: WatermarkPosition::BottomRight,
+            margin: 24,
+            ..Default::default()
+        };
+        let cases = [
+            base.clone(),
+            VisibleConfig { visible_mark_text: "無断転載禁止".into(), font_size: 24, ..base.clone() },
+            VisibleConfig { rotation: -30.0, position: WatermarkPosition::Center, ..base.clone() },
+            VisibleConfig { stroke_width: 3, ..base.clone() },
+            VisibleConfig {
+                rotation: -30.0,
+                tile: TileConfig { enabled: true, spacing: 120 },
+                ..base
+            },
+        ];
+        for cfg in &cases {
+            let preview = footprint((1500, 1000), cfg, &fonts);
+            let export = footprint((4500, 3000), cfg, &fonts);
+            assert!(
+                (preview[0] / export[0] - 1.0).abs() < 0.05,
+                "weight: {preview:?} vs {export:?} for {cfg:?}"
+            );
+            for i in 1..7 {
+                assert!(
+                    (preview[i] - export[i]).abs() < 0.0015,
+                    "geometry {i}: {preview:?} vs {export:?} for {cfg:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn automatic_ink_follows_the_original_and_not_the_canvas() {
+        // The preview draws on a scaled copy. Handing it the original's
+        // tone map must settle the ink even when the copy looks different.
+        let fonts = Fonts::load().unwrap();
+        let cfg = VisibleConfig {
+            visible_mark_text: "Auto".to_string(),
+            font_size: 100,
+            ink: InkMode::Auto,
+            ..Default::default()
+        };
+        let night = RgbaImage::from_pixel(3000, 2000, Rgba([20, 20, 20, 255]));
+        let tone = ToneMap::from_image(&night);
+        let mut canvas = RgbaImage::from_pixel(300, 200, Rgba([250, 250, 250, 255]));
+        render_onto(&mut canvas, &cfg, &fonts, Some(&tone)).unwrap();
+        assert!(canvas.pixels().all(|p| p.0[0] >= 250), "light ink expected");
+
+        render_onto(&mut canvas, &cfg, &fonts, None).unwrap();
+        assert!(canvas.pixels().any(|p| p.0[0] < 30), "dark ink expected");
+    }
+
+    #[test]
+    fn repeated_marks_change_ink_with_the_picture() {
+        let fonts = Fonts::load().unwrap();
+        let cfg = VisibleConfig {
+            visible_mark_text: "PROOF".to_string(),
+            font_size: 40,
+            ink: InkMode::Auto,
+            tile: TileConfig { enabled: true, spacing: 80 },
+            ..Default::default()
+        };
+        let mut canvas = RgbaImage::from_fn(1000, 1000, |_, y| {
+            let v = if y < 500 { 245 } else { 15 };
+            Rgba([v, v, v, 255])
+        });
+        render_onto(&mut canvas, &cfg, &fonts, None).unwrap();
+        assert!(canvas.enumerate_pixels().any(|(_, y, p)| y < 400 && p.0[0] < 30));
+        assert!(canvas.enumerate_pixels().any(|(_, y, p)| y > 600 && p.0[0] > 240));
+    }
+
+    #[test]
+    fn undrawable_text_is_an_error_not_an_empty_box() {
+        let fonts = Fonts::load().unwrap();
+        let mut canvas = RgbaImage::new(100, 100);
+        let cfg = VisibleConfig { visible_mark_text: "한글".into(), ..Default::default() };
+        let err = render_onto(&mut canvas, &cfg, &fonts, None).unwrap_err();
+        assert!(err.contains("한글"), "{err}");
+    }
+
+    #[test]
+    fn bounding_box_hugs_the_mark() {
+        let fonts = Fonts::load().unwrap();
+        let cfg = VisibleConfig {
+            visible_mark_text: "Bounds".to_string(),
+            font_size: 90,
+            rotation: -30.0,
+            position: WatermarkPosition::Custom { x: 0.4, y: 0.6 },
+            ..Default::default()
+        };
+        let [_, _, _, left, top, right, bottom] = footprint((1200, 1000), &cfg, &fonts);
+        let (x, y, w, h) = compute_watermark_bbox(1200, 1000, &cfg, &fonts).unwrap();
+        let (x, y) = (x as f64 / 1200.0, y as f64 / 1000.0);
+        let (x1, y1) = (x + w as f64 / 1200.0, y + h as f64 / 1000.0);
+        assert!(x <= left && y <= top && x1 >= right && y1 >= bottom);
+        assert!(left - x < 0.04 && x1 - right < 0.04, "box is loose: {x} {left} {right} {x1}");
     }
 
     #[test]
@@ -1190,6 +1127,7 @@ mod tests {
         assert_eq!(cfg.stroke_width, 0);
         assert_eq!(cfg.stroke_color, "#000000");
         assert_eq!(cfg.stroke_opacity, 100);
+        assert_eq!(cfg.ink, InkMode::Fixed, "old settings keep their colour");
     }
 
     #[test]
@@ -1199,7 +1137,7 @@ mod tests {
         // measure footprint by counting non-source pixels at the
         // text's row. Both renders share the same source colour, so
         // any non-source pixel is watermark-related.
-        let font = crate::fonts::Fonts::load().unwrap().latin;
+        let fonts = Fonts::load().unwrap();
         let img = DynamicImage::ImageRgba8(RgbaImage::from_pixel(
             1200,
             800,
@@ -1233,8 +1171,8 @@ mod tests {
             n
         };
 
-        let no_stroke = render(&img, &cfg_no_stroke, &font, None).unwrap();
-        let with_stroke = render(&img, &cfg_with_stroke, &font, None).unwrap();
+        let no_stroke = render(&img, &cfg_no_stroke, &fonts).unwrap();
+        let with_stroke = render(&img, &cfg_with_stroke, &fonts).unwrap();
         let n1 = count_non_source(&no_stroke);
         let n2 = count_non_source(&with_stroke);
         assert!(
@@ -1247,7 +1185,7 @@ mod tests {
     fn render_with_stroke_uses_stroke_colour() {
         // Fill black, stroke red — there must be red pixels in the
         // output that didn't exist without a stroke.
-        let font = crate::fonts::Fonts::load().unwrap().latin;
+        let fonts = Fonts::load().unwrap();
         let img = DynamicImage::ImageRgba8(RgbaImage::from_pixel(
             600,
             400,
@@ -1264,9 +1202,9 @@ mod tests {
             stroke_width: 4,
             stroke_color: "#ff0000".to_string(),
             stroke_opacity: 100,
-            tile: TileConfig::default(),
+            ..Default::default()
         };
-        let out = render(&img, &cfg, &font, None).unwrap();
+        let out = render(&img, &cfg, &fonts).unwrap();
         let mut found_red = false;
         for p in out.pixels() {
             if p.0[0] > 180 && p.0[1] < 80 && p.0[2] < 80 && p.0[3] == 255 {
@@ -1282,7 +1220,7 @@ mod tests {
         // Anchored top-left of frame vs anchored bottom-right —
         // the painted glyph centre should land in those quadrants
         // respectively.
-        let font = crate::fonts::Fonts::load().unwrap().latin;
+        let fonts = Fonts::load().unwrap();
         let img = DynamicImage::ImageRgba8(RgbaImage::from_pixel(
             800,
             600,
@@ -1317,8 +1255,8 @@ mod tests {
             (sx / n.max(1.0), sy / n.max(1.0))
         };
 
-        let img_tl = render(&img, &cfg_tl, &font, None).unwrap();
-        let img_br = render(&img, &cfg_br, &font, None).unwrap();
+        let img_tl = render(&img, &cfg_tl, &fonts).unwrap();
+        let img_br = render(&img, &cfg_br, &fonts).unwrap();
         let (cx_tl, cy_tl) = centroid(&img_tl);
         let (cx_br, cy_br) = centroid(&img_br);
         // (0.1 * 800, 0.1 * 600) = (80, 60). Allow some slack for
@@ -1329,7 +1267,7 @@ mod tests {
 
     #[test]
     fn render_tile_mode_covers_entire_canvas() {
-        let font = crate::fonts::Fonts::load().unwrap().latin;
+        let fonts = Fonts::load().unwrap();
         let img =
             DynamicImage::ImageRgba8(RgbaImage::from_pixel(800, 600, Rgba([255, 255, 255, 255])));
         let cfg = VisibleConfig {
@@ -1346,7 +1284,7 @@ mod tests {
             },
             ..Default::default()
         };
-        let out = render(&img, &cfg, &font, None).unwrap();
+        let out = render(&img, &cfg, &fonts).unwrap();
 
         // Count non-white pixels. Tile mode should produce
         // significantly more watermark coverage than a single stamp.
@@ -1386,7 +1324,7 @@ mod tests {
 
     #[test]
     fn render_with_rotation_changes_pixel_footprint() {
-        let font = crate::fonts::Fonts::load().unwrap().latin;
+        let fonts = Fonts::load().unwrap();
         let img =
             DynamicImage::ImageRgba8(RgbaImage::from_pixel(1200, 800, Rgba([255, 255, 255, 255])));
         let mut cfg = VisibleConfig {
@@ -1416,12 +1354,12 @@ mod tests {
             (max_x.saturating_sub(min_x), max_y.saturating_sub(min_y))
         };
 
-        let upright = render(&img, &cfg, &font, None).unwrap();
+        let upright = render(&img, &cfg, &fonts).unwrap();
         let (uw, uh) = bbox(&upright);
         assert!(uw > uh, "upright should be wide: w={uw} h={uh}");
 
         cfg.rotation = 90.0;
-        let rotated = render(&img, &cfg, &font, None).unwrap();
+        let rotated = render(&img, &cfg, &fonts).unwrap();
         let (rw, rh) = bbox(&rotated);
         assert!(rh > rw, "rotated should be tall: w={rw} h={rh}");
     }

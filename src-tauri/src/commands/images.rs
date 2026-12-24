@@ -18,16 +18,20 @@
 use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::fs;
-use std::fs::File;
-use std::io::BufWriter;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use image::codecs::jpeg::JpegEncoder;
 use image::imageops::FilterType;
-use image::ImageEncoder;
+use image::DynamicImage;
 use serde::Serialize;
+use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager};
+
+use lumark_engine::batch::worker_count;
+use lumark_engine::export::{encode, OutputFormat};
+use lumark_engine::{source, ToneMap};
 
 /// Largest dimension (in pixels) for the on-disk preview image. 2000 is
 /// enough to look crisp on a 4K monitor but small enough to load
@@ -39,8 +43,9 @@ const THUMBNAIL_MAX_EDGE: u32 = 320;
 
 /// Bump whenever the preview/thumbnail generation algorithm changes.
 /// v2 fixes transparent PNG handling: v1 dropped alpha while writing
-/// JPEGs, which often turned transparent pixels black.
-const IMAGE_CACHE_VERSION: u32 = 2;
+/// JPEGs, which often turned transparent pixels black. v3 turns photos
+/// upright, keeps their colour profile and adds the tone map.
+const IMAGE_CACHE_VERSION: u32 = 3;
 
 /// Image metadata returned to the frontend.
 /// Uses imagePath (not imageId) per v0.1 convention.
@@ -60,6 +65,17 @@ pub struct ImageItem {
     /// Path to the medium preview rendered into `$APPCACHE`. Always
     /// populated unless the source could not be decoded.
     pub preview_path: Option<String>,
+    /// Brightness grid of the original (see `lumark_engine::tone`). The
+    /// preview hands it back to the engine so that automatic ink makes
+    /// the same choice as the export.
+    pub tone_map: Vec<u8>,
+}
+
+/// Sent after each file so a large import can show "12 / 80".
+#[derive(Debug, Clone, Serialize)]
+pub struct LoadProgress {
+    pub current: usize,
+    pub total: usize,
 }
 
 /// One file the loader could not turn into an `ImageItem` — bad
@@ -117,61 +133,35 @@ fn cache_dirs(app: &AppHandle) -> Result<(PathBuf, PathBuf), String> {
     Ok((thumbs, previews))
 }
 
-/// JPEG cannot represent transparency. Composite RGBA onto a white
-/// background before encoding so transparent PNGs don't turn into
-/// black rectangles after import.
-fn flatten_rgba_on_white(img: &image::DynamicImage) -> image::RgbImage {
-    let rgba = img.to_rgba8();
-    let mut rgb = image::RgbImage::new(rgba.width(), rgba.height());
-    for (x, y, p) in rgba.enumerate_pixels() {
-        let a = p.0[3] as f32 / 255.0;
-        let r = (p.0[0] as f32 * a + 255.0 * (1.0 - a)).round() as u8;
-        let g = (p.0[1] as f32 * a + 255.0 * (1.0 - a)).round() as u8;
-        let b = (p.0[2] as f32 * a + 255.0 * (1.0 - a)).round() as u8;
-        rgb.put_pixel(x, y, image::Rgb([r, g, b]));
-    }
-    rgb
+/// Write `bytes` so that a reader never sees half a file, even if the
+/// app is closed in the middle.
+fn write_whole(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let partial = path.with_extension("partial");
+    fs::write(&partial, bytes)
+        .and_then(|()| fs::rename(&partial, path))
+        .map_err(|e| format!("Failed to write '{}': {e}", path.display()))
 }
 
-/// Resize the source image so its longest edge is at most `max_edge` and
-/// write the result as JPEG quality 82 (small + fast). Returns the
-/// existing file path untouched if it already exists for this cache key.
+/// Shrink the picture so its longest edge is at most `max_edge` and
+/// write it as JPEG quality 82 (small and fast). Transparent areas
+/// become white. A file that already exists for this cache key is kept.
 fn render_resized(
-    source_img: &image::DynamicImage,
+    source_img: &DynamicImage,
+    icc: Option<&[u8]>,
     out_path: &Path,
     max_edge: u32,
 ) -> Result<(), String> {
     if out_path.exists() {
         return Ok(()); // cache hit
     }
-
-    let (w, h) = (source_img.width(), source_img.height());
-    let needs_resize = w.max(h) > max_edge;
-
-    let resized = if needs_resize {
+    let rgba = if source_img.width().max(source_img.height()) > max_edge {
         // Triangle filter strikes a good speed/quality balance; Lanczos
         // is noticeably sharper but multi-second on 24 MP files.
-        source_img.resize(max_edge, max_edge, FilterType::Triangle)
+        source_img.resize(max_edge, max_edge, FilterType::Triangle).into_rgba8()
     } else {
-        source_img.clone()
+        source_img.to_rgba8()
     };
-
-    // Flatten alpha onto white so the JPG preview shows transparent PNGs
-    // as something sensible; the original PNG is still the export source.
-    let rgb = flatten_rgba_on_white(&resized);
-    let file = File::create(out_path)
-        .map_err(|e| format!("Failed to create '{}': {e}", out_path.display()))?;
-    let mut writer = BufWriter::new(file);
-    let encoder = JpegEncoder::new_with_quality(&mut writer, 82);
-    encoder
-        .write_image(
-            rgb.as_raw(),
-            rgb.width(),
-            rgb.height(),
-            image::ExtendedColorType::Rgb8,
-        )
-        .map_err(|e| format!("Failed to write '{}': {e}", out_path.display()))?;
-    Ok(())
+    write_whole(out_path, &encode(&rgba, OutputFormat::Jpg, 82, icc)?)
 }
 
 const SUPPORTED_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "webp"];
@@ -230,106 +220,110 @@ fn expand_paths(paths: &[String]) -> Vec<String> {
 /// Files that can't be opened (missing, unsupported format, unreadable
 /// bytes) are collected into `skipped` so the frontend can toast a
 /// summary instead of silently losing files the user dragged in.
-#[tauri::command]
-pub fn load_images(app: AppHandle, paths: Vec<String>) -> Result<LoadImagesResult, String> {
+///
+/// Runs off the main thread and works on several files at once, so the
+/// window stays responsive while a folder of photos comes in.
+#[tauri::command(async)]
+pub fn load_images(
+    app: AppHandle,
+    paths: Vec<String>,
+    on_progress: Channel<LoadProgress>,
+) -> Result<LoadImagesResult, String> {
     let (thumb_dir, preview_dir) = cache_dirs(&app)?;
-    let mut items = Vec::new();
-    let mut skipped = Vec::new();
+    Ok(load_all(&expand_paths(&paths), &thumb_dir, &preview_dir, |progress| {
+        let _ = on_progress.send(progress);
+    }))
+}
 
-    let expanded = expand_paths(&paths);
-    for path_str in &expanded {
-        let path = Path::new(path_str);
-
-        let meta = match fs::metadata(path) {
-            Ok(m) => m,
-            Err(e) => {
-                let reason = format!("Could not read file metadata: {e}");
-                eprintln!("Skipping '{path_str}': {reason}");
-                skipped.push(SkippedFile {
-                    path: path_str.clone(),
-                    reason,
+fn load_all(
+    paths: &[String],
+    thumb_dir: &Path,
+    preview_dir: &Path,
+    report: impl Fn(LoadProgress) + Sync,
+) -> LoadImagesResult {
+    let (next, done) = (AtomicUsize::new(0), AtomicUsize::new(0));
+    let loaded = Mutex::new(Vec::with_capacity(paths.len()));
+    std::thread::scope(|scope| {
+        for _ in 0..worker_count(paths.iter().map(Path::new)) {
+            scope.spawn(|| loop {
+                let i = next.fetch_add(1, Ordering::Relaxed);
+                let Some(path) = paths.get(i) else { break };
+                let result = std::panic::catch_unwind(|| load_one(path, thumb_dir, preview_dir))
+                    .unwrap_or_else(|_| Err("Internal error while decoding".into()));
+                loaded.lock().unwrap().push((i, result));
+                report(LoadProgress {
+                    current: done.fetch_add(1, Ordering::Relaxed) + 1,
+                    total: paths.len(),
                 });
-                continue;
-            }
-        };
+            });
+        }
+    });
 
-        let name = path
+    let mut loaded = loaded.into_inner().unwrap();
+    loaded.sort_by_key(|(i, _)| *i);
+    let mut result = LoadImagesResult { items: Vec::new(), skipped: Vec::new() };
+    for (i, outcome) in loaded {
+        match outcome {
+            Ok(item) => result.items.push(item),
+            Err(reason) => {
+                eprintln!("Skipping '{}': {reason}", paths[i]);
+                result.skipped.push(SkippedFile { path: paths[i].clone(), reason });
+            }
+        }
+    }
+    result
+}
+
+fn load_one(path_str: &str, thumb_dir: &Path, preview_dir: &Path) -> Result<ImageItem, String> {
+    let path = Path::new(path_str);
+    let meta = fs::metadata(path).map_err(|e| format!("Could not read file metadata: {e}"))?;
+    let (width, height) =
+        source::dimensions(path).map_err(|e| format!("Not a supported image: {e}"))?;
+
+    let key = cache_key(path, meta.len(), meta.modified().unwrap_or(UNIX_EPOCH));
+    let thumb_path = thumb_dir.join(format!("{key}.jpg"));
+    let preview_path = preview_dir.join(format!("{key}.jpg"));
+    let tone_path = preview_dir.join(format!("{key}.tone"));
+
+    let cached_tone = fs::read(&tone_path)
+        .ok()
+        .filter(|bytes| ToneMap::from_bytes(bytes).is_ok());
+    let tone_map = match cached_tone {
+        Some(bytes) if thumb_path.exists() && preview_path.exists() => bytes,
+        _ => {
+            // Decode once and derive everything from it.
+            let source = source::open(path).map_err(|e| format!("Decode failed: {e}"))?;
+            let icc = source.icc.as_deref();
+            // A failed cache write is logged, not fatal: export reads the
+            // source again, and the editor shows a placeholder.
+            for (out, edge) in [(&preview_path, PREVIEW_MAX_EDGE), (&thumb_path, THUMBNAIL_MAX_EDGE)] {
+                if let Err(e) = render_resized(&source.image, icc, out, edge) {
+                    eprintln!("Preview render failed for '{path_str}': {e}");
+                }
+            }
+            let bytes = ToneMap::from_image(&source.image.into_rgba8()).to_bytes();
+            if let Err(e) = write_whole(&tone_path, &bytes) {
+                eprintln!("{e}");
+            }
+            bytes
+        }
+    };
+
+    let existing = |path: &Path| path.exists().then(|| path.to_string_lossy().into_owned());
+    Ok(ImageItem {
+        path: path_str.to_string(),
+        name: path
             .file_name()
             .map(|n| n.to_string_lossy().to_string())
-            .unwrap_or_else(|| "unknown".to_string());
-        let size = meta.len();
-        let mtime = meta.modified().unwrap_or(UNIX_EPOCH);
-
-        // Quick dimension probe first — if this fails, the file isn't a
-        // supported image and we skip it cleanly.
-        let (width, height) = match image::image_dimensions(path) {
-            Ok(d) => d,
-            Err(e) => {
-                let reason = format!("Not a supported image: {e}");
-                eprintln!("Skipping '{path_str}': {reason}");
-                skipped.push(SkippedFile {
-                    path: path_str.clone(),
-                    reason,
-                });
-                continue;
-            }
-        };
-
-        // Generate preview + thumbnail. We decode the source ONCE and
-        // reuse it for both sizes — much faster than two opens.
-        let key = cache_key(path, size, mtime);
-        let thumb_path = thumb_dir.join(format!("{key}.jpg"));
-        let preview_path = preview_dir.join(format!("{key}.jpg"));
-
-        let mut thumbnail_path: Option<String> = None;
-        let mut preview_path_out: Option<String> = None;
-
-        if !thumb_path.exists() || !preview_path.exists() {
-            match image::open(path) {
-                Ok(img) => {
-                    // Preview / thumbnail render failures are logged but
-                    // not fatal: export re-opens the source, and the
-                    // editor falls back to a placeholder for any cache
-                    // miss. Don't toast — would be noisy and unhelpful.
-                    if let Err(e) = render_resized(&img, &preview_path, PREVIEW_MAX_EDGE) {
-                        eprintln!("Preview render failed for '{path_str}': {e}");
-                    }
-                    if let Err(e) = render_resized(&img, &thumb_path, THUMBNAIL_MAX_EDGE) {
-                        eprintln!("Thumbnail render failed for '{path_str}': {e}");
-                    }
-                }
-                Err(e) => {
-                    let reason = format!("Decode failed: {e}");
-                    eprintln!("Skipping '{path_str}': {reason}");
-                    skipped.push(SkippedFile {
-                        path: path_str.clone(),
-                        reason,
-                    });
-                    continue;
-                }
-            }
-        }
-
-        if thumb_path.exists() {
-            thumbnail_path = Some(thumb_path.to_string_lossy().into_owned());
-        }
-        if preview_path.exists() {
-            preview_path_out = Some(preview_path.to_string_lossy().into_owned());
-        }
-
-        items.push(ImageItem {
-            path: path_str.clone(),
-            name,
-            size,
-            width,
-            height,
-            status: "pending".to_string(),
-            thumbnail_path,
-            preview_path: preview_path_out,
-        });
-    }
-
-    Ok(LoadImagesResult { items, skipped })
+            .unwrap_or_else(|| "unknown".to_string()),
+        size: meta.len(),
+        width,
+        height,
+        status: "pending".to_string(),
+        thumbnail_path: existing(&thumb_path),
+        preview_path: existing(&preview_path),
+        tone_map,
+    })
 }
 
 #[cfg(test)]
@@ -383,7 +377,7 @@ mod tests {
             2000,
             image::Rgba([200, 100, 50, 255]),
         ));
-        render_resized(&big, &out, 1000).unwrap();
+        render_resized(&big, None, &out, 1000).unwrap();
         assert!(out.exists());
         let decoded = image::open(&out).unwrap();
         assert!(decoded.width() <= 1000);
@@ -402,7 +396,7 @@ mod tests {
             80,
             image::Rgba([0, 0, 0, 255]),
         ));
-        render_resized(&small, &out, 1000).unwrap();
+        render_resized(&small, None, &out, 1000).unwrap();
         let decoded = image::open(&out).unwrap();
         assert_eq!(decoded.width(), 120);
         assert_eq!(decoded.height(), 80);
@@ -420,7 +414,7 @@ mod tests {
             10,
             image::Rgba([0, 0, 0, 255]),
         ));
-        render_resized(&img, &out, 1000).unwrap();
+        render_resized(&img, None, &out, 1000).unwrap();
 
         // Existing file must not have been clobbered.
         let bytes = std::fs::read(&out).unwrap();
@@ -439,7 +433,7 @@ mod tests {
             40,
             image::Rgba([0, 0, 0, 0]),
         ));
-        render_resized(&transparent, &out, 1000).unwrap();
+        render_resized(&transparent, None, &out, 1000).unwrap();
 
         let decoded = image::open(&out).unwrap().to_rgb8();
         let p = decoded.get_pixel(20, 20).0;
@@ -447,5 +441,38 @@ mod tests {
             p[0] > 240 && p[1] > 240 && p[2] > 240,
             "transparent pixels should flatten to white, got {p:?}"
         );
+    }
+
+    #[test]
+    fn loading_keeps_order_reports_progress_and_skips_broken_files() {
+        let dir = std::env::temp_dir().join("lumark-load-test");
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let mut paths = Vec::new();
+        for i in 0..6u8 {
+            let path = dir.join(format!("{i}.png"));
+            image::RgbaImage::from_pixel(60 + i as u32, 40, image::Rgba([i * 40, 0, 0, 255]))
+                .save(&path)
+                .unwrap();
+            paths.push(path.to_string_lossy().into_owned());
+        }
+        let broken = dir.join("broken.png");
+        fs::write(&broken, b"not a picture").unwrap();
+        paths.insert(2, broken.to_string_lossy().into_owned());
+
+        let seen = Mutex::new(Vec::new());
+        let first = load_all(&paths, &dir, &dir, |p| seen.lock().unwrap().push(p.current));
+        let widths: Vec<u32> = first.items.iter().map(|item| item.width).collect();
+        assert_eq!(widths, [60, 61, 62, 63, 64, 65]);
+        assert_eq!(first.skipped.len(), 1);
+        assert_eq!(first.skipped[0].path, paths[2]);
+        let mut seen = seen.into_inner().unwrap();
+        seen.sort();
+        assert_eq!(seen, [1, 2, 3, 4, 5, 6, 7]);
+
+        // The second load is served from the cache, tone map included.
+        let again = load_all(&paths, &dir, &dir, |_| {});
+        assert_eq!(again.items[3].tone_map, first.items[3].tone_map);
+        assert!(ToneMap::from_bytes(&again.items[3].tone_map).is_ok());
     }
 }

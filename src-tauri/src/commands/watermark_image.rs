@@ -3,6 +3,9 @@
 //! these to the WASM engine so the preview pipeline can composite
 //! the overlay without IPC on every frame.
 
+use std::path::Path;
+
+use lumark_engine::source;
 use serde::Serialize;
 
 #[derive(Debug, Serialize)]
@@ -13,23 +16,12 @@ pub struct WatermarkImageBytes {
     pub height: u32,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn load_watermark_image_bytes(path: String) -> Result<WatermarkImageBytes, String> {
-    let img = image::open(&path).map_err(|e| format!("Cannot open overlay image: {e}"))?;
-    let rgba = img.to_rgba8();
-    let (w, h) = (rgba.width(), rgba.height());
-
-    // Clamp oversized logos to 2000×2000 to protect WASM memory.
-    let max_side = 2000u32;
-    let rgba = if w > max_side || h > max_side {
-        let scale = (max_side as f32) / (w.max(h) as f32);
-        let new_w = ((w as f32) * scale).round().max(1.0) as u32;
-        let new_h = ((h as f32) * scale).round().max(1.0) as u32;
-        image::imageops::resize(&rgba, new_w, new_h, image::imageops::FilterType::Lanczos3)
-    } else {
-        rgba
-    };
-
+    // The export opens the logo through the same function, so an
+    // oversized logo shrinks to the same pixels on both sides.
+    let rgba = source::open_logo(Path::new(&path))
+        .map_err(|e| format!("Cannot open overlay image: {e}"))?;
     Ok(WatermarkImageBytes {
         width: rgba.width(),
         height: rgba.height(),

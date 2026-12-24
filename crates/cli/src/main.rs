@@ -1,12 +1,11 @@
 use clap::Parser;
 use image::RgbaImage;
-use lumark_engine::export::{
-    build_output_path, encode_to_path, ExportConfig, FilenameRule, OutputFormat,
-};
+use lumark_engine::batch::{Item, Job};
+use lumark_engine::export::{ExportConfig, FilenameRule, OutputFormat};
 use lumark_engine::fonts::Fonts;
-use lumark_engine::image_overlay::{render_image_overlay, ImageWatermarkConfig};
-use lumark_engine::steganography::lsb_embed;
-use lumark_engine::visible::{render, TileConfig, VisibleConfig, WatermarkPosition};
+use lumark_engine::image_overlay::ImageWatermarkConfig;
+use lumark_engine::source;
+use lumark_engine::visible::{InkMode, TileConfig, VisibleConfig, WatermarkPosition};
 use std::path::Path;
 use std::process;
 
@@ -15,6 +14,7 @@ use std::process;
 ///
 /// Examples:
 ///   lumark --overlay logo.png --text "© 2026" input/*.jpg
+///   lumark --text "© 2026" --color auto --text-position bottom-right input/*.jpg
 ///   lumark --text SAMPLE --tile --rotation -30 -f pdf photos/*.png
 ///   lumark --overlay logo.png --hidden-text "ID:12345" -f png *.jpg
 ///   lumark --hidden-text "confidential" --text "DRAFT" photo.png
@@ -68,7 +68,8 @@ struct Cli {
     #[arg(long, default_value_t = 32)]
     font_size: u32,
 
-    /// Text color as hex (default: #FF4444)
+    /// Text color as hex, or "auto" for light or dark ink chosen per
+    /// image (default: #FF4444)
     #[arg(long, default_value = "#FF4444")]
     color: String,
 
@@ -93,7 +94,7 @@ struct Cli {
     #[arg(long)]
     tile: bool,
 
-    /// Tile spacing at 1000px reference edge (default: 200)
+    /// Clear space between tiles at 1000px reference edge (default: 200)
     #[arg(long, default_value_t = 200)]
     tile_spacing: u32,
 
@@ -160,8 +161,8 @@ fn main() {
     }
 
     let overlay_image: Option<RgbaImage> = if let Some(ref path) = cli.overlay {
-        match image::open(path) {
-            Ok(img) => Some(img.to_rgba8()),
+        match source::open_logo(Path::new(path)) {
+            Ok(img) => Some(img),
             Err(e) => {
                 eprintln!("error: cannot open overlay image {path}: {e}");
                 process::exit(1);
@@ -190,7 +191,7 @@ fn main() {
     let text = cli.text.as_deref().unwrap_or("").replace("\\n", "\n");
 
     let visible_config = VisibleConfig {
-        visible_mark_text: text.clone(),
+        visible_mark_text: text,
         font_size: cli.font_size,
         color: cli.color.clone(),
         opacity: cli.text_opacity,
@@ -204,6 +205,11 @@ fn main() {
             enabled: cli.tile,
             spacing: cli.tile_spacing,
         },
+        ink: if cli.color.eq_ignore_ascii_case("auto") {
+            InkMode::Auto
+        } else {
+            InkMode::Fixed
+        },
         ..Default::default()
     };
 
@@ -216,86 +222,36 @@ fn main() {
         filename_custom: String::new(),
     };
 
-    let (font, bold_font) = if has_text {
-        let f = fonts.font_for(&text).unwrap_or_else(|e| {
-            eprintln!("error: {e}");
-            process::exit(1);
-        });
-        (Some(f), fonts.bold_font_for(&text))
-    } else {
-        (None, None)
-    };
-
-    let total = cli.inputs.len();
-    let mut ok = 0usize;
-
-    for (i, input) in cli.inputs.iter().enumerate() {
-        eprint!("[{}/{}] {input} ... ", i + 1, total);
-
-        let source = match image::open(input) {
-            Ok(img) => img,
-            Err(e) => {
-                eprintln!("SKIP ({e})");
-                continue;
-            }
-        };
-
-        let mut canvas = source.to_rgba8();
-
-        // Step 1: image overlay
-        if has_overlay {
-            if let Err(e) = render_image_overlay(
-                &mut canvas,
-                overlay_image.as_ref().unwrap(),
-                &overlay_config,
-            ) {
-                eprintln!("FAIL overlay ({e})");
-                continue;
-            }
-        }
-
-        // Step 2: text watermark
-        let mut rendered = if has_text {
-            let src = image::DynamicImage::ImageRgba8(canvas);
-            match render(&src, &visible_config, font.unwrap(), bold_font) {
-                Ok(img) => img,
-                Err(e) => {
-                    eprintln!("FAIL text ({e})");
-                    continue;
-                }
-            }
-        } else {
-            canvas
-        };
-
-        // Step 3: invisible watermark (LSB steganography)
-        if has_hidden {
-            let hidden = cli.hidden_text.as_deref().unwrap();
-            if let Err(e) = lsb_embed(&mut rendered, hidden) {
-                eprintln!("FAIL hidden ({e})");
-                continue;
-            }
-        }
-
-        // Step 4: encode
-        let out_path =
-            match build_output_path(Path::new(input), &export_config, effective_format) {
-                Ok(p) => p,
-                Err(e) => {
-                    eprintln!("FAIL path ({e})");
-                    continue;
-                }
-            };
-
-        if let Err(e) = encode_to_path(&rendered, &out_path, effective_format, cli.quality) {
-            eprintln!("FAIL encode ({e})");
-            continue;
-        }
-
-        eprintln!("OK → {}", out_path.display());
-        ok += 1;
+    if let Err(e) = fonts.typeface_for(&visible_config.visible_mark_text) {
+        eprintln!("error: {e}");
+        process::exit(1);
     }
 
+    let job = Job {
+        fonts: &fonts,
+        logo: overlay_image.as_ref().map(|image| (image, &overlay_config)),
+        hidden_text: cli.hidden_text.as_deref().filter(|t| !t.trim().is_empty()),
+        export: &export_config,
+    };
+    let items: Vec<Item> = cli
+        .inputs
+        .iter()
+        .map(|input| Item {
+            path: Path::new(input),
+            visible: &visible_config,
+        })
+        .collect();
+
+    let total = items.len();
+    let results = job.run(&items, |i, result| {
+        let input = &cli.inputs[i];
+        match result {
+            Ok(path) => eprintln!("[{}/{total}] {input} ... OK → {}", i + 1, path.display()),
+            Err(e) => eprintln!("[{}/{total}] {input} ... FAIL ({e})", i + 1),
+        }
+    });
+
+    let ok = results.iter().filter(|r| r.is_ok()).count();
     eprintln!("\nDone: {ok}/{total} succeeded");
     if ok < total {
         process::exit(1);

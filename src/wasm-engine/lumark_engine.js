@@ -28,7 +28,7 @@ export function compute_bbox(image_w, image_h, config_json) {
 
 /**
  * Pre-warm the font cache. Optional but nice — call once on
- * app startup so the first real `render_watermark` doesn't pay
+ * app startup so the first real render doesn't pay
  * the (~10 ms) font-parse cost.
  */
 export function init_fonts() {
@@ -39,68 +39,39 @@ export function init_fonts() {
 }
 
 /**
- * Render the watermark for one preview frame and return RGBA
- * bytes.
+ * Draw the logo and the visible text for one preview frame and return
+ * RGBA bytes ready for `putImageData`.
  *
- * `source_rgba` MUST be a valid `width × height × 4` RGBA8
- * buffer (the frontend gets it via Canvas2D `getImageData`).
- * `config_json` is the serialized `VisibleWatermarkConfig` from
- * the frontend (TypeScript camelCase, matches the Rust
- * `VisibleConfig` deserializer via `#[serde(rename_all =
- * "camelCase")]`).
- *
- * Returns the rendered RGBA bytes in the same `width × height`
- * shape, ready to feed into `ImageData` and `putImageData` on a
- * canvas. The browser handles the display from there — no
- * `<img>` tag, no asset protocol, no Tauri IPC, no disk I/O.
- * @param {Uint8Array} source_rgba
- * @param {number} width
- * @param {number} height
- * @param {string} config_json
- * @returns {Uint8Array}
- */
-export function render_watermark(source_rgba, width, height, config_json) {
-    const ptr0 = passArray8ToWasm0(source_rgba, wasm.__wbindgen_malloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ptr1 = passStringToWasm0(config_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len1 = WASM_VECTOR_LEN;
-    const ret = wasm.render_watermark(ptr0, len0, width, height, ptr1, len1);
-    if (ret[3]) {
-        throw takeFromExternrefTable0(ret[2]);
-    }
-    var v3 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
-    wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
-    return v3;
-}
-
-/**
- * Render visible text watermark AND optional image overlay in
- * one pass. Returns RGBA bytes ready for `putImageData`.
- *
- * `image_wm_config_json` can be an empty string to skip the
- * image overlay (backward compatible with callers that only
- * have text).
+ * `source_rgba` must hold `width × height × 4` bytes, as Canvas2D
+ * `getImageData` returns them. `tone_map` is the grid the native loader
+ * computed from the original file (see `lumark_engine::tone`); pass an
+ * empty slice when there is no original, and automatic ink is chosen
+ * from `source_rgba` itself. `image_wm_config_json` may be empty to
+ * skip the logo.
  * @param {Uint8Array} source_rgba
  * @param {number} width
  * @param {number} height
  * @param {string} visible_config_json
  * @param {string} image_wm_config_json
+ * @param {Uint8Array} tone_map
  * @returns {Uint8Array}
  */
-export function render_watermark_v2(source_rgba, width, height, visible_config_json, image_wm_config_json) {
+export function render_marks(source_rgba, width, height, visible_config_json, image_wm_config_json, tone_map) {
     const ptr0 = passArray8ToWasm0(source_rgba, wasm.__wbindgen_malloc);
     const len0 = WASM_VECTOR_LEN;
     const ptr1 = passStringToWasm0(visible_config_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len1 = WASM_VECTOR_LEN;
     const ptr2 = passStringToWasm0(image_wm_config_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len2 = WASM_VECTOR_LEN;
-    const ret = wasm.render_watermark_v2(ptr0, len0, width, height, ptr1, len1, ptr2, len2);
+    const ptr3 = passArray8ToWasm0(tone_map, wasm.__wbindgen_malloc);
+    const len3 = WASM_VECTOR_LEN;
+    const ret = wasm.render_marks(ptr0, len0, width, height, ptr1, len1, ptr2, len2, ptr3, len3);
     if (ret[3]) {
         throw takeFromExternrefTable0(ret[2]);
     }
-    var v4 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+    var v5 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
     wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
-    return v4;
+    return v5;
 }
 
 /**
@@ -110,8 +81,8 @@ export function render_watermark_v2(source_rgba, width, height, visible_config_j
  * directory at runtime. WASM has no filesystem, so the frontend asks
  * Tauri for the same validated bytes once during bootstrap and calls
  * this function before `init_fonts()`. If the user has not provided a
- * drop-in, the frontend simply skips this call and both preview/export
- * use synthetic bold.
+ * drop-in, the frontend simply skips this call and both preview and
+ * export use the built-in weight.
  * @param {Uint8Array} bytes
  */
 export function set_latin_bold_font(bytes) {
@@ -128,7 +99,7 @@ export function set_latin_bold_font(bytes) {
  *
  * The frontend decodes the logo via Canvas2D (faster than
  * shipping a PNG decoder into WASM) and passes raw RGBA bytes
- * here. The image is reused across `render_watermark_v2` calls
+ * here. The image is reused across `render_marks` calls
  * until replaced or cleared.
  * @param {Uint8Array} rgba_bytes
  * @param {number} width
@@ -142,12 +113,37 @@ export function set_watermark_image(rgba_bytes, width, height) {
         throw takeFromExternrefTable0(ret[0]);
     }
 }
+
+/**
+ * Characters of `text` that no bundled font can draw, without repeats.
+ * Empty when the text is safe. Export refuses such text, so the editor
+ * uses this to say so while the user is still typing.
+ * @param {string} text
+ * @returns {string}
+ */
+export function undrawable_characters(text) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.undrawable_characters(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
 function __wbg_get_imports() {
     const import0 = {
         __proto__: null,
-        __wbg___wbindgen_throw_9c31b086c2b26051: function(arg0, arg1) {
-            throw new Error(getStringFromWasm0(arg0, arg1));
-        },
         __wbindgen_cast_0000000000000001: function(arg0, arg1) {
             // Cast intrinsic for `Ref(String) -> Externref`.
             const ret = getStringFromWasm0(arg0, arg1);

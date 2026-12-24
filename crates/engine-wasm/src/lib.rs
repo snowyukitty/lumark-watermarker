@@ -16,17 +16,18 @@
 //! 60-fps editing achievable.
 
 use ab_glyph::FontVec;
-use image::{DynamicImage, RgbaImage};
+use image::RgbaImage;
+use lumark_engine::compose::draw_marks;
 use lumark_engine::fonts::Fonts;
-use lumark_engine::image_overlay::{render_image_overlay, ImageWatermarkConfig};
-use lumark_engine::visible::{compute_watermark_bbox, render};
-use lumark_engine::VisibleConfig;
+use lumark_engine::image_overlay::ImageWatermarkConfig;
+use lumark_engine::visible::compute_watermark_bbox;
+use lumark_engine::{ToneMap, VisibleConfig};
 use std::cell::RefCell;
 use wasm_bindgen::prelude::*;
 
 thread_local! {
-    static FONTS: RefCell<Option<Fonts>> = RefCell::new(None);
-    static WATERMARK_IMAGE: RefCell<Option<RgbaImage>> = RefCell::new(None);
+    static FONTS: RefCell<Option<Fonts>> = const { RefCell::new(None) };
+    static WATERMARK_IMAGE: RefCell<Option<RgbaImage>> = const { RefCell::new(None) };
 }
 
 fn with_fonts<F, R>(f: F) -> Result<R, String>
@@ -43,74 +44,14 @@ where
     })
 }
 
-/// Render the watermark for one preview frame and return RGBA
-/// bytes.
-///
-/// `source_rgba` MUST be a valid `width × height × 4` RGBA8
-/// buffer (the frontend gets it via Canvas2D `getImageData`).
-/// `config_json` is the serialized `VisibleWatermarkConfig` from
-/// the frontend (TypeScript camelCase, matches the Rust
-/// `VisibleConfig` deserializer via `#[serde(rename_all =
-/// "camelCase")]`).
-///
-/// Returns the rendered RGBA bytes in the same `width × height`
-/// shape, ready to feed into `ImageData` and `putImageData` on a
-/// canvas. The browser handles the display from there — no
-/// `<img>` tag, no asset protocol, no Tauri IPC, no disk I/O.
-#[wasm_bindgen]
-pub fn render_watermark(
-    source_rgba: &[u8],
-    width: u32,
-    height: u32,
-    config_json: &str,
-) -> Result<Vec<u8>, JsValue> {
-    let expected_len = (width as usize)
-        .checked_mul(height as usize)
-        .and_then(|n| n.checked_mul(4))
-        .ok_or_else(|| JsValue::from_str("Image dimensions overflow"))?;
-    if source_rgba.len() != expected_len {
-        return Err(JsValue::from_str(&format!(
-            "RGBA buffer size mismatch: got {} bytes, expected {} ({} × {} × 4)",
-            source_rgba.len(),
-            expected_len,
-            width,
-            height
-        )));
-    }
-
-    let config: VisibleConfig = serde_json::from_str(config_json)
-        .map_err(|e| JsValue::from_str(&format!("Invalid config JSON: {e}")))?;
-
-    if config.visible_mark_text.trim().is_empty() {
-        // No watermark to draw — return the source unchanged.
-        // The frontend can skip the canvas redraw on this code
-        // path, but returning the bytes keeps the API regular.
-        return Ok(source_rgba.to_vec());
-    }
-
-    let buf = RgbaImage::from_raw(width, height, source_rgba.to_vec())
-        .ok_or_else(|| JsValue::from_str("Could not construct RgbaImage from buffer"))?;
-    let source = DynamicImage::ImageRgba8(buf);
-
-    let rendered = with_fonts(|fonts| {
-        let font = fonts.font_for(&config.visible_mark_text)?;
-        let bold_font = fonts.bold_font_for(&config.visible_mark_text);
-        render(&source, &config, font, bold_font)
-    })
-    .map_err(|e| JsValue::from_str(&e))?
-    .map_err(|e| JsValue::from_str(&e))?;
-
-    Ok(rendered.into_raw())
-}
-
 /// Install optional Inter Bold bytes into the WASM font cache.
 ///
 /// Native export can discover `Inter-Bold.ttf` from the resources
 /// directory at runtime. WASM has no filesystem, so the frontend asks
 /// Tauri for the same validated bytes once during bootstrap and calls
 /// this function before `init_fonts()`. If the user has not provided a
-/// drop-in, the frontend simply skips this call and both preview/export
-/// use synthetic bold.
+/// drop-in, the frontend simply skips this call and both preview and
+/// export use the built-in weight.
 #[wasm_bindgen]
 pub fn set_latin_bold_font(bytes: &[u8]) -> Result<(), JsValue> {
     let bold = FontVec::try_from_vec(bytes.to_vec())
@@ -128,7 +69,7 @@ pub fn set_latin_bold_font(bytes: &[u8]) -> Result<(), JsValue> {
 }
 
 /// Pre-warm the font cache. Optional but nice — call once on
-/// app startup so the first real `render_watermark` doesn't pay
+/// app startup so the first real render doesn't pay
 /// the (~10 ms) font-parse cost.
 #[wasm_bindgen]
 pub fn init_fonts() -> Result<(), JsValue> {
@@ -148,9 +89,7 @@ pub fn compute_bbox(
         .map_err(|e| JsValue::from_str(&format!("Invalid config JSON: {e}")))?;
 
     let bbox = with_fonts(|fonts| {
-        let font = fonts.font_for(&config.visible_mark_text).ok()?;
-        let bold_font = fonts.bold_font_for(&config.visible_mark_text);
-        compute_watermark_bbox(image_w, image_h, &config, font, bold_font)
+        compute_watermark_bbox(image_w, image_h, &config, fonts)
     })
     .map_err(|e| JsValue::from_str(&e))?;
 
@@ -167,7 +106,7 @@ pub fn compute_bbox(
 ///
 /// The frontend decodes the logo via Canvas2D (faster than
 /// shipping a PNG decoder into WASM) and passes raw RGBA bytes
-/// here. The image is reused across `render_watermark_v2` calls
+/// here. The image is reused across `render_marks` calls
 /// until replaced or cleared.
 #[wasm_bindgen]
 pub fn set_watermark_image(
@@ -200,76 +139,62 @@ pub fn clear_watermark_image() {
     WATERMARK_IMAGE.with(|cell| *cell.borrow_mut() = None);
 }
 
-/// Render visible text watermark AND optional image overlay in
-/// one pass. Returns RGBA bytes ready for `putImageData`.
-///
-/// `image_wm_config_json` can be an empty string to skip the
-/// image overlay (backward compatible with callers that only
-/// have text).
+/// Characters of `text` that no bundled font can draw, without repeats.
+/// Empty when the text is safe. Export refuses such text, so the editor
+/// uses this to say so while the user is still typing.
 #[wasm_bindgen]
-pub fn render_watermark_v2(
+pub fn undrawable_characters(text: &str) -> Result<String, JsValue> {
+    with_fonts(|fonts| fonts.undrawable(text)).map_err(|e| JsValue::from_str(&e))
+}
+
+/// Draw the logo and the visible text for one preview frame and return
+/// RGBA bytes ready for `putImageData`.
+///
+/// `source_rgba` must hold `width × height × 4` bytes, as Canvas2D
+/// `getImageData` returns them. `tone_map` is the grid the native loader
+/// computed from the original file (see `lumark_engine::tone`); pass an
+/// empty slice when there is no original, and automatic ink is chosen
+/// from `source_rgba` itself. `image_wm_config_json` may be empty to
+/// skip the logo.
+#[wasm_bindgen]
+pub fn render_marks(
     source_rgba: &[u8],
     width: u32,
     height: u32,
     visible_config_json: &str,
     image_wm_config_json: &str,
+    tone_map: &[u8],
 ) -> Result<Vec<u8>, JsValue> {
-    let expected_len = (width as usize)
-        .checked_mul(height as usize)
-        .and_then(|n| n.checked_mul(4))
-        .ok_or_else(|| JsValue::from_str("Image dimensions overflow"))?;
-    if source_rgba.len() != expected_len {
-        return Err(JsValue::from_str(&format!(
-            "RGBA buffer size mismatch: got {} bytes, expected {} ({} × {} × 4)",
-            source_rgba.len(),
-            expected_len,
-            width,
-            height
-        )));
-    }
-
-    let visible_config: VisibleConfig = serde_json::from_str(visible_config_json)
+    let mut canvas = RgbaImage::from_raw(width, height, source_rgba.to_vec())
+        .filter(|_| source_rgba.len() == width as usize * height as usize * 4)
+        .ok_or_else(|| {
+            JsValue::from_str(&format!(
+                "RGBA buffer size mismatch: got {} bytes for {width} × {height}",
+                source_rgba.len()
+            ))
+        })?;
+    let visible: VisibleConfig = serde_json::from_str(visible_config_json)
         .map_err(|e| JsValue::from_str(&format!("Invalid visible config JSON: {e}")))?;
-
-    let image_wm_config: Option<ImageWatermarkConfig> = if image_wm_config_json.is_empty() {
+    let logo_config: Option<ImageWatermarkConfig> = if image_wm_config_json.is_empty() {
         None
     } else {
-        Some(
-            serde_json::from_str(image_wm_config_json)
-                .map_err(|e| JsValue::from_str(&format!("Invalid image watermark config JSON: {e}")))?,
-        )
+        Some(serde_json::from_str(image_wm_config_json).map_err(|e| {
+            JsValue::from_str(&format!("Invalid image watermark config JSON: {e}"))
+        })?)
+    };
+    let tone = if tone_map.is_empty() {
+        None
+    } else {
+        Some(ToneMap::from_bytes(tone_map).map_err(|e| JsValue::from_str(&e))?)
     };
 
-    let buf = RgbaImage::from_raw(width, height, source_rgba.to_vec())
-        .ok_or_else(|| JsValue::from_str("Could not construct RgbaImage from buffer"))?;
-    let source = DynamicImage::ImageRgba8(buf);
-    let mut canvas = source.to_rgba8();
-
-    // Step 1: image overlay (logo/signature) — composited first so
-    // text sits on top for readability.
-    if let Some(ref iw_cfg) = image_wm_config {
-        if iw_cfg.enabled {
-            WATERMARK_IMAGE.with(|cell| {
-                if let Some(ref overlay) = *cell.borrow() {
-                    let _ = render_image_overlay(&mut canvas, overlay, iw_cfg);
-                }
-            });
-        }
-    }
-
-    // Step 2: text watermark.
-    let has_text = !visible_config.visible_mark_text.trim().is_empty();
-    if has_text {
-        let text_source = DynamicImage::ImageRgba8(canvas);
-        let rendered = with_fonts(|fonts| {
-            let font = fonts.font_for(&visible_config.visible_mark_text)?;
-            let bold_font = fonts.bold_font_for(&visible_config.visible_mark_text);
-            render(&text_source, &visible_config, font, bold_font)
+    WATERMARK_IMAGE
+        .with(|cell| {
+            let logo = cell.borrow();
+            let logo = logo.as_ref().zip(logo_config.as_ref());
+            with_fonts(|fonts| draw_marks(&mut canvas, &visible, logo, fonts, tone.as_ref()))
         })
-        .map_err(|e| JsValue::from_str(&e))?
+        .and_then(|drawn| drawn)
         .map_err(|e| JsValue::from_str(&e))?;
-        return Ok(rendered.into_raw());
-    }
-
     Ok(canvas.into_raw())
 }

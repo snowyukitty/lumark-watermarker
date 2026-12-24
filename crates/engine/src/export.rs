@@ -7,14 +7,16 @@
 //! Honest defaults:
 //! - WebP is **lossless-only** in this build (matches what the UI claims).
 //! - EXIF preservation is **not implemented** (also matches the UI).
-//! - The exporter never overwrites the source path. It refuses if the
-//!   computed output path would collide.
+//! - The exporter never overwrites a source picture, nor one export of a
+//!   batch with another. [`OutputPlan`] picks a free name instead.
+//! - A file is written only after encoding succeeded, and every write
+//!   error is reported.
 
 use chrono::Local;
-use image::{codecs::jpeg::JpegEncoder, ImageEncoder, ImageFormat, RgbaImage};
+use image::codecs::{jpeg::JpegEncoder, png::PngEncoder, webp::WebPEncoder};
+use image::{ExtendedColorType, ImageEncoder, RgbaImage};
 use serde::{Deserialize, Serialize};
-use std::fs::File;
-use std::io::{BufWriter, Write};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 /// Mirrors the frontend `OutputFormat`.
@@ -145,26 +147,59 @@ pub fn build_output_path(
     Ok(out)
 }
 
-fn encode_jpeg_to_vec(image: &RgbaImage, quality: u32) -> Result<Vec<u8>, String> {
-    let mut rgb = image::RgbImage::new(image.width(), image.height());
-    for (x, y, p) in image.enumerate_pixels() {
-        let a = p.0[3] as f32 / 255.0;
-        let r = (p.0[0] as f32 * a + 255.0 * (1.0 - a)).round() as u8;
-        let g = (p.0[1] as f32 * a + 255.0 * (1.0 - a)).round() as u8;
-        let b = (p.0[2] as f32 * a + 255.0 * (1.0 - a)).round() as u8;
-        rgb.put_pixel(x, y, image::Rgb([r, g, b]));
+/// Hands out output paths for one batch so that no two exports share a
+/// name and none lands on a picture that is itself part of the batch.
+pub struct OutputPlan {
+    taken: HashSet<PathBuf>,
+}
+
+impl OutputPlan {
+    pub fn new<P: AsRef<Path>>(sources: impl IntoIterator<Item = P>) -> Self {
+        OutputPlan {
+            taken: sources.into_iter().map(|p| identity(p.as_ref())).collect(),
+        }
     }
-    let q = quality.clamp(1, 100) as u8;
+
+    /// Reserve `wanted`, or the first free "name (2)", "name (3)" ...
+    pub fn claim(&mut self, wanted: PathBuf) -> PathBuf {
+        let mut path = wanted.clone();
+        let mut number = 2;
+        while !self.taken.insert(identity(&path)) {
+            let stem = wanted.file_stem().unwrap_or_default().to_string_lossy();
+            let extension = wanted.extension().unwrap_or_default().to_string_lossy();
+            path = wanted.with_file_name(format!("{stem} ({number}).{extension}"));
+            number += 1;
+        }
+        path
+    }
+}
+
+/// A form of `path` that is equal for every spelling of the same file.
+/// Case is ignored because the Windows file system ignores it.
+fn identity(path: &Path) -> PathBuf {
+    let folder = path.parent().unwrap_or(Path::new(""));
+    let folder = std::fs::canonicalize(folder).unwrap_or_else(|_| folder.to_path_buf());
+    let full = folder.join(path.file_name().unwrap_or_default());
+    PathBuf::from(full.to_string_lossy().to_lowercase())
+}
+
+/// JPG has no alpha channel, so transparent areas become white.
+fn encode_jpeg(image: &RgbaImage, quality: u32, icc: Option<&[u8]>) -> Result<Vec<u8>, String> {
+    let mut rgb = image::RgbImage::new(image.width(), image.height());
+    for (out, p) in rgb.pixels_mut().zip(image.pixels()) {
+        let a = p.0[3] as f32 / 255.0;
+        for channel in 0..3 {
+            out.0[channel] = (p.0[channel] as f32 * a + 255.0 * (1.0 - a)).round() as u8;
+        }
+    }
     let mut buf = Vec::new();
-    let encoder = JpegEncoder::new_with_quality(&mut buf, q);
+    let mut encoder = JpegEncoder::new_with_quality(&mut buf, quality.clamp(1, 100) as u8);
+    if let Some(icc) = icc {
+        encoder.set_icc_profile(icc.to_vec()).map_err(|e| format!("JPG profile failed: {e}"))?;
+    }
     encoder
-        .write_image(
-            rgb.as_raw(),
-            rgb.width(),
-            rgb.height(),
-            image::ExtendedColorType::Rgb8,
-        )
-        .map_err(|e| format!("JPEG encode failed: {e}"))?;
+        .write_image(rgb.as_raw(), rgb.width(), rgb.height(), ExtendedColorType::Rgb8)
+        .map_err(|e| format!("JPG encode failed: {e}"))?;
     Ok(buf)
 }
 
@@ -233,110 +268,59 @@ fn build_single_page_pdf(jpeg_bytes: &[u8], width: u32, height: u32) -> Vec<u8> 
     pdf
 }
 
-/// Encode an RGBA image to disk using the given format and quality.
-/// PNG and WebP are always lossless; `quality` only matters for JPG.
+/// Encode a picture in memory. PNG and WebP are always lossless;
+/// `quality` only matters for JPG and PDF. `icc` keeps wide-gamut colours
+/// intact in PNG, JPG and WebP; the PDF writer has no profile support.
+pub fn encode(
+    image: &RgbaImage,
+    format: OutputFormat,
+    quality: u32,
+    icc: Option<&[u8]>,
+) -> Result<Vec<u8>, String> {
+    let (width, height) = image.dimensions();
+    let mut buf = Vec::new();
+    match format {
+        OutputFormat::Png => {
+            let mut encoder = PngEncoder::new(&mut buf);
+            if let Some(icc) = icc {
+                encoder
+                    .set_icc_profile(icc.to_vec())
+                    .map_err(|e| format!("PNG profile failed: {e}"))?;
+            }
+            encoder
+                .write_image(image.as_raw(), width, height, ExtendedColorType::Rgba8)
+                .map_err(|e| format!("PNG encode failed: {e}"))?;
+        }
+        OutputFormat::Jpg => buf = encode_jpeg(image, quality, icc)?,
+        OutputFormat::Webp => {
+            let mut encoder = WebPEncoder::new_lossless(&mut buf);
+            if let Some(icc) = icc {
+                encoder
+                    .set_icc_profile(icc.to_vec())
+                    .map_err(|e| format!("WebP profile failed: {e}"))?;
+            }
+            encoder
+                .write_image(image.as_raw(), width, height, ExtendedColorType::Rgba8)
+                .map_err(|e| format!("WebP encode failed: {e}"))?;
+        }
+        OutputFormat::Pdf => {
+            buf = build_single_page_pdf(&encode_jpeg(image, quality, None)?, width, height);
+        }
+    }
+    Ok(buf)
+}
+
+/// Encode a picture and write it to `out_path`.
 pub fn encode_to_path(
     image: &RgbaImage,
     out_path: &Path,
     format: OutputFormat,
     quality: u32,
+    icc: Option<&[u8]>,
 ) -> Result<(), String> {
-    let file = File::create(out_path)
-        .map_err(|e| format!("Failed to create '{}': {e}", out_path.display()))?;
-    let mut writer = BufWriter::new(file);
-
-    match format {
-        OutputFormat::Png => {
-            image
-                .write_with_encoder(image::codecs::png::PngEncoder::new(&mut writer))
-                .map_err(|e| format!("PNG encode failed: {e}"))?;
-        }
-        OutputFormat::Jpg => {
-            // JPG has no alpha channel — flatten onto white.
-            let mut rgb = image::RgbImage::new(image.width(), image.height());
-            for (x, y, p) in image.enumerate_pixels() {
-                let a = p.0[3] as f32 / 255.0;
-                let r = (p.0[0] as f32 * a + 255.0 * (1.0 - a)).round() as u8;
-                let g = (p.0[1] as f32 * a + 255.0 * (1.0 - a)).round() as u8;
-                let b = (p.0[2] as f32 * a + 255.0 * (1.0 - a)).round() as u8;
-                rgb.put_pixel(x, y, image::Rgb([r, g, b]));
-            }
-            let q = quality.clamp(1, 100) as u8;
-            let encoder = JpegEncoder::new_with_quality(&mut writer, q);
-            encoder
-                .write_image(
-                    rgb.as_raw(),
-                    rgb.width(),
-                    rgb.height(),
-                    image::ExtendedColorType::Rgb8,
-                )
-                .map_err(|e| format!("JPG encode failed: {e}"))?;
-        }
-        OutputFormat::Webp => {
-            let dyn_img = image::DynamicImage::ImageRgba8(image.clone());
-            dyn_img
-                .write_to(&mut writer, ImageFormat::WebP)
-                .map_err(|e| format!("WebP encode failed: {e}"))?;
-        }
-        OutputFormat::Pdf => {
-            let jpeg_bytes = encode_jpeg_to_vec(image, quality)?;
-            let pdf = build_single_page_pdf(&jpeg_bytes, image.width(), image.height());
-            writer
-                .write_all(&pdf)
-                .map_err(|e| format!("PDF write failed: {e}"))?;
-        }
-    }
-
-    Ok(())
-}
-
-/// Encode an RGBA image to an in-memory buffer and return its size.
-/// Used for honest file-size estimates without writing to disk.
-pub fn encode_to_memory_size(
-    image: &RgbaImage,
-    format: OutputFormat,
-    quality: u32,
-) -> Result<u64, String> {
-    let mut buf: Vec<u8> = Vec::new();
-    match format {
-        OutputFormat::Png => {
-            image
-                .write_with_encoder(image::codecs::png::PngEncoder::new(&mut buf))
-                .map_err(|e| format!("PNG encode failed: {e}"))?;
-        }
-        OutputFormat::Jpg => {
-            let mut rgb = image::RgbImage::new(image.width(), image.height());
-            for (x, y, p) in image.enumerate_pixels() {
-                let a = p.0[3] as f32 / 255.0;
-                let r = (p.0[0] as f32 * a + 255.0 * (1.0 - a)).round() as u8;
-                let g = (p.0[1] as f32 * a + 255.0 * (1.0 - a)).round() as u8;
-                let b = (p.0[2] as f32 * a + 255.0 * (1.0 - a)).round() as u8;
-                rgb.put_pixel(x, y, image::Rgb([r, g, b]));
-            }
-            let q = quality.clamp(1, 100) as u8;
-            let encoder = JpegEncoder::new_with_quality(&mut buf, q);
-            encoder
-                .write_image(
-                    rgb.as_raw(),
-                    rgb.width(),
-                    rgb.height(),
-                    image::ExtendedColorType::Rgb8,
-                )
-                .map_err(|e| format!("JPG encode failed: {e}"))?;
-        }
-        OutputFormat::Webp => {
-            let dyn_img = image::DynamicImage::ImageRgba8(image.clone());
-            dyn_img
-                .write_to(&mut std::io::Cursor::new(&mut buf), ImageFormat::WebP)
-                .map_err(|e| format!("WebP encode failed: {e}"))?;
-        }
-        OutputFormat::Pdf => {
-            let jpeg = encode_jpeg_to_vec(image, quality)?;
-            let pdf = build_single_page_pdf(&jpeg, image.width(), image.height());
-            buf = pdf;
-        }
-    }
-    Ok(buf.len() as u64)
+    let bytes = encode(image, format, quality, icc)?;
+    std::fs::write(out_path, bytes)
+        .map_err(|e| format!("Failed to write '{}': {e}", out_path.display()))
 }
 
 #[cfg(test)]
@@ -418,13 +402,13 @@ mod tests {
         let img = RgbaImage::from_pixel(8, 8, image::Rgba([10, 20, 30, 255]));
 
         let png_path = dir.join("roundtrip.png");
-        encode_to_path(&img, &png_path, OutputFormat::Png, 100).unwrap();
+        encode_to_path(&img, &png_path, OutputFormat::Png, 100, None).unwrap();
         let decoded = image::open(&png_path).unwrap().to_rgba8();
         assert_eq!(decoded.dimensions(), (8, 8));
         assert_eq!(decoded.get_pixel(0, 0).0, [10, 20, 30, 255]);
 
         let jpg_path = dir.join("roundtrip.jpg");
-        encode_to_path(&img, &jpg_path, OutputFormat::Jpg, 95).unwrap();
+        encode_to_path(&img, &jpg_path, OutputFormat::Jpg, 95, None).unwrap();
         let decoded_jpg = image::open(&jpg_path).unwrap().to_rgb8();
         assert_eq!(decoded_jpg.dimensions(), (8, 8));
         // JPG is lossy; pixel won't match exactly but must be close.
@@ -432,5 +416,41 @@ mod tests {
         assert!((p.0[0] as i32 - 10).abs() < 20);
         assert!((p.0[1] as i32 - 20).abs() < 20);
         assert!((p.0[2] as i32 - 30).abs() < 20);
+    }
+
+    #[test]
+    fn a_batch_never_overwrites_a_source_or_itself() {
+        let dir = std::env::temp_dir().join("lumark-plan-test");
+        std::fs::create_dir_all(&dir).unwrap();
+        // `a_lumark.png` is a picture in the batch, not an older export.
+        let mut plan = OutputPlan::new([dir.join("a.png"), dir.join("A_lumark.png")]);
+        let wanted = dir.join("a_lumark.png");
+        assert_eq!(plan.claim(wanted.clone()), dir.join("a_lumark (2).png"));
+        // Same file name from another folder.
+        assert_eq!(plan.claim(wanted), dir.join("a_lumark (3).png"));
+        assert_eq!(plan.claim(dir.join("b_lumark.png")), dir.join("b_lumark.png"));
+    }
+
+    #[test]
+    fn colour_profiles_survive_every_image_format() {
+        use image::{ImageDecoder, ImageReader};
+        let icc: Vec<u8> = (0..200).map(|i| i as u8).collect();
+        let img = RgbaImage::from_pixel(8, 8, image::Rgba([10, 20, 30, 255]));
+        for format in [OutputFormat::Png, OutputFormat::Jpg, OutputFormat::Webp] {
+            let bytes = encode(&img, format, 90, Some(&icc)).unwrap();
+            let mut decoder = ImageReader::new(std::io::Cursor::new(bytes))
+                .with_guessed_format()
+                .unwrap()
+                .into_decoder()
+                .unwrap();
+            assert_eq!(decoder.icc_profile().unwrap(), Some(icc.clone()), "{format:?}");
+        }
+    }
+
+    #[test]
+    fn a_failed_write_is_reported() {
+        let missing = std::env::temp_dir().join("lumark-no-such-folder").join("x.png");
+        let err = encode_to_path(&RgbaImage::new(2, 2), &missing, OutputFormat::Png, 90, None);
+        assert!(err.unwrap_err().contains("Failed to write"));
     }
 }

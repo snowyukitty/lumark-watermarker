@@ -15,38 +15,23 @@ export function compute_bbox(image_w: number, image_h: number, config_json: stri
 
 /**
  * Pre-warm the font cache. Optional but nice — call once on
- * app startup so the first real `render_watermark` doesn't pay
+ * app startup so the first real render doesn't pay
  * the (~10 ms) font-parse cost.
  */
 export function init_fonts(): void;
 
 /**
- * Render the watermark for one preview frame and return RGBA
- * bytes.
+ * Draw the logo and the visible text for one preview frame and return
+ * RGBA bytes ready for `putImageData`.
  *
- * `source_rgba` MUST be a valid `width × height × 4` RGBA8
- * buffer (the frontend gets it via Canvas2D `getImageData`).
- * `config_json` is the serialized `VisibleWatermarkConfig` from
- * the frontend (TypeScript camelCase, matches the Rust
- * `VisibleConfig` deserializer via `#[serde(rename_all =
- * "camelCase")]`).
- *
- * Returns the rendered RGBA bytes in the same `width × height`
- * shape, ready to feed into `ImageData` and `putImageData` on a
- * canvas. The browser handles the display from there — no
- * `<img>` tag, no asset protocol, no Tauri IPC, no disk I/O.
+ * `source_rgba` must hold `width × height × 4` bytes, as Canvas2D
+ * `getImageData` returns them. `tone_map` is the grid the native loader
+ * computed from the original file (see `lumark_engine::tone`); pass an
+ * empty slice when there is no original, and automatic ink is chosen
+ * from `source_rgba` itself. `image_wm_config_json` may be empty to
+ * skip the logo.
  */
-export function render_watermark(source_rgba: Uint8Array, width: number, height: number, config_json: string): Uint8Array;
-
-/**
- * Render visible text watermark AND optional image overlay in
- * one pass. Returns RGBA bytes ready for `putImageData`.
- *
- * `image_wm_config_json` can be an empty string to skip the
- * image overlay (backward compatible with callers that only
- * have text).
- */
-export function render_watermark_v2(source_rgba: Uint8Array, width: number, height: number, visible_config_json: string, image_wm_config_json: string): Uint8Array;
+export function render_marks(source_rgba: Uint8Array, width: number, height: number, visible_config_json: string, image_wm_config_json: string, tone_map: Uint8Array): Uint8Array;
 
 /**
  * Install optional Inter Bold bytes into the WASM font cache.
@@ -55,8 +40,8 @@ export function render_watermark_v2(source_rgba: Uint8Array, width: number, heig
  * directory at runtime. WASM has no filesystem, so the frontend asks
  * Tauri for the same validated bytes once during bootstrap and calls
  * this function before `init_fonts()`. If the user has not provided a
- * drop-in, the frontend simply skips this call and both preview/export
- * use synthetic bold.
+ * drop-in, the frontend simply skips this call and both preview and
+ * export use the built-in weight.
  */
 export function set_latin_bold_font(bytes: Uint8Array): void;
 
@@ -65,10 +50,17 @@ export function set_latin_bold_font(bytes: Uint8Array): void;
  *
  * The frontend decodes the logo via Canvas2D (faster than
  * shipping a PNG decoder into WASM) and passes raw RGBA bytes
- * here. The image is reused across `render_watermark_v2` calls
+ * here. The image is reused across `render_marks` calls
  * until replaced or cleared.
  */
 export function set_watermark_image(rgba_bytes: Uint8Array, width: number, height: number): void;
+
+/**
+ * Characters of `text` that no bundled font can draw, without repeats.
+ * Empty when the text is safe. Export refuses such text, so the editor
+ * uses this to say so while the user is still typing.
+ */
+export function undrawable_characters(text: string): string;
 
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
@@ -77,10 +69,10 @@ export interface InitOutput {
     readonly clear_watermark_image: () => void;
     readonly compute_bbox: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly init_fonts: () => [number, number];
-    readonly render_watermark: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
-    readonly render_watermark_v2: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number, number];
+    readonly render_marks: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number, number];
     readonly set_latin_bold_font: (a: number, b: number) => [number, number];
     readonly set_watermark_image: (a: number, b: number, c: number, d: number) => [number, number];
+    readonly undrawable_characters: (a: number, b: number) => [number, number, number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;

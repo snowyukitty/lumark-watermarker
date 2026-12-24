@@ -5,19 +5,28 @@
 //! Tauri. The `engine-wasm` sibling crate wraps the same code
 //! for the in-webview live preview via wasm-bindgen.
 //!
-//! `export.rs` is native-only (uses `std::fs` and `chrono` for
-//! filename / file I/O concerns); WASM consumers don't need it.
+//! `export.rs` and `source.rs` are native-only: they read and write
+//! files. WASM consumers don't need them.
 
+pub mod compose;
 pub mod fonts;
 pub mod image_overlay;
+mod mask;
 pub mod steganography;
+mod text;
+pub mod tone;
 pub mod visible;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub mod export;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod source;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod batch;
 
 pub use image_overlay::ImageWatermarkConfig;
-pub use visible::{VisibleConfig, WatermarkPosition};
+pub use tone::ToneMap;
+pub use visible::{InkMode, VisibleConfig, WatermarkPosition};
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use export::{ExportConfig, FilenameRule, OutputFormat};

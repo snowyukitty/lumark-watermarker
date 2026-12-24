@@ -64,14 +64,12 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     println!("[lumark-qa] source: {}", source_path.display());
     for (filename, format, config) in cases {
-        let font = fonts.font_for(&config.visible_mark_text)?;
-        let bold_font = fonts.bold_font_for(&config.visible_mark_text);
-        let rendered = render(&source_dynamic, &config, font, bold_font)?;
+        let rendered = render(&source_dynamic, &config, &fonts)?;
         assert_changed(&source, &rendered, filename)?;
 
         let out_path = out_dir.join(filename);
         let _ = std::fs::remove_file(&out_path);
-        encode_to_path(&rendered, &out_path, format, 92)?;
+        encode_to_path(&rendered, &out_path, format, 92, None)?;
         validate_written_image(&out_path, 1200, 800)?;
         println!("[lumark-qa] wrote: {}", out_path.display());
     }
