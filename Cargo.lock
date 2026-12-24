@@ -1937,6 +1937,7 @@ dependencies = [
  "chrono",
  "image",
  "imageproc",
+ "moxcms",
  "serde",
  "serde_json",
 ]

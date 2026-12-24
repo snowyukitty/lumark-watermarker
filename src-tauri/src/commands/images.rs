@@ -136,9 +136,15 @@ fn cache_dirs(app: &AppHandle) -> Result<(PathBuf, PathBuf), String> {
 /// Write `bytes` so that a reader never sees half a file, even if the
 /// app is closed in the middle.
 fn write_whole(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    let partial = path.with_extension("partial");
+    // Two imports may be working on the same picture, so each write needs
+    // a file of its own.
+    static WRITES: AtomicUsize = AtomicUsize::new(0);
+    let mut partial = path.as_os_str().to_owned();
+    let number = WRITES.fetch_add(1, Ordering::Relaxed);
+    partial.push(format!(".{}-{number}.partial", std::process::id()));
     fs::write(&partial, bytes)
         .and_then(|()| fs::rename(&partial, path))
+        .inspect_err(|_| drop(fs::remove_file(&partial)))
         .map_err(|e| format!("Failed to write '{}': {e}", path.display()))
 }
 
@@ -241,7 +247,9 @@ fn load_all(
     preview_dir: &Path,
     report: impl Fn(LoadProgress) + Sync,
 ) -> LoadImagesResult {
-    let (next, done) = (AtomicUsize::new(0), AtomicUsize::new(0));
+    let next = AtomicUsize::new(0);
+    // Held while reporting, so the numbers arrive in order.
+    let done = Mutex::new(0);
     let loaded = Mutex::new(Vec::with_capacity(paths.len()));
     std::thread::scope(|scope| {
         for _ in 0..worker_count(paths.iter().map(Path::new)) {
@@ -251,10 +259,9 @@ fn load_all(
                 let result = std::panic::catch_unwind(|| load_one(path, thumb_dir, preview_dir))
                     .unwrap_or_else(|_| Err("Internal error while decoding".into()));
                 loaded.lock().unwrap().push((i, result));
-                report(LoadProgress {
-                    current: done.fetch_add(1, Ordering::Relaxed) + 1,
-                    total: paths.len(),
-                });
+                let mut done = done.lock().unwrap();
+                *done += 1;
+                report(LoadProgress { current: *done, total: paths.len() });
             });
         }
     });
@@ -466,8 +473,7 @@ mod tests {
         assert_eq!(widths, [60, 61, 62, 63, 64, 65]);
         assert_eq!(first.skipped.len(), 1);
         assert_eq!(first.skipped[0].path, paths[2]);
-        let mut seen = seen.into_inner().unwrap();
-        seen.sort();
+        let seen = seen.into_inner().unwrap();
         assert_eq!(seen, [1, 2, 3, 4, 5, 6, 7]);
 
         // The second load is served from the cache, tone map included.

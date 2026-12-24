@@ -6,6 +6,7 @@ use std::sync::Mutex;
 
 use image::RgbaImage;
 
+use crate::color::Conversion;
 use crate::compose::draw_marks;
 use crate::export::{build_output_path, encode_to_path, ExportConfig, OutputFormat, OutputPlan};
 use crate::fonts::Fonts;
@@ -17,6 +18,9 @@ use crate::{source, InkMode, ToneMap};
 /// Memory the batch may use for decoded pictures, which decides how many
 /// it works on at once.
 const PIXEL_BUDGET_BYTES: u64 = 1_500_000_000;
+
+/// The error for a picture that would be written without any mark.
+pub const NO_MARK: &str = "This picture has no watermark.";
 
 /// What to do to every picture.
 pub struct Job<'a> {
@@ -89,11 +93,36 @@ impl Job<'_> {
     }
 
     fn protect(&self, item: &Item, output: &Path) -> Result<(), String> {
-        let source = source::open(item.path)
+        // An unprotected copy must never count as a success.
+        let logo = self.logo.filter(|(_, config)| config.enabled && config.opacity > 0);
+        if !item.visible.draws() && logo.is_none() && self.hidden_text.is_none() {
+            return Err(NO_MARK.into());
+        }
+
+        let mut source = source::open(item.path)
             .map_err(|e| format!("Could not open source image: {e}"))?;
         let mut canvas = source.image.into_rgba8();
         let tone = (item.visible.ink == InkMode::Auto).then(|| ToneMap::from_image(&canvas));
-        draw_marks(&mut canvas, item.visible, self.logo, self.fonts, tone.as_ref())?;
+        if self.format() == OutputFormat::Pdf {
+            // The PDF writer cannot attach a profile.
+            if let Some(conversion) = source.icc.take().as_deref().and_then(Conversion::to_srgb) {
+                conversion.image(&mut canvas)?;
+            }
+        }
+        match source.icc.as_deref().and_then(Conversion::from_srgb) {
+            None => draw_marks(&mut canvas, item.visible, logo, self.fonts, tone.as_ref())?,
+            Some(conversion) => {
+                let visible = conversion.config(item.visible)?;
+                let logo = logo
+                    .map(|(image, config)| {
+                        let mut image = image.clone();
+                        conversion.image(&mut image).map(|()| (image, config))
+                    })
+                    .transpose()?;
+                let logo = logo.as_ref().map(|(image, config)| (image, *config));
+                draw_marks(&mut canvas, &visible, logo, self.fonts, tone.as_ref())?;
+            }
+        }
         if let Some(text) = self.hidden_text {
             lsb_embed(&mut canvas, text).map_err(|e| format!("Hidden mark failed: {e}"))?;
         }
@@ -204,6 +233,90 @@ mod tests {
         assert!(open(0).pixels().any(|p| p.0[0] > 240), "light mark on the night shot");
         assert!(open(2).pixels().any(|p| p.0[0] < 40), "dark mark on the snow");
         assert!(open(3).pixels().any(|p| p.0[0] > 200 && p.0[1] < 40), "own mark for this item");
+    }
+
+    #[test]
+    fn a_picture_without_a_mark_is_a_failure_and_writes_nothing() {
+        let dir = folder("unmarked");
+        let path = picture(dir.join("a.png"), 128);
+        let fonts = Fonts::load().unwrap();
+        let export = export(&dir);
+        let good = mark("Mark");
+        let empty = [
+            mark(" \n"),
+            mark("\u{200B}\u{FE0F}"),
+            VisibleConfig { opacity: 0, ..mark("Mark") },
+        ];
+        let items: Vec<Item> = std::iter::once(&good)
+            .chain(&empty)
+            .map(|visible| Item { path: &path, visible })
+            .collect();
+        let job = Job { fonts: &fonts, logo: None, hidden_text: None, export: &export };
+        let results = job.run(&items, |_, _| {});
+        assert!(results[0].is_ok());
+        for result in &results[1..] {
+            assert_eq!(result.as_ref().unwrap_err(), NO_MARK);
+        }
+        assert_eq!(std::fs::read_dir(dir.join("out")).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn existing_files_are_never_replaced() {
+        let dir = folder("existing");
+        let path = picture(dir.join("out/a.png"), 128);
+        // Another original that is not part of this batch.
+        let other = picture(dir.join("out/a_lumark.png"), 7);
+        let before = std::fs::read(&other).unwrap();
+
+        let fonts = Fonts::load().unwrap();
+        let export = export(&dir);
+        let visible = mark("Mark");
+        let job = Job { fonts: &fonts, logo: None, hidden_text: None, export: &export };
+        for expected in ["a_lumark (2).png", "a_lumark (3).png"] {
+            let results = job.run(&[Item { path: &path, visible: &visible }], |_, _| {});
+            assert_eq!(results[0].as_ref().unwrap().file_name().unwrap(), expected);
+        }
+        assert_eq!(std::fs::read(&other).unwrap(), before);
+    }
+
+    #[test]
+    fn a_wide_gamut_picture_shows_the_chosen_colour() {
+        let dir = folder("p3");
+        let profile = moxcms::ColorProfile::new_display_p3().encode().unwrap();
+        let path = dir.join("p3.png");
+        let grey = RgbaImage::from_pixel(300, 200, Rgba([128, 128, 128, 255]));
+        encode_to_path(&grey, &path, OutputFormat::Png, 90, Some(&profile)).unwrap();
+
+        let fonts = Fonts::load().unwrap();
+        let visible = VisibleConfig { ink: InkMode::Fixed, color: "#E02020".into(), ..mark("MMM") };
+        let logo = RgbaImage::from_pixel(100, 100, Rgba([0xE0, 0x20, 0x20, 255]));
+        let overlay = ImageWatermarkConfig {
+            enabled: true,
+            opacity: 100,
+            position: WatermarkPosition::TopLeft,
+            margin: 0,
+            ..Default::default()
+        };
+        for format in [OutputFormat::Png, OutputFormat::Webp] {
+            let export = ExportConfig { format, ..export(&dir) };
+            let job = Job { fonts: &fonts, logo: Some((&logo, &overlay)), hidden_text: None, export: &export };
+            let out = job.run(&[Item { path: &path, visible: &visible }], |_, _| {}).remove(0).unwrap();
+
+            // Look at the file the way a colour-managed viewer does.
+            let written = source::open(&out).unwrap();
+            let mut seen = written.image.into_rgba8();
+            let plain = seen.clone();
+            Conversion::to_srgb(&written.icc.expect("keeps its profile")).unwrap().image(&mut seen).unwrap();
+            let red = |image: &RgbaImage| {
+                image
+                    .enumerate_pixels()
+                    .filter(|(x, y, p)| (*x > 25 || *y > 25) && p.0.iter().zip([0xE0u8, 0x20, 0x20]).all(|(a, b)| a.abs_diff(b) <= 3))
+                    .count()
+            };
+            assert!(red(&seen) > 200, "{format:?}: text shows as chosen");
+            assert_eq!(red(&plain), 0, "{format:?}: the stored numbers differ from sRGB");
+            assert!(seen.get_pixel(5, 5).0[0].abs_diff(0xE0) <= 3, "{format:?}: logo");
+        }
     }
 
     #[test]

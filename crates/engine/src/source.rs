@@ -10,6 +10,8 @@ use std::path::Path;
 use image::metadata::Orientation;
 use image::{DynamicImage, ImageDecoder, ImageReader, RgbaImage};
 
+use crate::color::Conversion;
+
 /// Longest side kept from a logo. The preview has to hold it in WASM
 /// memory, and export must use the same pixels to come out the same size.
 const LOGO_MAX_EDGE: u32 = 2000;
@@ -54,13 +56,18 @@ pub fn dimensions(path: &Path) -> Result<(u32, u32), String> {
 
 /// Decode a logo or signature at the size both preview and export use.
 pub fn open_logo(path: &Path) -> Result<RgbaImage, String> {
-    let image = open(path)?.image;
+    let SourceImage { image, icc } = open(path)?;
     let image = if image.width().max(image.height()) > LOGO_MAX_EDGE {
         image.resize(LOGO_MAX_EDGE, LOGO_MAX_EDGE, image::imageops::FilterType::Lanczos3)
     } else {
         image
     };
-    Ok(image.into_rgba8())
+    let mut image = image.into_rgba8();
+    // Everything Lumark adds to a picture is handled as sRGB.
+    if let Some(conversion) = icc.as_deref().and_then(Conversion::to_srgb) {
+        conversion.image(&mut image)?;
+    }
+    Ok(image)
 }
 
 /// An export is always RGB. A CMYK or grey profile would describe

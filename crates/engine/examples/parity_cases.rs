@@ -91,7 +91,11 @@ fn cases() -> Vec<(&'static str, VisibleConfig)> {
         ),
         (
             "larger than the picture",
-            VisibleConfig { font_size: 400, position: WatermarkPosition::Center, ..auto },
+            VisibleConfig { font_size: 400, position: WatermarkPosition::Center, ..auto.clone() },
+        ),
+        (
+            "turned and larger than the picture",
+            VisibleConfig { font_size: 400, rotation: 40.0, position: WatermarkPosition::Center, ..auto },
         ),
     ]
 }

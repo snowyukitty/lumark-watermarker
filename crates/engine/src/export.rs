@@ -17,6 +17,7 @@ use image::codecs::{jpeg::JpegEncoder, png::PngEncoder, webp::WebPEncoder};
 use image::{ExtendedColorType, ImageEncoder, RgbaImage};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 /// Mirrors the frontend `OutputFormat`.
@@ -91,6 +92,9 @@ pub fn build_filename(
     format!("{body}.{extension}")
 }
 
+/// Start of the error for a file name that cannot be used.
+pub const BAD_FILENAME: &str = "This file name cannot be used:";
+
 /// Build the full output path for a given source image and export config.
 ///
 /// `effective_format` is the format actually used (e.g. PNG even when
@@ -124,6 +128,18 @@ pub fn build_output_path(
         &today,
     );
 
+    // The name comes from a text field. Anything that could lead out of
+    // the chosen folder, or that Windows cannot store, is refused.
+    let custom = match config.filename_rule {
+        FilenameRule::PrefixOriginal | FilenameRule::OriginalSuffix => config.filename_custom.trim(),
+        FilenameRule::OriginalLumark | FilenameRule::OriginalDate => "",
+    };
+    if custom.contains(['/', '\\', ':', '*', '?', '"', '<', '>', '|'])
+        || custom.contains(char::is_control)
+    {
+        return Err(format!("{BAD_FILENAME} {custom}"));
+    }
+
     let dir = Path::new(&config.output_dir);
     if config.output_dir.trim().is_empty() {
         return Err("Output directory is not selected.".to_string());
@@ -148,7 +164,8 @@ pub fn build_output_path(
 }
 
 /// Hands out output paths for one batch so that no two exports share a
-/// name and none lands on a picture that is itself part of the batch.
+/// name and none lands on a file that already exists, be it a source, an
+/// earlier export or an unrelated picture.
 pub struct OutputPlan {
     taken: HashSet<PathBuf>,
 }
@@ -164,7 +181,7 @@ impl OutputPlan {
     pub fn claim(&mut self, wanted: PathBuf) -> PathBuf {
         let mut path = wanted.clone();
         let mut number = 2;
-        while !self.taken.insert(identity(&path)) {
+        while !self.taken.insert(identity(&path)) || path.symlink_metadata().is_ok() {
             let stem = wanted.file_stem().unwrap_or_default().to_string_lossy();
             let extension = wanted.extension().unwrap_or_default().to_string_lossy();
             path = wanted.with_file_name(format!("{stem} ({number}).{extension}"));
@@ -310,7 +327,8 @@ pub fn encode(
     Ok(buf)
 }
 
-/// Encode a picture and write it to `out_path`.
+/// Encode a picture and write it to `out_path`, which must not exist yet.
+/// A write that fails half way leaves no broken file behind.
 pub fn encode_to_path(
     image: &RgbaImage,
     out_path: &Path,
@@ -319,8 +337,13 @@ pub fn encode_to_path(
     icc: Option<&[u8]>,
 ) -> Result<(), String> {
     let bytes = encode(image, format, quality, icc)?;
-    std::fs::write(out_path, bytes)
-        .map_err(|e| format!("Failed to write '{}': {e}", out_path.display()))
+    let failed = |e: std::io::Error| format!("Failed to write '{}': {e}", out_path.display());
+    let mut file = std::fs::File::create_new(out_path).map_err(failed)?;
+    file.write_all(&bytes).and_then(|()| file.flush()).map_err(|e| {
+        drop(file);
+        let _ = std::fs::remove_file(out_path);
+        failed(e)
+    })
 }
 
 #[cfg(test)]
@@ -375,6 +398,36 @@ mod tests {
     }
 
     #[test]
+    fn a_custom_name_cannot_leave_the_output_folder() {
+        let dir = std::env::temp_dir();
+        for (custom, allowed) in [
+            ("../draft", false),
+            ("..\\draft", false),
+            ("C:\\x", false),
+            ("a\u{7}", false),
+            ("what?", false),
+            ("..", true),
+            ("無断転載禁止 v1.2", true),
+        ] {
+            for rule in [FilenameRule::PrefixOriginal, FilenameRule::OriginalSuffix] {
+                let config = ExportConfig {
+                    output_dir: dir.to_string_lossy().into_owned(),
+                    format: OutputFormat::Png,
+                    quality: 90,
+                    preserve_exif: false,
+                    filename_rule: rule,
+                    filename_custom: custom.into(),
+                };
+                let path = build_output_path(Path::new("/a/photo.jpg"), &config, OutputFormat::Png);
+                assert_eq!(path.is_ok(), allowed, "{custom}");
+                if let Ok(path) = path {
+                    assert_eq!(path.parent(), Some(dir.as_path()));
+                }
+            }
+        }
+    }
+
+    #[test]
     fn extension_strings_match_ui() {
         assert_eq!(OutputFormat::Png.extension(), "png");
         assert_eq!(OutputFormat::Jpg.extension(), "jpg");
@@ -398,6 +451,7 @@ mod tests {
     #[test]
     fn encode_png_and_jpg_roundtrip() {
         let dir = std::env::temp_dir().join("lumark-export-test");
+        let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let img = RgbaImage::from_pixel(8, 8, image::Rgba([10, 20, 30, 255]));
 
@@ -409,6 +463,8 @@ mod tests {
 
         let jpg_path = dir.join("roundtrip.jpg");
         encode_to_path(&img, &jpg_path, OutputFormat::Jpg, 95, None).unwrap();
+        let again = encode_to_path(&img, &jpg_path, OutputFormat::Jpg, 95, None);
+        assert!(again.is_err(), "an existing file is never replaced");
         let decoded_jpg = image::open(&jpg_path).unwrap().to_rgb8();
         assert_eq!(decoded_jpg.dimensions(), (8, 8));
         // JPG is lossy; pixel won't match exactly but must be close.

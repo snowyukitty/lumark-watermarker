@@ -76,8 +76,8 @@
 use image::{DynamicImage, Rgba, RgbaImage};
 use serde::{Deserialize, Serialize};
 
-use crate::fonts::{Fonts, Typeface};
-use crate::mask::{rotated_half_extents, sin_cos, Mask};
+use crate::fonts::{is_ignorable, Fonts, Typeface};
+use crate::mask::{rotated_half_extents, sin_cos, Mask, Turn};
 use crate::text::{Align, TextBlock};
 use crate::tone::{Area, Ink, ToneMap};
 
@@ -186,6 +186,17 @@ pub struct VisibleConfig {
     pub ink: InkMode,
 }
 
+impl VisibleConfig {
+    /// Whether this leaves anything on a picture. Blank text, invisible
+    /// characters and zero opacity do not.
+    pub fn draws(&self) -> bool {
+        let text = self.visible_mark_text.chars().any(|c| !c.is_whitespace() && !is_ignorable(c));
+        let outline =
+            self.ink == InkMode::Fixed && self.stroke_width > 0 && self.stroke_opacity > 0;
+        text && (self.opacity > 0 || outline)
+    }
+}
+
 impl Default for VisibleConfig {
     fn default() -> Self {
         Self {
@@ -207,6 +218,9 @@ impl Default for VisibleConfig {
 
 pub fn parse_hex_color(s: &str) -> Rgba<u8> {
     let s = s.trim_start_matches('#');
+    // Text typed into the colour field arrives here on every keystroke.
+    // Slicing below needs one byte per character.
+    let s = if s.bytes().all(|b| b.is_ascii_hexdigit()) { s } else { "" };
     let bytes = match s.len() {
         3 => {
             let r = u8::from_str_radix(&s[0..1].repeat(2), 16).unwrap_or(0);
@@ -347,10 +361,13 @@ impl<'a> Layout<'a> {
         let (reach_x, reach_y) =
             rotated_half_extents(self.block_w, self.block_h, self.rotation);
         let (limit_x, limit_y) = (self.width / 2.0 + reach_x, self.height / 2.0 + reach_y);
-        let radius = (limit_x * limit_x + limit_y * limit_y).sqrt();
+        // The same limits measured along and across the text. A mark
+        // outside either pair does not touch the picture.
+        let (half_u, half_v) = rotated_half_extents(self.width, self.height, self.rotation);
+        let (limit_u, limit_v) = (half_u + self.block_w / 2.0, half_v + self.block_h / 2.0);
 
-        let rows = (radius / across).ceil() as i32;
-        let columns = (radius / along).ceil() as i32 + 1;
+        let rows = (limit_v / across).ceil() as i32;
+        let columns = (limit_u / along).ceil() as i32 + 1;
         let mut centres = Vec::new();
         for row in -rows..=rows {
             let shift = if row % 2 == 0 { 0.0 } else { along / 2.0 };
@@ -358,7 +375,8 @@ impl<'a> Layout<'a> {
             for column in -columns..=columns {
                 let u = column as f32 * along + shift;
                 let (x, y) = (u * cos - v * sin, u * sin + v * cos);
-                if x.abs() < limit_x && y.abs() < limit_y {
+                let near = u.abs() < limit_u && v.abs() < limit_v;
+                if near && x.abs() < limit_x && y.abs() < limit_y {
                     centres.push((x, y));
                 }
             }
@@ -409,12 +427,23 @@ pub fn compute_watermark_bbox(
     ))
 }
 
+/// Largest upright mark, in pixels. Far beyond any mark that fits on a
+/// picture; stops a pasted page of text from using up all memory.
+const MAX_MARK_PIXELS: f32 = 64_000_000.0;
+
+/// Start of the error for a text beyond [`MAX_MARK_PIXELS`].
+pub const TEXT_TOO_LARGE: &str = "The text is too long for this size.";
+
 /// One mark, ready to composite: the glyphs and what surrounds them.
 struct Stamp {
     fill: Mask,
     /// Outline or contrast edge, already cut away under the glyphs.
     edge: Option<Mask>,
-    /// From the mark's centre to the masks' top-left corner, in pixels.
+    /// Set when the masks are still upright because their rotated copies
+    /// would be larger than the picture.
+    turn: Option<Turn>,
+    /// From the mark's centre to the top-left corner of what is drawn, in
+    /// pixels.
     offset: (f32, f32),
 }
 
@@ -450,7 +479,12 @@ fn percent(value: u32) -> f32 {
 }
 
 impl Stamp {
-    fn new(config: &VisibleConfig, typeface: &Typeface, layout: &Layout) -> Self {
+    fn new(
+        config: &VisibleConfig,
+        typeface: &Typeface,
+        layout: &Layout,
+        canvas_pixels: u64,
+    ) -> Result<Self, String> {
         let font_px = font_units(config) * layout.scale;
         let automatic = config.ink == InkMode::Auto;
         let reach = if automatic {
@@ -461,6 +495,10 @@ impl Stamp {
 
         let pad = reach.ceil() as u32 + 1;
         let block = TextBlock::new(typeface, font_px, &config.visible_mark_text);
+        let margins = pad as f32 * 2.0 + font_px;
+        if (block.width + margins) * (block.height + margins) > MAX_MARK_PIXELS {
+            return Err(TEXT_TOO_LARGE.into());
+        }
         let mut fill = block.rasterize(alignment(config.position), pad);
         let mut edge = (reach > 0.0).then(|| {
             let mut edge = if automatic {
@@ -485,45 +523,66 @@ impl Stamp {
             pad as f32 + block.height / 2.0 - fill.height as f32 / 2.0,
         );
         let mut shift = from_centre;
+        let mut size = (fill.width, fill.height);
+        let mut turn = None;
         if layout.rotation != 0.0 {
-            fill = fill.rotate(layout.rotation);
-            edge = edge.map(|mask| mask.rotate(layout.rotation));
+            let rotated = Turn::new(fill.width, fill.height, layout.rotation);
+            size = (rotated.width, rotated.height);
+            if size.0 as u64 * size.1 as u64 > canvas_pixels {
+                turn = Some(rotated);
+            } else {
+                fill = fill.rotate(layout.rotation);
+                edge = edge.map(|mask| mask.rotate(layout.rotation));
+            }
             let (sin, cos) = sin_cos(layout.rotation);
             shift = (
                 from_centre.0 * cos - from_centre.1 * sin,
                 from_centre.0 * sin + from_centre.1 * cos,
             );
         }
-        Stamp {
-            offset: (
-                -shift.0 - fill.width as f32 / 2.0,
-                -shift.1 - fill.height as f32 / 2.0,
-            ),
+        Ok(Stamp {
+            offset: (-shift.0 - size.0 as f32 / 2.0, -shift.1 - size.1 as f32 / 2.0),
             fill,
             edge,
-        }
+            turn,
+        })
     }
 
     fn draw(&self, canvas: &mut RgbaImage, centre: (f32, f32), paint: Paint) {
         let x = (centre.0 + self.offset.0).round() as i32;
         let y = (centre.1 + self.offset.1).round() as i32;
+        let mut layer = |mask: &Mask, paint| match &self.turn {
+            Some(turn) => blend_mask(canvas, (turn.width, turn.height), x, y, paint, |mx, my| {
+                turn.coverage(mask, mx, my)
+            }),
+            None => blend_mask(canvas, (mask.width, mask.height), x, y, paint, |mx, my| {
+                mask.data[(my * mask.width + mx) as usize]
+            }),
+        };
         if let Some(edge) = &self.edge {
-            blend_mask(canvas, edge, x, y, paint.edge);
+            layer(edge, paint.edge);
         }
-        blend_mask(canvas, &self.fill, x, y, paint.fill);
+        layer(&self.fill, paint.fill);
     }
 }
 
-/// Composite one colour through a mask, clipped to the canvas.
-fn blend_mask(canvas: &mut RgbaImage, mask: &Mask, x: i32, y: i32, (color, opacity): (Rgba<u8>, f32)) {
+/// Composite one colour through a mask of `size`, clipped to the canvas.
+fn blend_mask(
+    canvas: &mut RgbaImage,
+    size: (u32, u32),
+    x: i32,
+    y: i32,
+    (color, opacity): (Rgba<u8>, f32),
+    coverage_at: impl Fn(u32, u32) -> u8,
+) {
     if opacity <= 0.0 {
         return;
     }
     let (canvas_w, canvas_h) = (canvas.width() as i32, canvas.height() as i32);
-    let columns = 0.max(-x)..(mask.width as i32).min(canvas_w - x);
-    for my in 0.max(-y)..(mask.height as i32).min(canvas_h - y) {
+    let columns = 0.max(-x)..(size.0 as i32).min(canvas_w - x);
+    for my in 0.max(-y)..(size.1 as i32).min(canvas_h - y) {
         for mx in columns.clone() {
-            let coverage = mask.data[(my as u32 * mask.width + mx as u32) as usize];
+            let coverage = coverage_at(mx as u32, my as u32);
             if coverage > 0 {
                 let pixel = canvas.get_pixel_mut((x + mx) as u32, (y + my) as u32);
                 blend(pixel, color, coverage as f32 / 255.0 * opacity);
@@ -576,7 +635,7 @@ pub fn render_onto(
 
     let typeface = fonts.typeface_for(&config.visible_mark_text)?;
     let layout = Layout::new(config, &typeface, width, height);
-    let stamp = Stamp::new(config, &typeface, &layout);
+    let stamp = Stamp::new(config, &typeface, &layout, width as u64 * height as u64)?;
     let scale = layout.scale;
 
     if config.ink == InkMode::Fixed {
@@ -781,6 +840,62 @@ mod tests {
             }
         }
         assert!(darkened, "expected glyphs to leave dark pixels");
+    }
+
+    #[test]
+    fn unfinished_colour_input_is_black_instead_of_a_panic() {
+        for text in ["\u{FF03}", "é1", "無断", "+12", "#12345", ""] {
+            assert_eq!(parse_hex_color(text).0, [0, 0, 0, 255], "{text}");
+        }
+    }
+
+    /// Marks drawn through a [`Turn`] and marks rotated up front must not
+    /// differ by a single byte, or the size of the canvas would show.
+    #[test]
+    fn large_turned_marks_match_small_ones() {
+        let fonts = Fonts::load().unwrap();
+        for (ink, stroke_width) in [(InkMode::Fixed, 4), (InkMode::Auto, 0)] {
+            let config = VisibleConfig {
+                visible_mark_text: "Turned mark".into(),
+                font_size: 200,
+                rotation: -37.0,
+                stroke_width,
+                ink,
+                ..Default::default()
+            };
+            let typeface = fonts.typeface_for(&config.visible_mark_text).unwrap();
+            let layout = Layout::new(&config, &typeface, 700, 500);
+            let paint = Paint::fixed(&config);
+            let draw = |canvas_pixels| {
+                let stamp = Stamp::new(&config, &typeface, &layout, canvas_pixels).unwrap();
+                let mut canvas = RgbaImage::from_pixel(700, 500, Rgba([200, 180, 90, 255]));
+                stamp.draw(&mut canvas, (350.0, 250.0), paint);
+                (stamp.turn.is_some(), canvas)
+            };
+            let (large, small) = (draw(1), draw(u64::MAX));
+            assert!(large.0 && !small.0);
+            assert!(large.1 == small.1);
+        }
+    }
+
+    /// Rotated as a box this mark would need more than 2 GB.
+    #[test]
+    fn a_long_turned_line_is_drawn_and_a_page_of_text_is_refused() {
+        let fonts = Fonts::load().unwrap();
+        for tile in [false, true] {
+            let config = |length| VisibleConfig {
+                visible_mark_text: "Licence ".repeat(length),
+                font_size: 200,
+                rotation: 45.0,
+                tile: TileConfig { enabled: tile, spacing: 110 },
+                ..Default::default()
+            };
+            let mut canvas = RgbaImage::from_pixel(3000, 2000, Rgba([255, 255, 255, 255]));
+            render_onto(&mut canvas, &config(40), &fonts, None).unwrap();
+            assert!(canvas.pixels().any(|p| p.0[0] == 0));
+            let error = render_onto(&mut canvas, &config(4000), &fonts, None).unwrap_err();
+            assert_eq!(error, TEXT_TOO_LARGE);
+        }
     }
 
     #[test]

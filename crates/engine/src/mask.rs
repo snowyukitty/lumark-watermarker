@@ -110,25 +110,11 @@ impl Mask {
     /// Rotate clockwise around the mask's centre into a new mask that
     /// just fits the result.
     pub fn rotate(&self, degrees: f32) -> Mask {
-        let (sin, cos) = sin_cos(degrees);
-        let (half_w, half_h) =
-            rotated_half_extents(self.width as f32, self.height as f32, degrees);
-        // Keep the parity of the source size so the centre stays on the
-        // same half pixel and the mark does not shift.
-        let fit = |half: f32, source: u32| {
-            let size = (half * 2.0).ceil() as u32 + 2;
-            size + (size ^ source) % 2
-        };
-        let mut out = Mask::new(fit(half_w, self.width), fit(half_h, self.height));
-        let (cx, cy) = (self.width as f32 / 2.0 - 0.5, self.height as f32 / 2.0 - 0.5);
-        let (ox, oy) = (out.width as f32 / 2.0 - 0.5, out.height as f32 / 2.0 - 0.5);
-
-        let width = out.width as usize;
-        for (y, row) in out.data.chunks_exact_mut(width).enumerate() {
-            let dy = y as f32 - oy;
+        let turn = Turn::new(self.width, self.height, degrees);
+        let mut out = Mask::new(turn.width, turn.height);
+        for (y, row) in out.data.chunks_exact_mut(turn.width as usize).enumerate() {
             for (x, pixel) in row.iter_mut().enumerate() {
-                let dx = x as f32 - ox;
-                *pixel = self.sample(cx + dx * cos + dy * sin, cy - dx * sin + dy * cos);
+                *pixel = turn.coverage(self, x as u32, y as u32);
             }
         }
         out
@@ -142,6 +128,50 @@ impl Mask {
         let upper = at(0, 0) * (1.0 - fx) + at(1, 0) * fx;
         let lower = at(0, 1) * (1.0 - fx) + at(1, 1) * fx;
         (upper * (1.0 - fy) + lower * fy).round() as u8
+    }
+}
+
+/// A rotation of a mask, read pixel by pixel. A long line of text needs
+/// little memory upright but gigabytes as a rotated box, so large marks
+/// are read through this instead of being rotated up front.
+pub struct Turn {
+    pub width: u32,
+    pub height: u32,
+    sin: f32,
+    cos: f32,
+    from: (f32, f32),
+    to: (f32, f32),
+}
+
+impl Turn {
+    pub fn new(width: u32, height: u32, degrees: f32) -> Self {
+        let (sin, cos) = sin_cos(degrees);
+        let (half_w, half_h) = rotated_half_extents(width as f32, height as f32, degrees);
+        // Keep the parity of the source size so the centre stays on the
+        // same half pixel and the mark does not shift.
+        let fit = |half: f32, source: u32| {
+            let size = (half * 2.0).ceil() as u32 + 2;
+            size + (size ^ source) % 2
+        };
+        let centre = |w: u32, h: u32| (w as f32 / 2.0 - 0.5, h as f32 / 2.0 - 0.5);
+        let (out_w, out_h) = (fit(half_w, width), fit(half_h, height));
+        Turn {
+            width: out_w,
+            height: out_h,
+            sin,
+            cos,
+            from: centre(width, height),
+            to: centre(out_w, out_h),
+        }
+    }
+
+    /// Coverage at pixel (`x`, `y`) of the rotated mask.
+    pub fn coverage(&self, mask: &Mask, x: u32, y: u32) -> u8 {
+        let (dx, dy) = (x as f32 - self.to.0, y as f32 - self.to.1);
+        mask.sample(
+            self.from.0 + dx * self.cos + dy * self.sin,
+            self.from.1 - dx * self.sin + dy * self.cos,
+        )
     }
 }
 

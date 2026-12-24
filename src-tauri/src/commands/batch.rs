@@ -11,7 +11,7 @@
 
 use std::collections::HashMap;
 use std::path::Path;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Mutex;
 
 use serde::Serialize;
 use tauri::ipc::Channel;
@@ -124,8 +124,7 @@ impl BatchRequest {
             .image_watermark_path
             .as_deref()
             .filter(|_| self.image_watermark_config.enabled);
-        let has_text = |config: &VisibleConfig| !config.visible_mark_text.trim().is_empty();
-        let marked = |path: &String| has_text(self.visible_for(path));
+        let marked = |path: &String| self.visible_for(path).draws();
         if hidden_text.is_none() && logo_path.is_none() && !image_paths.iter().any(marked) {
             return Err(
                 "No watermark configured. Add text, enable image overlay, or enable hidden mark."
@@ -154,13 +153,16 @@ impl BatchRequest {
                 visible: self.visible_for(path),
             })
             .collect();
-        let done = AtomicUsize::new(0);
+        // Held while reporting, so the numbers arrive in order.
+        let done = Mutex::new(0);
         let results = job.run(&items, |i, result| {
             if let Err(e) = result {
                 log_line(&format!("failed: {}: {e}", image_paths[i]));
             }
+            let mut done = done.lock().unwrap();
+            *done += 1;
             report(BatchProgress {
-                current: done.fetch_add(1, Ordering::Relaxed) + 1,
+                current: *done,
                 total: image_paths.len(),
                 last_path: image_paths[i].clone(),
                 last_ok: result.is_ok(),
