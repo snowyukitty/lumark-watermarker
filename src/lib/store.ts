@@ -29,9 +29,11 @@ import type {
   SidebarPanel,
   ThemeMode,
   LanguageCode,
+  WatermarkPosition,
 } from "./types";
-import type { BatchProgress } from "./tauri";
-import { BUILT_IN_PRESETS } from "./presets";
+import type { BatchProgress, LoadProgress } from "./tauri";
+import { loadCustomPresets, saveCustomPresets } from "./tauri";
+import { LOOKS } from "./looks";
 import { getDefaultTokenValues } from "./tokens";
 
 /** localStorage key. Bump when the persisted shape changes incompatibly.
@@ -46,16 +48,7 @@ const MAX_RECENT = 20;
 // --- Default Configs ---
 export const defaultVisibleConfig: VisibleWatermarkConfig = {
   visibleMarkText: "",
-  fontSize: 32,
-  color: "#FF4444",
-  opacity: 40,
-  rotation: -25,
-  position: "center",
-  margin: 24,
-  strokeWidth: 0,
-  strokeColor: "#000000",
-  strokeOpacity: 100,
-  tile: { enabled: false, spacing: 200 },
+  ...LOOKS[0].style,
 };
 
 const defaultImageWatermarkConfig: ImageWatermarkConfig = {
@@ -123,21 +116,40 @@ function asBoolean(value: unknown, fallback: boolean): boolean {
   return typeof value === "boolean" ? value : fallback;
 }
 
-function sanitizeVisibleConfig(value: unknown): VisibleWatermarkConfig {
-  const raw = isRecord(value) ? value : {};
-  const merged = {
-    ...defaultVisibleConfig,
-    ...raw,
-  } as VisibleWatermarkConfig;
+const ANCHORS: unknown[] = [
+  "top-left",
+  "top-center",
+  "top-right",
+  "center-left",
+  "center",
+  "center-right",
+  "bottom-left",
+  "bottom-center",
+  "bottom-right",
+];
 
+function asPosition(value: unknown, fallback: WatermarkPosition): WatermarkPosition {
+  if (ANCHORS.includes(value)) return value as WatermarkPosition;
+  const custom = isRecord(value) && isRecord(value.custom) ? value.custom : {};
+  const { x, y } = custom;
+  return Number.isFinite(x) && Number.isFinite(y)
+    ? { custom: { x: x as number, y: y as number } }
+    : fallback;
+}
+
+/** Repair settings read from storage or from a profile file. */
+export function sanitizeVisibleConfig(value: unknown): VisibleWatermarkConfig {
+  const raw = isRecord(value) ? value : {};
   const rawTile = isRecord(raw.tile) ? raw.tile : {};
   return {
-    ...merged,
     visibleMarkText: asString(raw.visibleMarkText, defaultVisibleConfig.visibleMarkText),
     fontSize: asNumber(raw.fontSize, defaultVisibleConfig.fontSize),
+    // Settings saved before automatic ink existed keep their colour.
+    ink: raw.ink === "auto" || !isRecord(value) ? "auto" : "fixed",
     color: asString(raw.color, defaultVisibleConfig.color),
     opacity: asNumber(raw.opacity, defaultVisibleConfig.opacity),
     rotation: asNumber(raw.rotation, defaultVisibleConfig.rotation),
+    position: asPosition(raw.position, defaultVisibleConfig.position),
     margin: asNumber(raw.margin, defaultVisibleConfig.margin),
     strokeWidth: asNumber(raw.strokeWidth, defaultVisibleConfig.strokeWidth),
     strokeColor: asString(raw.strokeColor, defaultVisibleConfig.strokeColor),
@@ -149,13 +161,14 @@ function sanitizeVisibleConfig(value: unknown): VisibleWatermarkConfig {
   };
 }
 
-function sanitizeImageWatermarkConfig(value: unknown): ImageWatermarkConfig {
+export function sanitizeImageWatermarkConfig(value: unknown): ImageWatermarkConfig {
   const raw = isRecord(value) ? value : {};
   return {
     ...defaultImageWatermarkConfig,
     enabled: asBoolean(raw.enabled, defaultImageWatermarkConfig.enabled),
     opacity: asNumber(raw.opacity, defaultImageWatermarkConfig.opacity),
     scale: asNumber(raw.scale, defaultImageWatermarkConfig.scale),
+    position: asPosition(raw.position, defaultImageWatermarkConfig.position),
     margin: asNumber(raw.margin, defaultImageWatermarkConfig.margin),
   };
 }
@@ -235,7 +248,9 @@ function sanitizeTokenValues(value: unknown): TokenValues {
     platform: asString(raw.platform, defaults.platform),
     name: asString(raw.name, defaults.name),
     handle: asString(raw.handle, defaults.handle),
-    date: asString(raw.date, defaults.date),
+    // Always today: a date kept from an earlier session would be stamped
+    // on new documents without anybody noticing.
+    date: defaults.date,
   };
 }
 
@@ -281,11 +296,10 @@ interface LumarkStore {
   selectImage: (path: string | null) => void;
   toggleMultiSelect: (path: string) => void;
   clearMultiSelect: () => void;
-  updateImageStatus: (
-    path: string,
-    status: ImageItem["status"],
-    error?: string
-  ) => void;
+
+  // Import in progress (transient). Null when idle.
+  importProgress: LoadProgress | null;
+  setImportProgress: (progress: LoadProgress | null) => void;
 
   // Recent files (persisted list of last opened source paths)
   recentImagePaths: string[];
@@ -304,6 +318,10 @@ interface LumarkStore {
   // Transient bytes are managed by the WASM engine and PreviewCanvas.
   logoPath: string;
   setLogoPath: (path: string) => void;
+  /** Goes up when the engine receives new logo pixels, so previews know
+   *  to draw again. */
+  logoRevision: number;
+  bumpLogoRevision: () => void;
 
   // Invisible watermark
   invisibleConfig: InvisibleWatermarkConfig;
@@ -313,11 +331,12 @@ interface LumarkStore {
   exportConfig: ExportConfig;
   setExportConfig: (config: Partial<ExportConfig>) => void;
 
-  // Presets
-  presets: WatermarkPreset[];
+  // Presets the user saved. Built-in ones come from builtInPresets().
+  customPresets: WatermarkPreset[];
   tokenValues: TokenValues;
   setTokenValues: (values: Partial<TokenValues>) => void;
   addCustomPreset: (preset: WatermarkPreset) => void;
+  removeCustomPreset: (id: string) => void;
 
   // Settings
   settings: AppSettings;
@@ -438,17 +457,31 @@ export const useLumarkStore = create<LumarkStore>()(
 
       removeImage: (path) =>
         set((state) => {
+          const index = state.images.findIndex((img) => img.path === path);
           const images = state.images.filter((img) => img.path !== path);
+          const selectedPaths = new Set(state.selectedPaths);
+          selectedPaths.delete(path);
+          const { [path]: _, ...imageOverrides } = state.imageOverrides;
+          // Stay at the same place in the list instead of jumping to the top.
+          const neighbour = images[Math.min(index, images.length - 1)];
           return {
             images,
+            selectedPaths,
+            imageOverrides,
             selectedImagePath:
               state.selectedImagePath === path
-                ? images[0]?.path ?? null
+                ? neighbour?.path ?? null
                 : state.selectedImagePath,
           };
         }),
 
-      clearImages: () => set({ images: [], selectedImagePath: null, selectedPaths: new Set() }),
+      clearImages: () =>
+        set({
+          images: [],
+          selectedImagePath: null,
+          selectedPaths: new Set(),
+          imageOverrides: {},
+        }),
 
       selectImage: (path) => set({ selectedImagePath: path }),
 
@@ -465,12 +498,8 @@ export const useLumarkStore = create<LumarkStore>()(
 
       clearMultiSelect: () => set({ selectedPaths: new Set<string>() }),
 
-      updateImageStatus: (path, status, error) =>
-        set((state) => ({
-          images: state.images.map((img) =>
-            img.path === path ? { ...img, status, error } : img
-          ),
-        })),
+      importProgress: null,
+      setImportProgress: (importProgress) => set({ importProgress }),
 
       // --- Recent files (persisted) ---
       recentImagePaths: [],
@@ -504,6 +533,9 @@ export const useLumarkStore = create<LumarkStore>()(
       // --- Logo path (persisted) ---
       logoPath: "",
       setLogoPath: (path) => set({ logoPath: path }),
+      logoRevision: 0,
+      bumpLogoRevision: () =>
+        set((state) => ({ logoRevision: state.logoRevision + 1 })),
 
       // --- Invisible Watermark (persisted) ---
       invisibleConfig: defaultInvisibleConfig,
@@ -519,18 +551,26 @@ export const useLumarkStore = create<LumarkStore>()(
           exportConfig: { ...state.exportConfig, ...config },
         })),
 
-      // --- Presets (built-ins are static; custom presets persist via
-      //     localStorage separately in src/lib/tauri.ts) ---
-      presets: BUILT_IN_PRESETS,
+      // --- Custom presets (in their own localStorage slot, so that
+      //     "Reset preferences" does not delete them) ---
+      customPresets: loadCustomPresets(),
       tokenValues: getDefaultTokenValues(),
       setTokenValues: (values) =>
         set((state) => ({
           tokenValues: { ...state.tokenValues, ...values },
         })),
       addCustomPreset: (preset) =>
-        set((state) => ({
-          presets: [...state.presets, preset],
-        })),
+        set((state) => {
+          const customPresets = [...state.customPresets, preset];
+          saveCustomPresets(customPresets);
+          return { customPresets };
+        }),
+      removeCustomPreset: (id) =>
+        set((state) => {
+          const customPresets = state.customPresets.filter((p) => p.id !== id);
+          saveCustomPresets(customPresets);
+          return { customPresets };
+        }),
 
       // --- Settings (persisted) ---
       settings: defaultSettings,

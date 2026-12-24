@@ -27,29 +27,23 @@ export const Sidebar: React.FC = () => {
 
         <nav className="no-drag flex flex-col items-center gap-0.5">
           {NAV_ITEMS.map((item) => {
-            // Keep English in title attribute so the headless overflow checker
-            // (which queries `button[title="Workspace"]` etc.) keeps working.
-            const enLabel =
-              item.id === "workspace"
-                ? "Workspace"
-                : item.id === "presets"
-                  ? "Presets"
-                  : item.id === "output"
-                    ? "Output"
-                    : "Settings";
+            const active = activePanel === item.id;
             return (
               <button
                 key={item.id}
                 type="button"
-                title={enLabel}
+                // scripts/check-ui-overflow.mjs finds the pages by this.
+                data-panel={item.id}
+                aria-label={t(item.tKey)}
+                aria-current={active ? "page" : undefined}
                 onClick={() => setPanel(item.id)}
                 className={cn(
                   "rail-item group",
-                  activePanel === item.id && "rail-item-active"
+                  active && "rail-item-active"
                 )}
               >
                 {item.icon}
-                <span className="rail-tip">{t(item.tKey)}</span>
+                <span className="rail-tip" aria-hidden>{t(item.tKey)}</span>
               </button>
             );
           })}

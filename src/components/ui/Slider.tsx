@@ -1,4 +1,4 @@
-import React, { useCallback } from "react";
+import React, { useCallback, useId } from "react";
 import { cn } from "../../lib/utils";
 
 interface SliderProps {
@@ -27,6 +27,7 @@ export const Slider: React.FC<SliderProps> = ({
   onChange,
   className,
 }) => {
+  const id = useId();
   const pct = ((value - min) / (max - min)) * 100;
 
   const handleChange = useCallback(
@@ -50,7 +51,7 @@ export const Slider: React.FC<SliderProps> = ({
     >
       {label && (
         <div className="flex min-w-0 items-baseline justify-between gap-3">
-          <label className="t-label min-w-0 truncate">{label}</label>
+          <label htmlFor={id} className="t-label min-w-0 truncate">{label}</label>
           <span className="t-num shrink-0 text-[12px] font-medium tabular-nums text-[hsl(var(--color-text-2))]">
             {value}
             <span className="ml-0.5 text-[hsl(var(--color-text-4))]">{unit}</span>
@@ -58,6 +59,7 @@ export const Slider: React.FC<SliderProps> = ({
         </div>
       )}
       <input
+        id={id}
         type="range"
         min={min}
         max={max}
@@ -65,9 +67,11 @@ export const Slider: React.FC<SliderProps> = ({
         value={value}
         disabled={disabled}
         onChange={handleChange}
+        aria-valuetext={`${value}${unit}`}
         className={cn(
           "h-1 w-full min-w-0 cursor-pointer appearance-none rounded-full",
           "disabled:cursor-not-allowed",
+          "focus-visible:outline-none focus-visible:[&::-webkit-slider-thumb]:[box-shadow:var(--ring-focus)]",
           "[&::-webkit-slider-thumb]:appearance-none",
           "[&::-webkit-slider-thumb]:w-[14px] [&::-webkit-slider-thumb]:h-[14px]",
           "[&::-webkit-slider-thumb]:rounded-full",

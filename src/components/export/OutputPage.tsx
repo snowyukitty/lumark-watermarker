@@ -323,7 +323,7 @@ export const OutputPage: React.FC = () => {
                     })
                   : eligibility.ok
                     ? t("output.readyTitle")
-                    : t(eligibility.reasonKey)}
+                    : t(eligibility.reasonKey, eligibility.reasonVars)}
             </p>
             <p className="t-meta mt-1.5 text-[12px] leading-[1.6]">
               {exporting && progress
@@ -346,7 +346,7 @@ export const OutputPage: React.FC = () => {
             size="md"
             disabled={!eligibility.ok || exporting}
             onClick={startExport}
-            title={!eligibility.ok ? t(eligibility.reasonKey) : undefined}
+            title={!eligibility.ok ? t(eligibility.reasonKey, eligibility.reasonVars) : undefined}
           >
             {exporting ? (
               <>
@@ -371,7 +371,11 @@ export const OutputPage: React.FC = () => {
               </div>
             )}
             <ul className="flex flex-col gap-1">
-              {exportRun.results.slice(0, 12).map((r) => (
+              {/* Problems first: the list is cut off after twelve. */}
+              {[...exportRun.results]
+                .sort((a, b) => Number(a.success) - Number(b.success))
+                .slice(0, 12)
+                .map((r) => (
                 <li
                   key={r.sourcePath}
                   className="flex min-w-0 items-center gap-2 text-[11.5px]"

@@ -3,7 +3,7 @@ import { useLumarkStore } from "../../lib/store";
 import { Switch } from "../ui/Switch";
 import { Slider } from "../ui/Slider";
 import { PositionGrid } from "./PositionGrid";
-import { useT } from "../../lib/i18n";
+import { translate, useT } from "../../lib/i18n";
 import { cn } from "../../lib/utils";
 import { loadWatermarkImageBytes } from "../../lib/tauri";
 import { openImageDialog } from "../../lib/tauri";
@@ -20,6 +20,7 @@ export const ImageWatermarkPanel: React.FC = () => {
   const setConfig = useLumarkStore((s) => s.setImageWatermarkConfig);
   const logoPath = useLumarkStore((s) => s.logoPath);
   const setLogoPath = useLumarkStore((s) => s.setLogoPath);
+  const bumpLogoRevision = useLumarkStore((s) => s.bumpLogoRevision);
   const pushToast = useLumarkStore((s) => s.pushToast);
   const t = useT();
 
@@ -32,6 +33,7 @@ export const ImageWatermarkPanel: React.FC = () => {
   useEffect(() => {
     if (!logoPath) {
       clearWasmWatermarkImage();
+      bumpLogoRevision();
       setLogoName("");
       return;
     }
@@ -47,6 +49,7 @@ export const ImageWatermarkPanel: React.FC = () => {
           result.width,
           result.height
         );
+        bumpLogoRevision();
         const name = logoPath.replace(/\\/g, "/").split("/").pop() ?? logoPath;
         setLogoName(name);
       } catch {
@@ -56,7 +59,9 @@ export const ImageWatermarkPanel: React.FC = () => {
         setLogoPath("");
         pushToast({
           kind: "error",
-          message: `Logo file not found: ${logoPath.split(/[\\/]/).pop()}`,
+          message: translate(useLumarkStore.getState().settings.language, "imageWm.loadFailed", {
+            name: logoPath.split(/[\\/]/).pop() ?? logoPath,
+          }),
         });
       } finally {
         if (!cancelled) setLoading(false);
@@ -65,13 +70,15 @@ export const ImageWatermarkPanel: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [logoPath, setLogoPath, pushToast]);
+  }, [logoPath, setLogoPath, bumpLogoRevision, pushToast]);
 
   const handleChooseLogo = useCallback(async () => {
     const paths = await openImageDialog();
     if (!paths || paths.length === 0) return;
     setLogoPath(paths[0]);
-  }, [setLogoPath]);
+    // Choosing a logo means wanting to see it.
+    setConfig({ enabled: true });
+  }, [setLogoPath, setConfig]);
 
   const handleRemoveLogo = useCallback(() => {
     setLogoPath("");
@@ -89,6 +96,7 @@ export const ImageWatermarkPanel: React.FC = () => {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
         className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left transition-colors hover:bg-[hsl(var(--color-surface-hover))]"
       >
         <div className="flex min-w-0 items-baseline gap-2">
@@ -130,6 +138,7 @@ export const ImageWatermarkPanel: React.FC = () => {
                   onClick={handleRemoveLogo}
                   className="ml-auto shrink-0 rounded p-1 text-[hsl(var(--color-text-3))] transition-colors hover:bg-[hsl(var(--color-surface-hover))] hover:text-[hsl(var(--color-text))]"
                   title={t("imageWm.removeLogo")}
+                  aria-label={t("imageWm.removeLogo")}
                 >
                   <Trash2 size={12} />
                 </button>
@@ -169,15 +178,7 @@ export const ImageWatermarkPanel: React.FC = () => {
             onChange={(v) => setConfig({ opacity: v })}
           />
 
-          <div className="flex flex-col gap-1.5">
-            <span className="text-[11.5px] font-medium text-[hsl(var(--color-text-2))]">
-              {t("imageWm.position")}
-            </span>
-            <PositionGrid
-              value={config.position}
-              onChange={handlePositionChange}
-            />
-          </div>
+          <PositionGrid value={config.position} onChange={handlePositionChange} />
 
           <Slider
             label={t("imageWm.margin")}

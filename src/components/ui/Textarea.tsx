@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useId } from "react";
 import { cn } from "../../lib/utils";
 
 interface TextareaProps
@@ -10,7 +10,9 @@ interface TextareaProps
 
 export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
   ({ label, description, error, className, id, ...props }, ref) => {
-    const inputId = id ?? label?.toLowerCase().replace(/\s/g, "-");
+    const fallbackId = useId();
+    const inputId = id ?? fallbackId;
+    const noteId = `${inputId}-note`;
 
     return (
       <div className="flex min-w-0 flex-col gap-1.5">
@@ -29,13 +31,17 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
             error && "border-[hsl(var(--color-danger))]",
             className
           )}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error || description ? noteId : undefined}
           {...props}
         />
         {description && !error && (
-          <p className="t-meta break-words">{description}</p>
+          <p id={noteId} className="t-meta break-words">{description}</p>
         )}
         {error && (
-          <p className="text-[12px] text-[hsl(var(--color-danger))]">{error}</p>
+          <p id={noteId} role="alert" className="text-[12px] leading-[1.5] text-[hsl(var(--color-danger))]">
+            {error}
+          </p>
         )}
       </div>
     );

@@ -1,7 +1,7 @@
 import { useCallback, useEffect } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { useLumarkStore } from "../../lib/store";
-import { loadImages, openImageDialog, type SkippedFile } from "../../lib/tauri";
+import { loadImages, openImageDialog } from "../../lib/tauri";
 import { translate } from "../../lib/i18n";
 
 /** Render the trailing filename of an absolute path. Cross-platform
@@ -14,28 +14,52 @@ function basename(p: string): string {
 export function useImageImport(enableDrop = false) {
   const addImages = useLumarkStore((s) => s.addImages);
   const setDragging = useLumarkStore((s) => s.setDragging);
+  const setImportProgress = useLumarkStore((s) => s.setImportProgress);
   const pushToast = useLumarkStore((s) => s.pushToast);
   const language = useLumarkStore((s) => s.settings.language);
 
-  /** Push a toast summarising files that didn't make it through
-   *  `load_images`. Always uses the latest language at call time. */
-  const reportSkipped = useCallback(
-    (skipped: SkippedFile[]) => {
-      if (skipped.length === 0) return;
-      const first = basename(skipped[0].path);
-      const message =
-        skipped.length === 1
-          ? translate(language, "toast.loadSkippedOne", {
-              name: first,
-              reason: skipped[0].reason,
-            })
-          : translate(language, "toast.loadSkippedMany", {
-              count: skipped.length,
-              first,
-            });
-      pushToast({ kind: "error", message });
+  /** Load `paths` into the workspace. Every way of adding images goes
+   *  through here, so progress and problems are always shown. Returns
+   *  the paths that loaded. */
+  const importPaths = useCallback(
+    async (paths: string[]): Promise<string[]> => {
+      if (paths.length === 0) return [];
+      setImportProgress({ current: 0, total: paths.length });
+      try {
+        const { items, skipped } = await loadImages(paths, setImportProgress);
+        addImages(items);
+        if (skipped.length > 0) {
+          const name = basename(skipped[0].path);
+          pushToast({
+            kind: "error",
+            message:
+              skipped.length === 1
+                ? translate(language, "toast.loadSkippedOne", {
+                    name,
+                    reason: skipped[0].reason,
+                  })
+                : translate(language, "toast.loadSkippedMany", {
+                    count: skipped.length,
+                    first: name,
+                  }),
+          });
+        } else if (items.length === 0) {
+          pushToast({ kind: "info", message: translate(language, "toast.loadNothing") });
+        }
+        return items.map((item) => item.path);
+      } catch (err) {
+        pushToast({
+          kind: "error",
+          message: translate(language, "toast.loadFailed", {
+            error: err instanceof Error ? err.message : String(err),
+          }),
+        });
+        return [];
+      } finally {
+        setImportProgress(null);
+      }
     },
-    [pushToast, language]
+    [addImages, language, pushToast, setImportProgress]
   );
 
   useEffect(() => {
@@ -43,82 +67,35 @@ export function useImageImport(enableDrop = false) {
 
     let unlisten: (() => void) | undefined;
     let mounted = true;
-
-    const setup = async () => {
+    (async () => {
       try {
-        const webview = getCurrentWebview();
-        unlisten = await webview.onDragDropEvent(async (event) => {
-          if (event.payload.type === "over") {
+        const stop = await getCurrentWebview().onDragDropEvent(({ payload }) => {
+          if (payload.type === "over") {
             setDragging(true);
-            return;
-          }
-
-          if (event.payload.type === "leave") {
+          } else if (payload.type === "leave") {
             setDragging(false);
-            return;
-          }
-
-          if (event.payload.type === "drop") {
+          } else if (payload.type === "drop") {
             setDragging(false);
-            const paths = event.payload.paths;
-            if (paths.length === 0) return;
-
-            try {
-              const result = await loadImages(paths);
-              if (!mounted) return;
-              addImages(result.items);
-              reportSkipped(result.skipped);
-            } catch (err) {
-              console.error("Failed to load dropped images:", err);
-            }
+            void importPaths(payload.paths);
           }
         });
+        // The component may be gone by the time the listener exists.
+        if (mounted) unlisten = stop;
+        else stop();
       } catch (err) {
         console.warn("Tauri drag/drop is unavailable in this environment:", err);
       }
-    };
+    })();
 
-    setup();
     return () => {
       mounted = false;
       unlisten?.();
     };
-  }, [addImages, enableDrop, setDragging, reportSkipped]);
+  }, [enableDrop, importPaths, setDragging]);
 
   const openFiles = useCallback(async () => {
-    try {
-      const paths = await openImageDialog();
-      if (paths && paths.length > 0) {
-        const result = await loadImages(paths);
-        addImages(result.items);
-        reportSkipped(result.skipped);
-      }
-    } catch (err) {
-      console.error("Failed to open files:", err);
-    }
-  }, [addImages, reportSkipped]);
+    await importPaths((await openImageDialog().catch(() => null)) ?? []);
+  }, [importPaths]);
 
-  /**
-   * Reopen a set of paths from the persisted Recent list. Returns the
-   * paths that failed to load so the caller can prune them from the
-   * persisted list (file deleted / moved since last session).
-   */
-  const reopenPaths = useCallback(
-    async (paths: string[]): Promise<string[]> => {
-      if (paths.length === 0) return paths;
-      try {
-        const result = await loadImages(paths);
-        addImages(result.items);
-        reportSkipped(result.skipped);
-        const loaded = new Set(result.items.map((it) => it.path));
-        return paths.filter((p) => !loaded.has(p));
-      } catch (err) {
-        console.error("Failed to reopen recent images:", err);
-        return paths;
-      }
-    },
-    [addImages, reportSkipped]
-  );
-
-  return { openFiles, reopenPaths };
+  return { openFiles, importPaths };
 }

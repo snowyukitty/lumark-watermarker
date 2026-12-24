@@ -1,120 +1,94 @@
 /* ============================================================
    Lumark — Built-in Watermark Presets
-   7 purpose-driven presets with token templates
+   Ready-made wording plus a style. The words live in i18n.ts, so a
+   preset reads naturally in the language the user works in.
    ============================================================ */
-import type { WatermarkPreset } from "./types";
+import { translate } from "./i18n";
+import { LOOKS } from "./looks";
+import type { LookId, MarkStyle } from "./looks";
+import type { LanguageCode, PresetCategory, WatermarkPreset } from "./types";
 
-export const BUILT_IN_PRESETS: WatermarkPreset[] = [
+const look = (id: LookId): MarkStyle => LOOKS.find((l) => l.id === id)!.style;
+
+/** Large and slanted across the middle: hard to crop out of a document. */
+const document = (color: string, fontSize: number): MarkStyle => ({
+  ...look("stamp"),
+  color,
+  fontSize,
+  opacity: 60,
+  rotation: -24,
+});
+
+const BUILT_IN: {
+  id: string;
+  category: PresetCategory;
+  hiddenTemplate: string;
+  style: MarkStyle;
+}[] = [
   {
-    id: "preset-id-verification",
-    name: "ID Verification",
+    id: "id-verification",
     category: "verification",
-    visibleTemplate: "僅供 {purpose} 使用\n{date}",
     hiddenTemplate: "LUMARK:{purpose}:{date}",
-    requiredTokens: ["purpose", "date"],
-    isBuiltIn: true,
-    configOverrides: {
-      opacity: 40,
-      fontSize: 32,
-      color: "#FF4444",
-      position: "center",
-      rotation: -30,
-    },
+    style: document("#D92D20", 56),
   },
   {
-    id: "preset-platform-only",
-    name: "Platform Only",
+    id: "platform-only",
     category: "verification",
-    visibleTemplate: "僅限 {platform} 平台使用\n{name} · {date}",
     hiddenTemplate: "LUMARK:PLATFORM:{platform}:{name}:{date}",
-    requiredTokens: ["platform", "name", "date"],
-    isBuiltIn: true,
-    configOverrides: {
-      opacity: 35,
-      fontSize: 28,
-      color: "#FF6B35",
-      position: "center",
-      rotation: -25,
-    },
+    style: document("#C2410C", 50),
   },
   {
-    id: "preset-contract-review",
-    name: "Contract Review",
+    id: "contract-review",
     category: "verification",
-    visibleTemplate: "合約審閱用 — 禁止轉載\n{name} · {date}",
     hiddenTemplate: "LUMARK:CONTRACT:{name}:{date}",
-    requiredTokens: ["name", "date"],
-    isBuiltIn: true,
-    configOverrides: {
-      opacity: 45,
-      fontSize: 26,
-      color: "#CC0000",
-      position: "center",
-      rotation: -20,
-    },
+    style: document("#B42318", 46),
   },
   {
-    id: "preset-portfolio",
-    name: "Portfolio Protection",
+    id: "portfolio",
     category: "protection",
-    visibleTemplate: "© {name} {date}",
     hiddenTemplate: "LUMARK:PORTFOLIO:{name}:{handle}:{date}",
-    requiredTokens: ["name", "handle", "date"],
-    isBuiltIn: true,
-    configOverrides: {
-      opacity: 30,
-      fontSize: 20,
-      color: "#FFFFFF",
-      position: "bottom-right",
-      rotation: 0,
-    },
+    style: look("signature"),
   },
   {
-    id: "preset-social-post",
-    name: "Social Post",
+    id: "no-reuse",
+    category: "protection",
+    hiddenTemplate: "LUMARK:NOREUSE:{name}:{handle}:{date}",
+    style: look("pattern"),
+  },
+  {
+    id: "social-post",
     category: "social",
-    visibleTemplate: "{handle}",
     hiddenTemplate: "LUMARK:SOCIAL:{handle}:{platform}:{date}",
-    requiredTokens: ["handle", "platform", "date"],
-    isBuiltIn: true,
-    configOverrides: {
-      opacity: 25,
-      fontSize: 18,
-      color: "#FFFFFF",
-      position: "bottom-right",
-      rotation: 0,
-    },
+    style: look("quiet"),
   },
   {
-    id: "preset-bank-account",
-    name: "Bank Account Opening",
+    id: "bank-account",
     category: "verification",
-    visibleTemplate: "僅供 {purpose} 開戶使用\n{name} · {date}",
     hiddenTemplate: "LUMARK:BANK:{purpose}:{name}:{date}",
-    requiredTokens: ["purpose", "name", "date"],
-    isBuiltIn: true,
-    configOverrides: {
-      opacity: 50,
-      fontSize: 30,
-      color: "#DD0000",
-      position: "center",
-      rotation: -30,
-    },
+    style: document("#D92D20", 50),
   },
   {
-    id: "preset-visa-application",
-    name: "Visa Application",
+    id: "visa-application",
     category: "verification",
-    visibleTemplate: "僅供 {purpose} 簽證申請使用\n{name} · {date}",
     hiddenTemplate: "LUMARK:VISA:{purpose}:{name}:{date}",
-    requiredTokens: ["purpose", "name", "date"],
-    isBuiltIn: true,
-    configOverrides: {
-      opacity: 45,
-      fontSize: 28,
-      color: "#CC0000",
-      position: "center",
-      rotation: -25,
-    },
+    style: document("#B42318", 50),
   },
 ];
+
+export function builtInPresets(language: LanguageCode): WatermarkPreset[] {
+  return BUILT_IN.map(({ id, category, hiddenTemplate, style }) => ({
+    id: `preset-${id}`,
+    name: translate(language, `preset.${id}`),
+    category,
+    visibleTemplate: translate(language, `preset.${id}.text`),
+    hiddenTemplate,
+    isBuiltIn: true,
+    configOverrides: style,
+  }));
+}
+
+/** The complete style of a preset. A preset saved before automatic ink
+ *  existed keeps the fixed colour it was saved with. */
+export function presetStyle(preset: WatermarkPreset): MarkStyle {
+  return { ...look("signature"), ink: "fixed", ...preset.configOverrides };
+}

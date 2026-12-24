@@ -59,12 +59,15 @@ export interface ImageItem {
   /** Absolute path to a medium preview JPG in the app cache.
    *  Safe to render via convertFileSrc. Undefined if generation failed. */
   previewPath?: string;
+  /** Brightness grid of the original file, handed back to the engine so
+   *  automatic ink makes the same choice as the export. */
+  toneMap: Uint8Array;
 }
 
 // --- Tile/Repeat Configuration ---
 export interface TileConfig {
   enabled: boolean;
-  /** Spacing between tile centres at REFERENCE_EDGE=1000 */
+  /** Clear space between marks at REFERENCE_EDGE=1000 */
   spacing: number;
 }
 
@@ -74,6 +77,9 @@ export interface VisibleWatermarkConfig {
   visibleMarkText: string;
   /** Font size in pixels */
   fontSize: number;
+  /** "auto" picks light or dark ink for each picture and ignores
+   *  `color` and the stroke settings. */
+  ink: "fixed" | "auto";
   /** Text color as hex string */
   color: string;
   /** Text opacity 0-100 */
@@ -144,22 +150,22 @@ export interface ExportConfig {
 }
 
 // --- Watermark Preset ---
+export type PresetCategory = "verification" | "protection" | "social" | "custom";
+
 export interface WatermarkPreset {
   /** Unique identifier */
   id: string;
   /** Display name */
   name: string;
   /** Category for organization */
-  category: "verification" | "protection" | "social" | "custom";
+  category: PresetCategory;
   /** Template for visible watermark text (supports tokens) */
   visibleTemplate: string;
   /** Template for hidden watermark text (supports tokens) */
   hiddenTemplate: string;
-  /** Token fields required by this preset */
-  requiredTokens: TokenField[];
   /** Whether this is a built-in preset (cannot be deleted) */
   isBuiltIn: boolean;
-  /** Optional visible watermark config overrides */
+  /** Style. Presets saved by older versions may lack newer fields. */
   configOverrides?: Partial<VisibleWatermarkConfig>;
 }
 

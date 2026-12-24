@@ -1,157 +1,86 @@
 import React, { useEffect, useRef, useState } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
-import {
-  isEngineReady,
-  renderWatermarkInWasm,
-} from "../../lib/wasmEngine";
+import { useEngineReady } from "../../lib/wasmEngine";
+import { loadPixels, paintMarks } from "../../lib/pixels";
+import type { Pixels } from "../../lib/pixels";
 import { useLumarkStore } from "../../lib/store";
+import type { ImageItem } from "../../lib/types";
 import { ImageOff } from "lucide-react";
 
 const THUMB_RENDER_EDGE = 160;
 const DEBOUNCE_MS = 350;
 
-interface Props {
-  thumbnailPath?: string;
-  imagePath?: string;
-  alt: string;
-  size?: number;
-}
+const cache = new Map<string, Promise<Pixels>>();
 
-interface ThumbBuffer {
-  data: Uint8Array;
-  width: number;
-  height: number;
-}
-
-const bufferCache = new Map<string, ThumbBuffer>();
-
-async function loadThumbBuffer(
-  thumbnailPath: string
-): Promise<ThumbBuffer> {
-  const cached = bufferCache.get(thumbnailPath);
-  if (cached) return cached;
-
-  const url = convertFileSrc(thumbnailPath);
-  const resp = await fetch(url);
-  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-  const blob = await resp.blob();
-  const bitmap = await createImageBitmap(blob);
-
-  try {
-    const sw = bitmap.width;
-    const sh = bitmap.height;
-    const shortEdge = Math.min(sw, sh);
-    const scale =
-      shortEdge > THUMB_RENDER_EDGE
-        ? THUMB_RENDER_EDGE / shortEdge
-        : 1;
-    const tw = Math.max(1, Math.round(sw * scale));
-    const th = Math.max(1, Math.round(sh * scale));
-
-    const tmp = document.createElement("canvas");
-    tmp.width = tw;
-    tmp.height = th;
-    const ctx = tmp.getContext("2d", { willReadFrequently: true });
-    if (!ctx) throw new Error("No 2D context");
-    ctx.drawImage(bitmap, 0, 0, tw, th);
-    const imageData = ctx.getImageData(0, 0, tw, th);
-    const data = new Uint8Array(imageData.data.buffer.slice(0));
-    const buf = { data, width: tw, height: th };
-    bufferCache.set(thumbnailPath, buf);
-    return buf;
-  } finally {
-    bitmap.close();
+/** Small pixels of an image, read once per thumbnail file. */
+export function loadThumbPixels(thumbnailPath: string): Promise<Pixels> {
+  let pixels = cache.get(thumbnailPath);
+  if (!pixels) {
+    pixels = loadPixels(convertFileSrc(thumbnailPath), THUMB_RENDER_EDGE);
+    cache.set(thumbnailPath, pixels);
+    pixels.catch(() => cache.delete(thumbnailPath));
   }
+  return pixels;
 }
 
-export const WatermarkedThumb: React.FC<Props> = ({
-  thumbnailPath,
-  imagePath,
-  alt,
-  size,
-}) => {
+interface Props {
+  image: ImageItem;
+  iconSize?: number;
+}
+
+/** Decorative: the button around it carries the file name. */
+export const WatermarkedThumb: React.FC<Props> = ({ image, iconSize = 14 }) => {
+  const { thumbnailPath, toneMap } = image;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const globalConfig = useLumarkStore((s) => s.visibleConfig);
-  const imageOverrides = useLumarkStore((s) => s.imageOverrides);
+  const override = useLumarkStore((s) => s.imageOverrides[image.path]);
   const imageWmConfig = useLumarkStore((s) => s.imageWatermarkConfig);
-
-  const override = imagePath ? imageOverrides[imagePath] : undefined;
-  const config = override ? { ...globalConfig, ...override } : globalConfig;
+  const logoRevision = useLumarkStore((s) => s.logoRevision);
+  const engineReady = useEngineReady();
   const [failed, setFailed] = useState(false);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const hasWatermark =
-    !!config.visibleMarkText.trim() ||
-    imageWmConfig.enabled;
+  const [painted, setPainted] = useState(false);
 
   useEffect(() => {
-    if (!thumbnailPath || !isEngineReady() || !hasWatermark) {
-      setFailed(false);
-      return;
-    }
-
-    if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => {
-      (async () => {
-        try {
-          const buf = await loadThumbBuffer(thumbnailPath);
-          const out = renderWatermarkInWasm(
-            buf.data,
-            buf.width,
-            buf.height,
-            JSON.stringify(config),
-            JSON.stringify(imageWmConfig)
-          );
-          const canvas = canvasRef.current;
-          if (!canvas) return;
-          canvas.width = buf.width;
-          canvas.height = buf.height;
-          const ctx = canvas.getContext("2d");
-          if (!ctx) return;
-          const id = new ImageData(
-            new Uint8ClampedArray(out.buffer, out.byteOffset, out.byteLength),
-            buf.width,
-            buf.height
-          );
-          ctx.putImageData(id, 0, 0);
-          setFailed(false);
-        } catch {
-          setFailed(true);
-        }
-      })();
+    if (!thumbnailPath || !engineReady) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const pixels = await loadThumbPixels(thumbnailPath);
+        if (cancelled || !canvasRef.current) return;
+        const config = { ...globalConfig, ...override };
+        paintMarks(canvasRef.current, pixels, config, imageWmConfig, toneMap);
+        setPainted(true);
+      } catch {
+        if (!cancelled) setFailed(true);
+      }
     }, DEBOUNCE_MS);
-
     return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
+      cancelled = true;
+      clearTimeout(timer);
     };
-  }, [thumbnailPath, config, imageWmConfig, hasWatermark]);
+  }, [thumbnailPath, toneMap, globalConfig, override, imageWmConfig, logoRevision, engineReady]);
 
   if (!thumbnailPath || failed) {
     return (
       <div className="flex h-full w-full items-center justify-center bg-[hsl(var(--color-surface-3))] text-[hsl(var(--color-text-4))]">
-        <ImageOff size={size ?? 14} strokeWidth={1.6} />
+        <ImageOff size={iconSize} strokeWidth={1.6} />
       </div>
     );
   }
 
-  if (!hasWatermark || !isEngineReady()) {
-    return (
-      <img
-        src={convertFileSrc(thumbnailPath)}
-        alt={alt}
-        className="block h-full w-full object-contain"
-        loading="lazy"
-        draggable={false}
-        onError={() => setFailed(true)}
-      />
-    );
-  }
-
   return (
-    <canvas
-      ref={canvasRef}
-      className="block h-full w-full object-contain"
-      title={alt}
-    />
+    <>
+      {!painted && (
+        <img
+          src={convertFileSrc(thumbnailPath)}
+          alt=""
+          className="absolute inset-0 block h-full w-full object-contain"
+          loading="lazy"
+          draggable={false}
+          onError={() => setFailed(true)}
+        />
+      )}
+      <canvas ref={canvasRef} className="block h-full w-full object-contain" aria-hidden />
+    </>
   );
 };

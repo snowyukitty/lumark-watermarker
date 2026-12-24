@@ -62,6 +62,7 @@ export const InvisibleWatermarkPanel: React.FC = () => {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
         className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left transition-colors hover:bg-[hsl(var(--color-surface-hover))]"
       >
         <div className="flex min-w-0 items-baseline gap-2">

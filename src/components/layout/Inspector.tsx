@@ -3,7 +3,11 @@ import { VisibleWatermarkPanel } from "../watermark/VisibleWatermarkPanel";
 import { ImageWatermarkPanel } from "../watermark/ImageWatermarkPanel";
 import { InvisibleWatermarkPanel } from "../watermark/InvisibleWatermarkPanel";
 import { useT } from "../../lib/i18n";
-import { useLumarkStore } from "../../lib/store";
+import {
+  sanitizeImageWatermarkConfig,
+  sanitizeVisibleConfig,
+  useLumarkStore,
+} from "../../lib/store";
 import { cn } from "../../lib/utils";
 import { Save, FolderOpen, User, Globe } from "lucide-react";
 import {
@@ -64,8 +68,12 @@ export const Inspector: React.FC = () => {
       const path = await openProfileDialog();
       if (!path) return;
       const profile = await loadProfile(path);
-      if (profile.visibleConfig) setVisibleConfig(profile.visibleConfig);
-      if (profile.imageWatermarkConfig) setImageWatermarkConfig(profile.imageWatermarkConfig);
+      // A profile from an older version lacks newer settings. Fill them
+      // in, or they would keep whatever the editor shows right now.
+      if (profile.visibleConfig)
+        setVisibleConfig(sanitizeVisibleConfig(profile.visibleConfig));
+      if (profile.imageWatermarkConfig)
+        setImageWatermarkConfig(sanitizeImageWatermarkConfig(profile.imageWatermarkConfig));
       if (profile.invisibleConfig) setInvisibleConfig(profile.invisibleConfig);
       if (profile.tokenValues) setTokenValues(profile.tokenValues);
       pushToast({ kind: "success", message: t("profile.loaded") });
@@ -94,6 +102,7 @@ export const Inspector: React.FC = () => {
             onClick={handleLoad}
             disabled={busy}
             title={t("profile.load")}
+            aria-label={t("profile.load")}
             className="flex h-7 w-7 items-center justify-center rounded-[var(--r-2)] text-[hsl(var(--color-text-3))] transition-colors hover:bg-[hsl(var(--color-surface-hover))] hover:text-[hsl(var(--color-text))]"
           >
             <FolderOpen size={14} strokeWidth={1.6} />
@@ -103,6 +112,7 @@ export const Inspector: React.FC = () => {
             onClick={handleSave}
             disabled={busy}
             title={t("profile.save")}
+            aria-label={t("profile.save")}
             className="flex h-7 w-7 items-center justify-center rounded-[var(--r-2)] text-[hsl(var(--color-text-3))] transition-colors hover:bg-[hsl(var(--color-surface-hover))] hover:text-[hsl(var(--color-text))]"
           >
             <Save size={14} strokeWidth={1.6} />

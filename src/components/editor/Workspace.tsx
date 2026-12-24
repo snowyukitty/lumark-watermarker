@@ -1,13 +1,16 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { cn } from "../../lib/utils";
 import { useLumarkStore } from "../../lib/store";
 import { formatFileSize } from "../../lib/utils";
 import { useImageImport } from "./useImageImport";
 import { useT } from "../../lib/i18n";
+import { rovingIndex } from "../../lib/roving";
 import { WatermarkedThumb } from "./WatermarkedThumb";
 import {
   ChevronLeft,
   ChevronRight,
+  Loader2,
   Plus,
   Trash2,
   Upload,
@@ -22,14 +25,13 @@ const VirtualRow: React.FC<{
 }> = ({ children, active }) => {
   const ref = useRef<HTMLLIElement | null>(null);
   const [visible, setVisible] = useState(false);
+  const shown = visible || active;
 
+  // Runs again when the placeholder comes back, as it does for a row
+  // that was selected before it was ever scrolled into view.
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (active) {
-      setVisible(true);
-      return;
-    }
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) setVisible(true);
@@ -38,9 +40,9 @@ const VirtualRow: React.FC<{
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [active]);
+  }, [shown]);
 
-  if (!visible) {
+  if (!shown) {
     return (
       <li ref={ref} style={{ height: ROW_HEIGHT }} className="shrink-0" />
     );
@@ -61,6 +63,7 @@ export const Workspace: React.FC = () => {
   const imageOverrides = useLumarkStore((s) => s.imageOverrides);
   const collapsed = useLumarkStore((s) => s.stripCollapsed);
   const setCollapsed = useLumarkStore((s) => s.setStripCollapsed);
+  const importProgress = useLumarkStore((s) => s.importProgress);
   const { openFiles } = useImageImport(true);
   const t = useT();
 
@@ -73,6 +76,29 @@ export const Workspace: React.FC = () => {
       clearImages();
     }
   }, [images.length, clearImages, t]);
+
+  // Up and Down walk through the strip, Delete takes an image out.
+  // Focus follows, so a whole batch can be checked without the mouse.
+  const listRef = useRef<HTMLUListElement | null>(null);
+  const focusSelected = () => {
+    const button = listRef.current?.querySelector<HTMLElement>('[aria-current="true"]');
+    button?.focus();
+    button?.scrollIntoView({ block: "nearest" });
+  };
+  const handleKeyDown = (e: React.KeyboardEvent, index: number) => {
+    if (e.altKey || e.metaKey || e.ctrlKey) return;
+    if (e.key === "Delete") {
+      e.preventDefault();
+      flushSync(() => removeImage(images[index].path));
+      focusSelected();
+      return;
+    }
+    const next = rovingIndex(e.key, index, images.length, 1);
+    if (next === null || e.key === "ArrowLeft" || e.key === "ArrowRight") return;
+    e.preventDefault();
+    flushSync(() => selectImage(images[next].path));
+    focusSelected();
+  };
 
   // Collapsed rail: a thin column with just the expand chevron, a
   // count, and tiny thumbnail dots. Width is locked by AppShell.
@@ -105,8 +131,8 @@ export const Workspace: React.FC = () => {
         </div>
 
         <div className="scroll-y min-h-0 flex-1 px-2 py-1">
-          <ul className="flex flex-col gap-1">
-            {images.map((img) => {
+          <ul ref={listRef} className="flex flex-col gap-1" aria-label={t("workspace.images")}>
+            {images.map((img, i) => {
               const active = selectedPath === img.path;
               return (
                 <li key={img.path}>
@@ -115,13 +141,16 @@ export const Workspace: React.FC = () => {
                     onClick={() => selectImage(img.path)}
                     title={img.name}
                     aria-label={img.name}
+                    aria-current={active}
+                    tabIndex={active ? 0 : -1}
+                    onKeyDown={(e) => handleKeyDown(e, i)}
                     className={cn(
                       "relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-[var(--r-2)] bg-[hsl(var(--color-surface-3))] checkerboard transition-shadow",
                       active &&
                         "outline outline-2 outline-[hsl(var(--color-ink))] outline-offset-[-2px]"
                     )}
                   >
-                    <WatermarkedThumb thumbnailPath={img.thumbnailPath} imagePath={img.path} alt={img.name} size={12} />
+                    <WatermarkedThumb image={img} iconSize={12} />
                   </button>
                 </li>
               );
@@ -155,6 +184,7 @@ export const Workspace: React.FC = () => {
             type="button"
             onClick={openFiles}
             title={t("workspace.add")}
+            aria-label={t("workspace.add")}
             className="flex h-7 w-7 items-center justify-center rounded-[var(--r-2)] text-[hsl(var(--color-text-3))] transition-colors hover:bg-[hsl(var(--color-surface-hover))] hover:text-[hsl(var(--color-text))]"
           >
             <Plus size={13} />
@@ -184,8 +214,8 @@ export const Workspace: React.FC = () => {
       {/* Compact row list: 48x48 thumb + filename + dims. Far more files
           visible at once than the old card grid. */}
       <div className="scroll-y min-h-0 flex-1 px-2 py-1">
-        <ul className="flex flex-col gap-0.5">
-          {images.map((img) => {
+        <ul ref={listRef} className="flex flex-col gap-0.5" aria-label={t("workspace.images")}>
+          {images.map((img, i) => {
             const active = selectedPath === img.path;
             return (
               <VirtualRow key={img.path} active={active}>
@@ -200,7 +230,11 @@ export const Workspace: React.FC = () => {
                     }
                   }}
                   title={img.name}
+                  aria-current={active}
+                  tabIndex={active ? 0 : -1}
+                  onKeyDown={(e) => handleKeyDown(e, i)}
                   className={cn(
+                    "focus-visible:outline-none focus-visible:[box-shadow:var(--ring-focus)]",
                     "flex w-full min-w-0 items-start gap-2.5 rounded-[var(--r-3)] px-2 py-2 pr-7 text-left transition-colors",
                     active
                       ? "bg-[hsl(var(--color-surface))] shadow-[var(--depth-1)]"
@@ -218,7 +252,7 @@ export const Workspace: React.FC = () => {
                         "outline outline-1.5 outline-[hsl(var(--color-ink)/0.5)] outline-offset-[-1.5px]"
                     )}
                   >
-                    <WatermarkedThumb thumbnailPath={img.thumbnailPath} imagePath={img.path} alt={img.name} />
+                    <WatermarkedThumb image={img} />
                     {img.path in imageOverrides && (
                       <span className="absolute bottom-0.5 right-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[hsl(var(--color-ink))] text-[7px] font-bold text-[hsl(var(--color-surface))]">
                         *
@@ -248,7 +282,8 @@ export const Workspace: React.FC = () => {
                     without a mouse. */}
                 <button
                   type="button"
-                  aria-label={t("workspace.remove")}
+                  aria-label={`${t("workspace.remove")}: ${img.name}`}
+                  tabIndex={active ? 0 : -1}
                   title={t("workspace.remove")}
                   onClick={() => removeImage(img.path)}
                   className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-[var(--r-2)] bg-[hsl(var(--color-surface)/0.9)] text-[hsl(var(--color-text-3))] opacity-0 backdrop-blur-sm transition-opacity hover:text-[hsl(var(--color-danger))] focus-visible:opacity-100 focus-visible:outline-none focus-visible:[box-shadow:var(--ring-focus)] group-hover:opacity-100"
@@ -264,10 +299,19 @@ export const Workspace: React.FC = () => {
         <button
           type="button"
           onClick={openFiles}
+          disabled={importProgress !== null}
           className="mt-2 flex h-8 w-full items-center justify-center gap-1.5 rounded-[var(--r-3)] border border-dashed border-[hsl(var(--color-hairline))] text-[11px] font-medium text-[hsl(var(--color-text-3))] transition-colors hover:border-[hsl(var(--color-hairline-strong))] hover:bg-[hsl(var(--color-surface-hover))] hover:text-[hsl(var(--color-text-2))]"
         >
-          <Plus size={11} />
-          {t("workspace.addMore")}
+          {importProgress ? (
+            <Loader2 size={11} className="animate-spin" />
+          ) : (
+            <Plus size={11} />
+          )}
+          <span role="status">
+            {importProgress
+              ? t("import.progress", { ...importProgress })
+              : t("workspace.addMore")}
+          </span>
         </button>
       </div>
     </div>

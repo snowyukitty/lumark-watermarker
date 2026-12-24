@@ -71,7 +71,7 @@ export const TaskBar: React.FC = () => {
       <div className="flex shrink-0 items-center gap-3">
         {!eligibility.ok && !exporting && !needsFolder && (
           <span className="hidden text-[11px] text-[hsl(var(--color-text-3))] min-[1280px]:inline">
-            {t(eligibility.reasonKey)}
+            {t(eligibility.reasonKey, eligibility.reasonVars)}
           </span>
         )}
         {needsFolder && !exporting && (
@@ -90,7 +90,7 @@ export const TaskBar: React.FC = () => {
           size="sm"
           disabled={!eligibility.ok || exporting}
           onClick={startExport}
-          title={!eligibility.ok ? t(eligibility.reasonKey) : undefined}
+          title={!eligibility.ok ? t(eligibility.reasonKey, eligibility.reasonVars) : undefined}
         >
           {exporting && <Loader2 size={11} className="animate-spin" />}
           {exporting ? t("action.exporting") : t("action.export")}

@@ -4,7 +4,10 @@ import { Switch } from "../ui/Switch";
 import { Textarea } from "../ui/Textarea";
 import { Slider } from "../ui/Slider";
 import { PositionGrid } from "./PositionGrid";
+import { LookPicker } from "./LookPicker";
 import { useT } from "../../lib/i18n";
+import { tokensIn } from "../../lib/tokens";
+import { undrawableCharacters, useEngineReady } from "../../lib/wasmEngine";
 import type { WatermarkPosition } from "../../lib/types";
 import { isCustomPosition } from "../../lib/types";
 import { cn } from "../../lib/utils";
@@ -21,23 +24,23 @@ import { Pipette, Crosshair } from "lucide-react";
  * same hues the rest of the UI builds on so a coloured watermark
  * never clashes with the surrounding chrome.
  */
-const PALETTE: { value: string; name: string }[] = [
-  { value: "#000000", name: "Black" },
-  { value: "#1F1F1F", name: "Charcoal" },
-  { value: "#475569", name: "Slate" },
-  { value: "#9CA3AF", name: "Stone gray" },
-  { value: "#E5E7EB", name: "Soft gray" },
-  { value: "#FFFFFF", name: "White" },
-  { value: "#EF4444", name: "Red" },
-  { value: "#F97316", name: "Orange" },
-  { value: "#F59E0B", name: "Amber" },
-  { value: "#22C55E", name: "Green" },
-  { value: "#14B8A6", name: "Teal" },
-  { value: "#3B82F6", name: "Blue" },
-  { value: "#6366F1", name: "Indigo" },
-  { value: "#8B5CF6", name: "Violet" },
-  { value: "#EC4899", name: "Pink" },
-  { value: "#F43F5E", name: "Rose" },
+const PALETTE: { value: string; key: string }[] = [
+  { value: "#000000", key: "black" },
+  { value: "#1F1F1F", key: "charcoal" },
+  { value: "#475569", key: "slate" },
+  { value: "#9CA3AF", key: "stone" },
+  { value: "#E5E7EB", key: "softGray" },
+  { value: "#FFFFFF", key: "white" },
+  { value: "#EF4444", key: "red" },
+  { value: "#F97316", key: "orange" },
+  { value: "#F59E0B", key: "amber" },
+  { value: "#22C55E", key: "green" },
+  { value: "#14B8A6", key: "teal" },
+  { value: "#3B82F6", key: "blue" },
+  { value: "#6366F1", key: "indigo" },
+  { value: "#8B5CF6", key: "violet" },
+  { value: "#EC4899", key: "pink" },
+  { value: "#F43F5E", key: "rose" },
 ];
 
 function normalizeHex(input: string): string {
@@ -58,6 +61,7 @@ interface ColorFieldProps {
 }
 
 const ColorField: React.FC<ColorFieldProps> = ({ label, value, onChange, onCanvasPick, canvasPickActive }) => {
+  const t = useT();
   const handleEyedropper = useCallback(async () => {
     if (!HAS_EYEDROPPER) return;
     try {
@@ -99,13 +103,15 @@ const ColorField: React.FC<ColorFieldProps> = ({ label, value, onChange, onCanva
           type="text"
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          aria-label={label}
           className="field-surface h-9 min-w-0 flex-1 rounded-[var(--r-3)] px-3 text-[12.5px] font-mono text-[hsl(var(--color-text))] focus:outline-none"
         />
         {HAS_EYEDROPPER && (
           <button
             type="button"
             onClick={handleEyedropper}
-            title="Pick color from screen"
+            title={t("inspector.pickScreen")}
+            aria-label={t("inspector.pickScreen")}
             className="field-surface flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--r-3)] text-[hsl(var(--color-text-3))] transition-colors hover:bg-[hsl(var(--color-surface-hover))] hover:text-[hsl(var(--color-text))]"
           >
             <Pipette size={13} strokeWidth={1.8} />
@@ -115,7 +121,9 @@ const ColorField: React.FC<ColorFieldProps> = ({ label, value, onChange, onCanva
           <button
             type="button"
             onClick={onCanvasPick}
-            title="Pick color from canvas"
+            title={t("inspector.pickCanvas")}
+            aria-label={t("inspector.pickCanvas")}
+            aria-pressed={canvasPickActive}
             className={cn(
               "field-surface flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--r-3)] transition-colors",
               canvasPickActive
@@ -138,6 +146,7 @@ interface PaletteProps {
 }
 
 const Palette: React.FC<PaletteProps> = ({ active, onPick, label }) => {
+  const t = useT();
   const norm = normalizeHex(active);
   return (
     <div className="flex flex-col gap-1.5">
@@ -157,8 +166,9 @@ const Palette: React.FC<PaletteProps> = ({ active, onPick, label }) => {
               key={p.value}
               type="button"
               onClick={() => onPick(p.value)}
-              title={`${p.name} · ${p.value.toUpperCase()}`}
-              aria-label={`${p.name} (${p.value})`}
+              title={`${t(`color.${p.key}`)} · ${p.value.toUpperCase()}`}
+              aria-label={t(`color.${p.key}`)}
+              aria-pressed={selected}
               className={cn(
                 "relative aspect-square w-full overflow-hidden rounded-[var(--r-2)] transition-transform",
                 "hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[hsl(var(--color-ink))]",
@@ -222,6 +232,10 @@ export const VisibleWatermarkPanel: React.FC = () => {
   const pushRecentColor = useLumarkStore((s) => s.pushRecentColor);
   const canvasPipetteTarget = useLumarkStore((s) => s.canvasPipetteTarget);
   const setCanvasPipetteTarget = useLumarkStore((s) => s.setCanvasPipetteTarget);
+  const image = useLumarkStore((s) =>
+    s.images.find((img) => img.path === s.selectedImagePath)
+  );
+  const engineReady = useEngineReady();
   const t = useT();
 
   const hasOverride = selectedPath ? selectedPath in imageOverrides : false;
@@ -242,6 +256,15 @@ export const VisibleWatermarkPanel: React.FC = () => {
 
   const isCustom = isCustomPosition(config.position);
   const strokeOn = config.strokeWidth > 0;
+  const autoInk = config.ink === "auto";
+
+  const undrawable = engineReady ? undrawableCharacters(config.visibleMarkText) : "";
+  const token = tokensIn(config.visibleMarkText)[0];
+  const textProblem = undrawable
+    ? t("export.cannotDraw", { characters: undrawable })
+    : token
+      ? t("export.fillToken", { token: `{${token}}` })
+      : undefined;
 
   const handleColorChange = useCallback(
     (c: string) => {
@@ -264,11 +287,19 @@ export const VisibleWatermarkPanel: React.FC = () => {
       <section className="insp-section">
         <h3 className="insp-section-label">{t("inspector.text")}</h3>
         <Textarea
+          aria-label={t("inspector.text")}
           placeholder={t("inspector.textPlaceholder")}
           value={config.visibleMarkText}
           onChange={(e) => setConfig({ visibleMarkText: e.target.value })}
+          description={t("inspector.textHint")}
+          error={textProblem}
         />
-        <p className="t-meta mt-2 text-[11.5px]">{t("inspector.textHint")}</p>
+      </section>
+
+      <section className="insp-section">
+        <h3 className="insp-section-label">{t("looks.title")}</h3>
+        <LookPicker image={image} config={config} onChoose={setConfig} />
+        <p className="t-meta mt-2 text-[11.5px]">{t("looks.hint")}</p>
       </section>
 
       <section className="insp-section">
@@ -282,29 +313,40 @@ export const VisibleWatermarkPanel: React.FC = () => {
             onChange={(v) => setConfig({ fontSize: v })}
           />
 
-          <ColorField
-            label={t("inspector.color")}
-            value={config.color}
-            onChange={handleColorChange}
-            onCanvasPick={() => {
-              setCanvasPipetteTarget((hex: string) => {
-                handleColorChange(hex);
-              });
-            }}
-            canvasPickActive={canvasPipetteTarget !== null}
+          <Switch
+            label={t("inspector.autoInk")}
+            description={t("inspector.autoInkHint")}
+            checked={autoInk}
+            onChange={(checked) => setConfig({ ink: checked ? "auto" : "fixed" })}
           />
 
-          <Palette
-            active={config.color}
-            onPick={handleColorChange}
-            label={t("inspector.palette")}
-          />
+          {!autoInk && (
+            <>
+              <ColorField
+                label={t("inspector.color")}
+                value={config.color}
+                onChange={handleColorChange}
+                onCanvasPick={() => {
+                  setCanvasPipetteTarget((hex: string) => {
+                    handleColorChange(hex);
+                  });
+                }}
+                canvasPickActive={canvasPipetteTarget !== null}
+              />
 
-          <RecentColors
-            colors={recentColors}
-            active={config.color}
-            onPick={handleColorChange}
-          />
+              <Palette
+                active={config.color}
+                onPick={handleColorChange}
+                label={t("inspector.palette")}
+              />
+
+              <RecentColors
+                colors={recentColors}
+                active={config.color}
+                onPick={handleColorChange}
+              />
+            </>
+          )}
 
           <Slider
             label={t("inspector.opacity")}
@@ -327,65 +369,67 @@ export const VisibleWatermarkPanel: React.FC = () => {
         </div>
       </section>
 
-      <section className="insp-section">
-        <div className="flex items-baseline justify-between">
-          <h3 className="insp-section-label">{t("inspector.stroke")}</h3>
-          <span
-            className={cn(
-              "t-num text-[10.5px] font-medium uppercase tracking-wide",
-              strokeOn
-                ? "text-[hsl(var(--color-text-2))]"
-                : "text-[hsl(var(--color-text-4))]"
-            )}
-          >
-            {strokeOn ? t("inspector.strokeOn") : t("inspector.strokeOff")}
-          </span>
-        </div>
-        <p className="t-meta mb-3 text-[11.5px]">{t("inspector.strokeHint")}</p>
-        <div className="flex flex-col gap-5">
-          <Slider
-            label={t("inspector.strokeWidth")}
-            value={config.strokeWidth}
-            min={0}
-            max={8}
-            unit="px"
-            onChange={(v) => setConfig({ strokeWidth: v })}
-          />
+      {!autoInk && (
+        <section className="insp-section">
+          <div className="flex items-baseline justify-between">
+            <h3 className="insp-section-label">{t("inspector.stroke")}</h3>
+            <span
+              className={cn(
+                "t-num text-[10.5px] font-medium uppercase tracking-wide",
+                strokeOn
+                  ? "text-[hsl(var(--color-text-2))]"
+                  : "text-[hsl(var(--color-text-4))]"
+              )}
+            >
+              {strokeOn ? t("inspector.strokeOn") : t("inspector.strokeOff")}
+            </span>
+          </div>
+          <p className="t-meta mb-3 text-[11.5px]">{t("inspector.strokeHint")}</p>
+          <div className="flex flex-col gap-5">
+            <Slider
+              label={t("inspector.strokeWidth")}
+              value={config.strokeWidth}
+              min={0}
+              max={8}
+              unit="px"
+              onChange={(v) => setConfig({ strokeWidth: v })}
+            />
 
-          <ColorField
-            label={t("inspector.strokeColor")}
-            value={config.strokeColor}
-            onChange={handleStrokeColorChange}
-            onCanvasPick={() => {
-              setCanvasPipetteTarget((hex: string) => {
-                handleStrokeColorChange(hex);
-              });
-            }}
-            canvasPickActive={canvasPipetteTarget !== null}
-          />
+            <ColorField
+              label={t("inspector.strokeColor")}
+              value={config.strokeColor}
+              onChange={handleStrokeColorChange}
+              onCanvasPick={() => {
+                setCanvasPipetteTarget((hex: string) => {
+                  handleStrokeColorChange(hex);
+                });
+              }}
+              canvasPickActive={canvasPipetteTarget !== null}
+            />
 
-          <Palette
-            active={config.strokeColor}
-            onPick={handleStrokeColorChange}
-            label={t("inspector.palette")}
-          />
+            <Palette
+              active={config.strokeColor}
+              onPick={handleStrokeColorChange}
+              label={t("inspector.palette")}
+            />
 
-          <RecentColors
-            colors={recentColors}
-            active={config.strokeColor}
-            onPick={handleStrokeColorChange}
-          />
+            <RecentColors
+              colors={recentColors}
+              active={config.strokeColor}
+              onPick={handleStrokeColorChange}
+            />
 
-          <Slider
-            label={t("inspector.strokeOpacity")}
-            value={config.strokeOpacity}
-            min={0}
-            max={100}
-            unit="%"
-            onChange={(v) => setConfig({ strokeOpacity: v })}
-          />
-        </div>
-      </section>
+            <Slider
+              label={t("inspector.strokeOpacity")}
+              value={config.strokeOpacity}
+              min={0}
+              max={100}
+              unit="%"
+              onChange={(v) => setConfig({ strokeOpacity: v })}
+            />
+          </div>
+        </section>
+      )}
 
       <section className="insp-section">
         <h3 className="insp-section-label">{t("inspector.tile")}</h3>
@@ -402,7 +446,7 @@ export const VisibleWatermarkPanel: React.FC = () => {
             <Slider
               label={t("inspector.tileSpacing")}
               value={config.tile.spacing}
-              min={80}
+              min={0}
               max={400}
               unit="px"
               onChange={(v) =>

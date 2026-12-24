@@ -9,15 +9,19 @@
    module — no re-init.
    ============================================================ */
 
+import { useEffect, useState } from "react";
 import init, {
   init_fonts,
-  render_watermark_v2,
+  render_marks,
   compute_bbox,
+  undrawable_characters,
   set_latin_bold_font,
   set_watermark_image,
   clear_watermark_image,
 } from "../wasm-engine/lumark_engine.js";
 import { loadOptionalLatinBoldFont } from "./tauri";
+import type { Pixels } from "./pixels";
+import type { ImageWatermarkConfig, VisibleWatermarkConfig } from "./types";
 
 let readyPromise: Promise<void> | null = null;
 let engineReady = false;
@@ -48,8 +52,21 @@ export function ensureEngineReady(): Promise<void> {
   return readyPromise;
 }
 
-export function isEngineReady(): boolean {
-  return engineReady;
+/** Whether the engine is ready, as React state. Starts loading it. */
+export function useEngineReady(): boolean {
+  const [ready, setReady] = useState(engineReady);
+  useEffect(() => {
+    if (ready) return;
+    let mounted = true;
+    ensureEngineReady().then(
+      () => mounted && setReady(true),
+      (e) => console.error("[lumark] preview engine failed to load", e)
+    );
+    return () => {
+      mounted = false;
+    };
+  }, [ready]);
+  return ready;
 }
 
 /**
@@ -75,13 +92,7 @@ export function clearWasmWatermarkImage(): void {
   clear_watermark_image();
 }
 
-/**
- * Render text watermark + optional image overlay in one pass.
- * Synchronous after `ensureEngineReady()` has resolved.
- *
- * `imageWmConfigJson` can be `""` to skip the image overlay
- * (backward compat with text-only usage).
- */
+/** Bounding box of the mark in render-buffer pixels. */
 export interface WatermarkBbox {
   x: number;
   y: number;
@@ -89,37 +100,38 @@ export interface WatermarkBbox {
   h: number;
 }
 
-/**
- * Compute the watermark bounding box in render-buffer coordinates.
- * Returns null for tile mode or empty text.
- */
+/** Null for repeated marks and for text that is empty or undrawable. */
 export function computeWatermarkBbox(
   imageW: number,
   imageH: number,
-  visibleConfigJson: string
+  config: VisibleWatermarkConfig
 ): WatermarkBbox | null {
   if (!engineReady) return null;
-  const result = compute_bbox(imageW, imageH, visibleConfigJson);
-  if (result === null || result === undefined) return null;
-  try {
-    return JSON.parse(result as string) as WatermarkBbox;
-  } catch {
-    return null;
-  }
+  const result = compute_bbox(imageW, imageH, JSON.stringify(config));
+  return result ? (JSON.parse(result as string) as WatermarkBbox) : null;
 }
 
-export function renderWatermarkInWasm(
-  sourceRgba: Uint8Array,
-  width: number,
-  height: number,
-  visibleConfigJson: string,
-  imageWmConfigJson: string = ""
+/** Characters no bundled font can draw. Export refuses such text. */
+export function undrawableCharacters(text: string): string {
+  return engineReady ? undrawable_characters(text) : "";
+}
+
+/**
+ * Draw the logo and the text in one pass. Synchronous once
+ * `ensureEngineReady()` has resolved. `toneMap` may be empty.
+ */
+export function renderMarksInWasm(
+  pixels: Pixels,
+  config: VisibleWatermarkConfig,
+  logo: ImageWatermarkConfig | null,
+  toneMap: Uint8Array
 ): Uint8Array {
-  return render_watermark_v2(
-    sourceRgba,
-    width,
-    height,
-    visibleConfigJson,
-    imageWmConfigJson
+  return render_marks(
+    pixels.data,
+    pixels.width,
+    pixels.height,
+    JSON.stringify(config),
+    logo ? JSON.stringify(logo) : "",
+    toneMap
   );
 }

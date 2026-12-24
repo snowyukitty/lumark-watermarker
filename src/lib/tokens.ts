@@ -4,82 +4,35 @@
    ============================================================ */
 import type { TokenField, TokenValues } from "./types";
 
-/**
- * All available token fields with display metadata.
- */
-export const TOKEN_DEFINITIONS: Record<
-  TokenField,
-  { label: string; labelZh: string; placeholder: string }
-> = {
-  purpose: {
-    label: "Purpose",
-    labelZh: "用途",
-    placeholder: "e.g. 身份驗證 / ID Verification",
-  },
-  platform: {
-    label: "Platform",
-    labelZh: "平台",
-    placeholder: "e.g. Facebook / 蝦皮",
-  },
-  name: {
-    label: "Name",
-    labelZh: "姓名",
-    placeholder: "e.g. 王小明",
-  },
-  handle: {
-    label: "Handle / ID",
-    labelZh: "帳號",
-    placeholder: "e.g. @lumark_user",
-  },
-  date: {
-    label: "Date",
-    labelZh: "日期",
-    placeholder: "YYYY-MM-DD",
-  },
-};
+export const TOKEN_FIELDS: TokenField[] = ["purpose", "platform", "name", "handle", "date"];
 
-/**
- * Default token values. Date defaults to today.
- */
-export function getDefaultTokenValues(): TokenValues {
-  const today = new Date().toISOString().split("T")[0];
-  return {
-    purpose: "",
-    platform: "",
-    name: "",
-    handle: "",
-    date: today,
-  };
+const TOKEN = new RegExp(`\\{(${TOKEN_FIELDS.join("|")})\\}`, "g");
+
+/** Today in the user's own time zone. `toISOString` would give
+ *  yesterday's date until 09:00 in Tokyo. */
+export function today(now = new Date()): string {
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
 }
 
-/**
- * Replace all tokens in a template string with actual values.
- * Unknown tokens are left as-is.
- */
+export function getDefaultTokenValues(): TokenValues {
+  return { purpose: "", platform: "", name: "", handle: "", date: today() };
+}
+
+/** Fill in the tokens. A token without a value stays visible as
+ *  `{name}`, or becomes `blank` when that is given. */
 export function replaceTokens(
   template: string,
-  values: TokenValues
+  values: TokenValues,
+  blank?: string
 ): string {
-  return template.replace(/\{(\w+)\}/g, (match, key) => {
-    if (key in values) {
-      const val = values[key as TokenField];
-      return val || match; // leave token if value is empty
-    }
-    return match;
-  });
+  return template.replace(
+    TOKEN,
+    (token, field: TokenField) => values[field].trim() || (blank ?? token)
+  );
 }
 
-/**
- * Extract token fields used in a template string.
- */
-export function extractTokenFields(template: string): TokenField[] {
-  const fields = new Set<TokenField>();
-  const regex = /\{(\w+)\}/g;
-  let match;
-  while ((match = regex.exec(template)) !== null) {
-    if (match[1] in TOKEN_DEFINITIONS) {
-      fields.add(match[1] as TokenField);
-    }
-  }
-  return Array.from(fields);
+/** Tokens in `text`, each once, in order of appearance. */
+export function tokensIn(text: string): TokenField[] {
+  return [...new Set(Array.from(text.matchAll(TOKEN), (m) => m[1] as TokenField))];
 }

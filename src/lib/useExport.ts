@@ -2,34 +2,44 @@
    Lumark — useExport
    Triggers the real Rust watermark batch and updates store.
    ============================================================ */
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { useLumarkStore } from "./store";
 import { processBatch, revealInOs } from "./tauri";
 import { translate } from "./i18n";
-import type { ProcessingResult } from "./types";
+import { tokensIn } from "./tokens";
+import { undrawableCharacters, useEngineReady } from "./wasmEngine";
+import type { VisibleWatermarkConfig } from "./types";
 
 export type ExportEligibility =
   | { ok: true }
-  | { ok: false; reasonKey: string };
+  | { ok: false; reasonKey: string; reasonVars?: Record<string, string> };
 
-/**
- * Pure check: can the user start an export right now?
- *
- * - At least one image loaded
- * - At least one watermark active (visible text, image overlay, or hidden mark embed)
- * - Output directory is selected
- */
-export function checkEligibility(
-  imageCount: number,
-  visibleMarkText: string,
-  imageWatermarkEnabled: boolean,
-  hiddenMarkActive: boolean,
-  outputDir: string
-): ExportEligibility {
-  if (imageCount === 0) return { ok: false, reasonKey: "export.needImages" };
-  if (!visibleMarkText.trim() && !imageWatermarkEnabled && !hiddenMarkActive)
+export interface ExportPlan {
+  imageCount: number;
+  /** The visible text of every image about to be exported. */
+  markTexts: string[];
+  logoActive: boolean;
+  hiddenMarkActive: boolean;
+  outputDir: string;
+  /** Characters of a text the engine cannot draw. */
+  undrawable: (text: string) => string;
+}
+
+/** Pure check: can the user start an export right now, and if not, what
+ *  is the first thing to fix? */
+export function checkEligibility(plan: ExportPlan): ExportEligibility {
+  if (plan.imageCount === 0) return { ok: false, reasonKey: "export.needImages" };
+  const texts = [...new Set(plan.markTexts)];
+  if (texts.every((text) => !text.trim()) && !plan.logoActive && !plan.hiddenMarkActive)
     return { ok: false, reasonKey: "export.needWatermark" };
-  if (!outputDir.trim())
+  // Never bake "{name}" or an empty box into somebody's pictures.
+  const token = texts.flatMap(tokensIn)[0];
+  if (token)
+    return { ok: false, reasonKey: "export.fillToken", reasonVars: { token: `{${token}}` } };
+  const characters = texts.map(plan.undrawable).find(Boolean);
+  if (characters)
+    return { ok: false, reasonKey: "export.cannotDraw", reasonVars: { characters } };
+  if (!plan.outputDir.trim())
     return { ok: false, reasonKey: "export.needFolder" };
   return { ok: true };
 }
@@ -63,66 +73,59 @@ export function useExport() {
   const pushToast = useLumarkStore((s) => s.pushToast);
   const language = useLumarkStore((s) => s.settings.language);
 
-  const images = selectedPaths.size > 0
-    ? allImages.filter((img) => selectedPaths.has(img.path))
-    : allImages;
+  const engineReady = useEngineReady();
 
-  const hiddenMarkActive =
-    invisibleConfig.enabled &&
-    invisibleConfig.mode === "embed" &&
-    !!invisibleConfig.hiddenMarkText.trim();
+  const images = useMemo(
+    () =>
+      selectedPaths.size > 0
+        ? allImages.filter((img) => selectedPaths.has(img.path))
+        : allImages,
+    [allImages, selectedPaths]
+  );
 
-  const eligibility = checkEligibility(
-    images.length,
-    visibleConfig.visibleMarkText,
-    imageWatermarkConfig.enabled,
-    hiddenMarkActive,
-    exportConfig.outputDir
+  const activeLogo = imageWatermarkConfig.enabled && logoPath ? logoPath : null;
+
+  const eligibility = useMemo(
+    () =>
+      checkEligibility({
+        imageCount: images.length,
+        markTexts: images.map(
+          (img) => imageOverrides[img.path]?.visibleMarkText ?? visibleConfig.visibleMarkText
+        ),
+        logoActive: activeLogo !== null,
+        hiddenMarkActive:
+          invisibleConfig.enabled &&
+          invisibleConfig.mode === "embed" &&
+          !!invisibleConfig.hiddenMarkText.trim(),
+        outputDir: exportConfig.outputDir,
+        undrawable: undrawableCharacters,
+      }),
+    // `engineReady` is a real input: undrawableCharacters() needs the engine.
+    [images, imageOverrides, visibleConfig, activeLogo, invisibleConfig, exportConfig, engineReady]
   );
 
   const startExport = useCallback(async () => {
     if (!eligibility.ok || exportRun.active) return;
     const paths = images.map((img) => img.path);
     const outputDir = exportConfig.outputDir;
+    const overrides: Record<string, VisibleWatermarkConfig> = {};
+    for (const path of paths) {
+      if (path in imageOverrides) {
+        overrides[path] = { ...visibleConfig, ...imageOverrides[path] };
+      }
+    }
     startExportRun(paths.length);
     try {
-      const hasAnyOverride = paths.some((p) => p in imageOverrides);
-
-      let results: ProcessingResult[];
-      if (!hasAnyOverride) {
-        results = await processBatch(
-          paths,
-          visibleConfig,
-          imageWatermarkConfig,
-          imageWatermarkConfig.enabled && logoPath ? logoPath : null,
-          invisibleConfig,
-          exportConfig,
-          (p) => updateExportProgress(p)
-        );
-      } else {
-        results = [];
-        for (let i = 0; i < paths.length; i++) {
-          const p = paths[i];
-          const effectiveConfig = p in imageOverrides
-            ? { ...visibleConfig, ...imageOverrides[p] }
-            : visibleConfig;
-          const r = await processBatch(
-            [p],
-            effectiveConfig,
-            imageWatermarkConfig,
-            imageWatermarkConfig.enabled && logoPath ? logoPath : null,
-            invisibleConfig,
-            exportConfig,
-          );
-          results.push(...r);
-          updateExportProgress({
-            current: i + 1,
-            total: paths.length,
-            lastPath: p,
-            lastOk: r[0]?.success ?? false,
-          });
-        }
-      }
+      const results = await processBatch(
+        paths,
+        visibleConfig,
+        overrides,
+        imageWatermarkConfig,
+        activeLogo,
+        invisibleConfig,
+        exportConfig,
+        updateExportProgress
+      );
       // Defensive: if the command returns no results for a non-empty
       // input batch, that's a silent backend failure — surface it
       // instead of letting the UI look successful with no output.
@@ -179,12 +182,10 @@ export function useExport() {
   }, [
     eligibility.ok,
     exportRun.active,
-    allImages,
-    selectedPaths,
     images,
     visibleConfig,
     imageWatermarkConfig,
-    logoPath,
+    activeLogo,
     invisibleConfig,
     imageOverrides,
     exportConfig,

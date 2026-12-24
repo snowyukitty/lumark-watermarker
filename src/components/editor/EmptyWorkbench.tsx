@@ -1,9 +1,12 @@
 import React, { useCallback } from "react";
 import { useLumarkStore } from "../../lib/store";
 import { Button } from "../ui/Button";
+import { Input } from "../ui/Input";
 import { useImageImport } from "./useImageImport";
 import { useT } from "../../lib/i18n";
-import { Clock, Upload, Wand2, X } from "lucide-react";
+import { SampleScenes } from "./SampleScenes";
+import { undrawableCharacters, useEngineReady } from "../../lib/wasmEngine";
+import { Clock, Loader2, Upload, Wand2, X } from "lucide-react";
 
 function basename(p: string): string {
   // Works for both Windows backslash and POSIX forward-slash paths.
@@ -16,20 +19,21 @@ export const EmptyWorkbench: React.FC = () => {
   const setSidebarPanel = useLumarkStore((s) => s.setSidebarPanel);
   const recentImagePaths = useLumarkStore((s) => s.recentImagePaths);
   const clearRecentImages = useLumarkStore((s) => s.clearRecentImages);
-  const { openFiles, reopenPaths } = useImageImport(true);
+  const importProgress = useLumarkStore((s) => s.importProgress);
+  const config = useLumarkStore((s) => s.visibleConfig);
+  const setConfig = useLumarkStore((s) => s.setVisibleConfig);
+  const engineReady = useEngineReady();
+  const { openFiles, importPaths } = useImageImport(true);
   const t = useT();
 
-  const handleReopen = useCallback(
-    async (path: string) => {
-      await reopenPaths([path]);
-    },
-    [reopenPaths]
-  );
+  const undrawable = engineReady ? undrawableCharacters(config.visibleMarkText) : "";
+
+  const handleReopen = useCallback((path: string) => importPaths([path]), [importPaths]);
 
   const handleReopenAll = useCallback(async () => {
     if (recentImagePaths.length === 0) return;
-    await reopenPaths(recentImagePaths.slice(0, 8));
-  }, [recentImagePaths, reopenPaths]);
+    await importPaths(recentImagePaths.slice(0, 8));
+  }, [recentImagePaths, importPaths]);
 
   const recentChips = recentImagePaths.slice(0, 4);
   const hasRecent = recentChips.length > 0;
@@ -47,45 +51,63 @@ export const EmptyWorkbench: React.FC = () => {
         </div>
       )}
 
-      <div className="anim-slide-up relative z-10 flex h-full w-full items-center justify-center px-8 py-12">
-        <div className="flex w-full max-w-[560px] flex-col items-center text-center">
-          {/* Sample preview tile — bigger, more product cue */}
-          <div className="mb-10 flex w-full max-w-[340px] justify-center">
-            <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[14px] border border-[hsl(var(--color-hairline))] checkerboard shadow-[var(--depth-3)]">
-              <div className="absolute inset-0 bg-gradient-to-br from-[hsl(220_18%_72%/0.55)] via-[hsl(220_12%_84%/0.42)] to-[hsl(220_14%_90%/0.32)]" />
-              <span
-                className="t-mono absolute bottom-3 right-3 text-[10.5px] font-semibold tracking-wider"
-                style={{
-                  color: "rgba(255,255,255,0.82)",
-                  textShadow: "0 1px 2px rgba(0,0,0,0.34)",
-                }}
-              >
-                © draft · 2026
-              </span>
-              <span
-                className="t-mono absolute left-3 top-3 rounded-[6px] bg-[hsl(225_14%_15%/0.78)] px-2 py-[3px] text-[9.5px] font-medium tracking-tight"
-                style={{ color: "rgba(255,255,255,0.86)" }}
-              >
-                preview.jpg
-              </span>
-            </div>
-          </div>
-
+      <div className="scroll-y anim-slide-up relative z-10 h-full w-full">
+        <div className="mx-auto flex min-h-full w-full max-w-[640px] flex-col items-center justify-center px-8 pb-14 pt-8 text-center">
           <span className="pip-trust">
             <span className="pip-trust-dot" />
             {t("empty.trust")}
           </span>
 
-          <h1 className="t-display mt-6 text-balance">{t("empty.title")}</h1>
+          <h1 className="t-display mt-4 text-balance">{t("empty.title")}</h1>
 
           <p className="t-body mt-3 max-w-[440px] text-[13.5px] leading-[1.65]">
             {t("empty.body")}
           </p>
 
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-2.5">
-            <Button variant="primary" size="lg" onClick={openFiles}>
-              <Upload size={14} strokeWidth={1.8} />
-              {t("empty.browse")}
+          <div className="mt-7 w-full">
+            <SampleScenes config={config} />
+          </div>
+
+          {/* The first step of the job, before any file is open: the
+              samples above answer every keystroke. */}
+          <div className="mt-4 w-full max-w-[470px] text-left">
+            <Input
+              label={t("empty.markLabel")}
+              placeholder={t("looks.sampleText")}
+              value={config.visibleMarkText}
+              onChange={(e) => setConfig({ visibleMarkText: e.target.value })}
+              onKeyDown={(e) => {
+                // Not while an input method is still composing Japanese
+                // or Chinese: there Enter only confirms the word.
+                if (e.key === "Enter" && !e.nativeEvent.isComposing) void openFiles();
+              }}
+              description={t("empty.markHint")}
+              error={
+                undrawable ? t("export.cannotDraw", { characters: undrawable }) : undefined
+              }
+              className="h-10 text-[14px]"
+              autoComplete="off"
+              spellCheck={false}
+            />
+          </div>
+
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+            <Button
+              variant="primary"
+              size="lg"
+              onClick={openFiles}
+              disabled={importProgress !== null}
+            >
+              {importProgress ? (
+                <Loader2 size={14} className="animate-spin" />
+              ) : (
+                <Upload size={14} strokeWidth={1.8} />
+              )}
+              <span role="status">
+                {importProgress
+                  ? t("import.progress", { ...importProgress })
+                  : t("empty.browse")}
+              </span>
             </Button>
             <Button
               variant="secondary"
@@ -102,7 +124,7 @@ export const EmptyWorkbench: React.FC = () => {
           </p>
 
           {hasRecent && (
-            <div className="anim-fade mt-9 flex w-full max-w-[480px] flex-col items-center gap-2.5">
+            <div className="anim-fade mt-6 flex w-full max-w-[480px] flex-col items-center gap-2.5">
               <div className="flex items-center gap-2 text-[11px] text-[hsl(var(--color-text-3))]">
                 <Clock size={11} strokeWidth={1.6} />
                 <span className="font-medium uppercase tracking-wider">
@@ -112,6 +134,7 @@ export const EmptyWorkbench: React.FC = () => {
                   type="button"
                   onClick={clearRecentImages}
                   title={t("empty.clearRecent")}
+                  aria-label={t("empty.clearRecent")}
                   className="ml-1 flex h-5 w-5 items-center justify-center rounded-[var(--r-2)] text-[hsl(var(--color-text-4))] transition-colors hover:bg-[hsl(var(--color-surface-hover))] hover:text-[hsl(var(--color-text-2))]"
                 >
                   <X size={11} />

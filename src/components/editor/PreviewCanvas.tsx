@@ -8,15 +8,13 @@ import React, {
 } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { useLumarkStore } from "../../lib/store";
-import {
-  ensureEngineReady,
-  renderWatermarkInWasm,
-  computeWatermarkBbox,
-} from "../../lib/wasmEngine";
+import { ensureEngineReady, computeWatermarkBbox } from "../../lib/wasmEngine";
 import type { WatermarkBbox } from "../../lib/wasmEngine";
+import { loadPixels, paintMarks } from "../../lib/pixels";
+import type { Pixels } from "../../lib/pixels";
 import { formatFileSize } from "../../lib/utils";
 import { useT } from "../../lib/i18n";
-import { ImageOff, ImageIcon } from "lucide-react";
+import { ImageOff, ImageIcon, TriangleAlert } from "lucide-react";
 
 /**
  * Editor preview canvas — B.8 single WASM renderer.
@@ -79,81 +77,17 @@ const MAX_RENDER_SHORT_EDGE = 1000;
  */
 const DRAG_THRESHOLD_PX = 8;
 
-interface RenderBuffer {
-  data: Uint8Array; // RGBA, owned (not aliased with offscreen canvas)
-  width: number;
-  height: number;
+/** Pixels and tone map of one picture, kept together so that switching
+ *  pictures can never pair one with the other's. */
+interface RenderBuffer extends Pixels {
+  toneMap: Uint8Array;
 }
 
-/**
- * Load a source preview JPG and downscale it to the render
- * buffer size. Runs once per (path, max-short-edge) tuple.
- *
- * Uses `fetch` + `createImageBitmap` rather than `<img>` +
- * `drawImage` because:
- *
- * 1. Drawing an `<img>` whose source came from a different
- *    origin (asset.localhost vs the webview's dev origin)
- *    taints the destination canvas. `ctx.getImageData()`
- *    on a tainted canvas throws `SecurityError`, which is
- *    exactly the symptom that caused B.8 to report
- *    "Preview unavailable" on every loaded image.
- * 2. `createImageBitmap(blob)` builds a bitmap from raw
- *    bytes that has no origin info, so the canvas stays
- *    clean and `getImageData` works.
- * 3. This is also how Squoosh and Photopea load images for
- *    their canvas-based pipelines — proven pattern.
- *
- * `fetch` against Tauri's asset protocol requires the file to
- * be in `assetProtocol.scope`. Cached previews live in
- * `$APPCACHE/<bundle-id>/previews/` which is in scope via
- * `$APPCACHE/**`.
- */
-async function loadSourceAsRenderBuffer(
-  srcUrl: string,
-  maxShortEdge: number
-): Promise<RenderBuffer> {
-  const response = await fetch(srcUrl);
-  if (!response.ok) {
-    throw new Error(
-      `Failed to fetch preview from asset protocol: HTTP ${response.status} ${response.statusText}`
-    );
-  }
-  const blob = await response.blob();
-  const bitmap = await createImageBitmap(blob);
+/** Fractional steps for moving the mark with the arrow keys. */
+const NUDGE_SMALL = 0.005;
+const NUDGE_LARGE = 0.03;
 
-  try {
-    const sw = bitmap.width;
-    const sh = bitmap.height;
-    if (sw === 0 || sh === 0) {
-      throw new Error(`Preview image has zero dimensions (${sw}×${sh})`);
-    }
-    const shortEdge = Math.min(sw, sh);
-    const scale =
-      shortEdge > maxShortEdge ? maxShortEdge / shortEdge : 1;
-    const targetW = Math.max(1, Math.round(sw * scale));
-    const targetH = Math.max(1, Math.round(sh * scale));
-
-    const tmp = document.createElement("canvas");
-    tmp.width = targetW;
-    tmp.height = targetH;
-    const ctx = tmp.getContext("2d", { willReadFrequently: true });
-    if (!ctx) {
-      throw new Error("Could not get 2D context for offscreen canvas");
-    }
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(bitmap, 0, 0, targetW, targetH);
-    const imageData = ctx.getImageData(0, 0, targetW, targetH);
-    // Copy out — the source `imageData.data` is tied to the
-    // offscreen canvas's lifetime, which goes away as soon as
-    // `tmp` is GC'd. WASM call will read from this buffer.
-    const data = new Uint8Array(imageData.data.buffer.slice(0));
-    return { data, width: targetW, height: targetH };
-  } finally {
-    bitmap.close();
-  }
-}
+const UNDO_MAX = 8;
 
 export const PreviewCanvas: React.FC = () => {
   const selectedPath = useLumarkStore((s) => s.selectedImagePath);
@@ -161,6 +95,7 @@ export const PreviewCanvas: React.FC = () => {
   const globalConfig = useLumarkStore((s) => s.visibleConfig);
   const imageOverrides = useLumarkStore((s) => s.imageOverrides);
   const imageWmConfig = useLumarkStore((s) => s.imageWatermarkConfig);
+  const logoRevision = useLumarkStore((s) => s.logoRevision);
   const setGlobalConfig = useLumarkStore((s) => s.setVisibleConfig);
   const setImageOverride = useLumarkStore((s) => s.setImageOverride);
 
@@ -192,6 +127,8 @@ export const PreviewCanvas: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const overlayRef = useRef<HTMLCanvasElement | null>(null);
   const [hovering, setHovering] = useState(false);
+  // True when part of the mark lies outside the picture.
+  const [cutOff, setCutOff] = useState(false);
   const bboxRef = useRef<WatermarkBbox | null>(null);
   // Imperative handle so pointerup can clear snap guides in the
   // same frame it fires. The ref is populated by the effect that
@@ -199,12 +136,7 @@ export const PreviewCanvas: React.FC = () => {
   const drawOverlayRef = useRef<(() => void) | null>(null);
 
   // U2: Undo ring buffer for Custom anchor positions.
-  const UNDO_MAX = 8;
   const undoStackRef = useRef<{ x: number; y: number }[]>([]);
-
-  // U14: Keyboard nudge constants (fractional image coordinates).
-  const NUDGE_SMALL = 0.005;
-  const NUDGE_LARGE = 0.03;
 
   /**
    * Pointer state machine for drag-to-position:
@@ -229,6 +161,7 @@ export const PreviewCanvas: React.FC = () => {
     [images, selectedPath]
   );
   const sourcePreviewPath = selectedImage?.previewPath ?? null;
+  const toneMap = selectedImage?.toneMap;
 
   // Kick off WASM init exactly once. The promise inside
   // `ensureEngineReady` is shared, so this is cheap to call.
@@ -260,16 +193,16 @@ export const PreviewCanvas: React.FC = () => {
   useEffect(() => {
     setLoadError(null);
     setRenderError(null);
-    if (!sourcePreviewPath) {
+    if (!sourcePreviewPath || !toneMap) {
       setRenderBuffer(null);
       return;
     }
 
     let cancelled = false;
     const srcUrl = convertFileSrc(sourcePreviewPath);
-    loadSourceAsRenderBuffer(srcUrl, MAX_RENDER_SHORT_EDGE)
-      .then((rb) => {
-        if (!cancelled) setRenderBuffer(rb);
+    loadPixels(srcUrl, MAX_RENDER_SHORT_EDGE)
+      .then((pixels) => {
+        if (!cancelled) setRenderBuffer({ ...pixels, toneMap });
       })
       .catch((e) => {
         if (!cancelled) {
@@ -280,11 +213,10 @@ export const PreviewCanvas: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [sourcePreviewPath]);
+  }, [sourcePreviewPath, toneMap]);
 
   // Pointer-to-fraction translation for drag-to-position. The
-  // canvas is CSS-scaled to fit the layout (max-width 100%,
-  // max-height calc(100vh - 180px)), so we measure the on-screen
+  // canvas is CSS-scaled to fit the layout, so we measure the on-screen
   // rect — not offsetX/Y — to derive the image fraction the user
   // is pointing at.
   const pushUndo = useCallback(() => {
@@ -433,27 +365,38 @@ export const PreviewCanvas: React.FC = () => {
         return;
       }
 
-      // U14: Alt+Arrow = nudge custom position
-      if (e.altKey && !primaryMod && isCustom) {
-        const step = e.shiftKey ? NUDGE_LARGE : NUDGE_SMALL;
-        const { x, y } = (pos as { custom: { x: number; y: number } }).custom;
-        let nx = x, ny = y;
-        switch (e.key) {
-          case "ArrowLeft":  nx -= step; break;
-          case "ArrowRight": nx += step; break;
-          case "ArrowUp":    ny -= step; break;
-          case "ArrowDown":  ny += step; break;
-          default: return;
-        }
-        e.preventDefault();
-        pushUndo();
-        setConfig({ position: { custom: { x: nx, y: ny } } });
-      }
+      // U14: arrows move the mark, with Alt anywhere in the window or on
+      // their own while the preview has keyboard focus.
+      const onCanvas = e.target === canvasRef.current;
+      if ((!e.altKey && !onCanvas) || primaryMod || config.tile.enabled) return;
+      const step = e.shiftKey ? NUDGE_LARGE : NUDGE_SMALL;
+      const move = {
+        ArrowLeft: [-step, 0],
+        ArrowRight: [step, 0],
+        ArrowUp: [0, -step],
+        ArrowDown: [0, step],
+      }[e.key];
+      const box = bboxRef.current;
+      if (!move || (!isCustom && (!box || !renderBuffer))) return;
+      e.preventDefault();
+      // Coming from a grid anchor, start from where the mark is now.
+      const from = isCustom
+        ? pos.custom
+        : {
+            x: (box!.x + box!.w / 2) / renderBuffer!.width,
+            y: (box!.y + box!.h / 2) / renderBuffer!.height,
+          };
+      pushUndo();
+      // Its center stays on the picture, so it cannot get lost outside.
+      const inside = (value: number) => Math.min(1, Math.max(0, value));
+      setConfig({
+        position: { custom: { x: inside(from.x + move[0]), y: inside(from.y + move[1]) } },
+      });
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [config.position, setConfig, pushUndo]);
+  }, [config.position, config.tile.enabled, renderBuffer, setConfig, pushUndo]);
 
   // Coalesce WASM renders to one per animation frame. Drag bursts
   // can push setConfig faster than a single render completes (15-40
@@ -482,32 +425,20 @@ export const PreviewCanvas: React.FC = () => {
       frameIdRef.current = null;
       const inputs = renderInputsRef.current;
       if (!inputs || !inputs.wasmReady || !canvasRef.current) return;
-      const canvas = canvasRef.current;
-      canvas.width = inputs.renderBuffer.width;
-      canvas.height = inputs.renderBuffer.height;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-
       try {
-        const out = renderWatermarkInWasm(
-          inputs.renderBuffer.data,
-          inputs.renderBuffer.width,
-          inputs.renderBuffer.height,
-          JSON.stringify(inputs.config),
-          JSON.stringify(inputs.imageWmConfig)
+        paintMarks(
+          canvasRef.current,
+          inputs.renderBuffer,
+          inputs.config,
+          inputs.imageWmConfig,
+          inputs.renderBuffer.toneMap
         );
-        const id = new ImageData(
-          new Uint8ClampedArray(out.buffer, out.byteOffset, out.byteLength),
-          inputs.renderBuffer.width,
-          inputs.renderBuffer.height
-        );
-        ctx.putImageData(id, 0, 0);
         setRenderError(null);
       } catch (e) {
         setRenderError(e instanceof Error ? e.message : String(e));
       }
     });
-  }, [wasmReady, renderBuffer, config, imageWmConfig]);
+  }, [wasmReady, renderBuffer, config, imageWmConfig, logoRevision]);
 
   // Cancel any in-flight frame on unmount so we don't reach into a
   // dead canvas. Per-effect cleanup is intentionally NOT used —
@@ -526,14 +457,23 @@ export const PreviewCanvas: React.FC = () => {
   useEffect(() => {
     if (!renderBuffer || !wasmReady) {
       bboxRef.current = null;
+      setCutOff(false);
       return;
     }
     const bbox = computeWatermarkBbox(
       renderBuffer.width,
       renderBuffer.height,
-      JSON.stringify(config)
+      config
     );
     bboxRef.current = bbox;
+    // The box is rounded outwards, so allow a pixel or two.
+    setCutOff(
+      bbox !== null &&
+        (bbox.x < -2 ||
+          bbox.y < -2 ||
+          bbox.x + bbox.w > renderBuffer.width + 2 ||
+          bbox.y + bbox.h > renderBuffer.height + 2)
+    );
   }, [renderBuffer, wasmReady, config]);
 
   const HANDLE_SIZE = 6;
@@ -630,7 +570,8 @@ export const PreviewCanvas: React.FC = () => {
 
   return (
     <div className="region-canvas relative flex min-w-0 flex-1 flex-col overflow-hidden">
-      <div className="flex min-h-0 flex-1 items-center justify-center px-8 pt-8 pb-4">
+      <div className="flex min-h-0 flex-1 flex-col px-8 pt-8 pb-4">
+      <div className="flex min-h-0 flex-1 items-center justify-center [container-type:size]">
         {showError ? (
           <div className="flex max-w-[420px] flex-col items-center gap-3 rounded-[var(--r-5)] border border-[hsl(var(--color-hairline))] bg-[hsl(var(--color-surface))] px-6 py-7 text-center shadow-[var(--depth-2)]">
             <div className="flex h-10 w-10 items-center justify-center rounded-[var(--r-4)] bg-[hsl(var(--color-surface-2))] text-[hsl(var(--color-text-3))]">
@@ -649,38 +590,40 @@ export const PreviewCanvas: React.FC = () => {
             </div>
           </div>
         ) : renderBuffer ? (
-          <div className="relative inline-block max-h-full max-w-full overflow-hidden rounded-[var(--r-5)] bg-[hsl(var(--color-surface))] shadow-[0_8px_30px_hsl(0_0%_0%/0.12),0_2px_8px_hsl(0_0%_0%/0.08)] anim-canvas-fade">
-            <div
-              className="relative checkerboard"
-              onMouseEnter={() => setHovering(true)}
-              onMouseLeave={() => setHovering(false)}
-            >
-              <canvas
-                ref={canvasRef}
-                onPointerDown={handlePointerDown}
-                onPointerMove={handlePointerMove}
-                onPointerUp={handlePointerUp}
-                onPointerCancel={handlePointerUp}
-                title={t("preview.dragHint")}
-                className={`block max-h-[calc(100vh-180px)] max-w-full touch-none object-contain select-none ${canvasPipetteTarget ? "cursor-crosshair" : "cursor-move"}`}
-                style={{
-                  width: `${renderBuffer.width}px`,
-                  height: `${renderBuffer.height}px`,
-                  maxWidth: "100%",
-                  maxHeight: "calc(100vh - 180px)",
-                }}
-              />
-              <canvas
-                ref={overlayRef}
-                className="pointer-events-none absolute inset-0 block max-h-[calc(100vh-180px)] max-w-full object-contain"
-                style={{
-                  width: `${renderBuffer.width}px`,
-                  height: `${renderBuffer.height}px`,
-                  maxWidth: "100%",
-                  maxHeight: "calc(100vh - 180px)",
-                }}
-              />
-            </div>
+          // The box has exactly the picture's proportions, so pointer
+          // positions map to picture positions with no empty bands.
+          <div
+            className="checkerboard relative overflow-hidden rounded-[var(--r-4)] shadow-[0_8px_30px_hsl(0_0%_0%/0.12),0_2px_8px_hsl(0_0%_0%/0.08)] anim-canvas-fade focus-within:[box-shadow:var(--ring-focus)]"
+            style={{
+              aspectRatio: `${renderBuffer.width} / ${renderBuffer.height}`,
+              width: `min(100cqw, ${renderBuffer.width}px, calc(100cqh * ${
+                renderBuffer.width / renderBuffer.height
+              }))`,
+            }}
+            onMouseEnter={() => setHovering(true)}
+            onMouseLeave={() => setHovering(false)}
+          >
+            <canvas
+              ref={canvasRef}
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={handlePointerUp}
+              onFocus={() => setHovering(true)}
+              onBlur={() => setHovering(false)}
+              tabIndex={0}
+              role="application"
+              aria-label={`${selectedImage.name}. ${t("preview.moveHint")}`}
+              title={t("preview.dragHint")}
+              className={`block h-full w-full touch-none select-none outline-none ${
+                canvasPipetteTarget ? "cursor-crosshair" : "cursor-move"
+              }`}
+            />
+            <canvas
+              ref={overlayRef}
+              aria-hidden
+              className="pointer-events-none absolute inset-0 block h-full w-full"
+            />
           </div>
         ) : (
           // First-time setup: WASM engine still booting and/or
@@ -699,11 +642,21 @@ export const PreviewCanvas: React.FC = () => {
           </div>
         )}
       </div>
+      </div>
 
       <div className="flex shrink-0 items-center justify-between gap-3 px-6 pb-4 pt-1">
         <p className="t-meta min-w-0 truncate text-[11.5px] font-medium text-[hsl(var(--color-text-2))]">
           {selectedImage.name}
         </p>
+        {cutOff && (
+          <p
+            role="status"
+            className="flex min-w-0 shrink items-center gap-1.5 text-[11.5px] text-[hsl(var(--color-text-2))]"
+          >
+            <TriangleAlert size={12} strokeWidth={1.8} className="shrink-0" />
+            <span className="truncate">{t("preview.cutOff")}</span>
+          </p>
+        )}
         <p className="t-num shrink-0 text-[11px] text-[hsl(var(--color-text-3))]">
           {selectedImage.width} × {selectedImage.height} ·{" "}
           {formatFileSize(selectedImage.size)}

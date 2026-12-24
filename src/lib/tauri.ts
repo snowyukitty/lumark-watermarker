@@ -37,14 +37,34 @@ export interface LoadImagesResult {
   skipped: SkippedFile[];
 }
 
+/** Progress of `load_images`, sent after each file. */
+export interface LoadProgress {
+  current: number;
+  total: number;
+}
+
 /**
  * Load images from filesystem paths.
  * Returns metadata only — no image data in memory.
  * Files that couldn't be opened are returned in `skipped` so the
  * frontend can surface them instead of dropping them silently.
  */
-export async function loadImages(paths: string[]): Promise<LoadImagesResult> {
-  return invoke<LoadImagesResult>("load_images", { paths });
+export async function loadImages(
+  paths: string[],
+  onProgress: (progress: LoadProgress) => void
+): Promise<LoadImagesResult> {
+  const channel = new Channel<LoadProgress>();
+  channel.onmessage = onProgress;
+  const result = await invoke<LoadImagesResult>("load_images", {
+    paths,
+    onProgress: channel,
+  });
+  // The bytes arrive as a plain JSON array.
+  const items = result.items.map((item) => ({
+    ...item,
+    toneMap: new Uint8Array(item.toneMap),
+  }));
+  return { ...result, items };
 }
 
 /** Open file picker dialog for images. */
@@ -77,49 +97,30 @@ export async function revealInOs(path: string): Promise<void> {
 /**
  * Process a batch of images through the visible + image-overlay +
  * invisible (LSB steganography) watermark pipeline.
+ * `visibleOverrides` holds the mark of each image that has its own.
  */
 export async function processBatch(
   imagePaths: string[],
   visibleConfig: VisibleWatermarkConfig,
+  visibleOverrides: Record<string, VisibleWatermarkConfig>,
   imageWatermarkConfig: ImageWatermarkConfig,
   imageWatermarkPath: string | null,
   invisibleConfig: InvisibleWatermarkConfig,
   exportConfig: ExportConfig,
-  onProgress?: (p: BatchProgress) => void
+  onProgress: (p: BatchProgress) => void
 ): Promise<ProcessingResult[]> {
   const channel = new Channel<BatchProgress>();
-  if (onProgress) {
-    channel.onmessage = (msg) => onProgress(msg);
-  }
+  channel.onmessage = onProgress;
   return invoke<ProcessingResult[]>("process_batch", {
     imagePaths,
     visibleConfig,
+    visibleOverrides,
     imageWatermarkConfig,
-    imageWatermarkPath: imageWatermarkPath || null,
+    imageWatermarkPath,
     invisibleConfig,
     exportConfig,
     onProgress: channel,
   });
-}
-
-/**
- * Render a small preview JPG for one preset onto a generic gradient
- * sample. Returns the absolute path to a cached file under
- * `$APPCACHE/<bundle-id>/preset-previews/`, ready for
- * `convertFileSrc`. Rejects with a human-readable reason when the
- * preview can't be produced — most commonly because the substituted
- * text is empty or needs a CJK font that isn't installed.
- */
-export interface PresetPreviewRequest {
-  presetId: string;
-  visibleText: string;
-  config: VisibleWatermarkConfig;
-}
-
-export async function renderPresetPreview(
-  request: PresetPreviewRequest
-): Promise<string> {
-  return invoke<string>("render_preset_preview", { request });
 }
 
 /**
@@ -235,24 +236,17 @@ export async function openProfileDialog(): Promise<string | null> {
   return Array.isArray(result) ? result[0] : result;
 }
 
-/** Save a custom preset. */
-export async function savePreset(preset: WatermarkPreset): Promise<void> {
-  const current = await loadPresets();
-  const next = [
-    ...current.filter((item) => item.id !== preset.id),
-    { ...preset, isBuiltIn: false },
-  ];
-  localStorage.setItem(CUSTOM_PRESETS_KEY, JSON.stringify(next));
-}
+// --- Custom presets (kept in local app storage) ---
 
-/** Load custom presets from local app storage. */
-export async function loadPresets(): Promise<WatermarkPreset[]> {
-  const raw = localStorage.getItem(CUSTOM_PRESETS_KEY);
-  if (!raw) return [];
+export function loadCustomPresets(): WatermarkPreset[] {
   try {
-    const parsed = JSON.parse(raw);
+    const parsed: unknown = JSON.parse(localStorage.getItem(CUSTOM_PRESETS_KEY) ?? "[]");
     return Array.isArray(parsed) ? (parsed as WatermarkPreset[]) : [];
   } catch {
     return [];
   }
+}
+
+export function saveCustomPresets(presets: WatermarkPreset[]): void {
+  localStorage.setItem(CUSTOM_PRESETS_KEY, JSON.stringify(presets));
 }

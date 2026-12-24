@@ -1,26 +1,22 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { convertFileSrc } from "@tauri-apps/api/core";
-import { useLumarkStore, defaultVisibleConfig } from "../../lib/store";
-import { replaceTokens, TOKEN_DEFINITIONS } from "../../lib/tokens";
-import { renderPresetPreview, savePreset } from "../../lib/tauri";
+import React, { useCallback, useMemo, useState } from "react";
+import { useLumarkStore } from "../../lib/store";
+import { builtInPresets, presetStyle } from "../../lib/presets";
+import { replaceTokens, TOKEN_FIELDS, tokensIn } from "../../lib/tokens";
 import { Input } from "../ui/Input";
 import { Button } from "../ui/Button";
 import { useT } from "../../lib/i18n";
 import { cn } from "../../lib/utils";
-import type {
-  WatermarkPreset,
-  TokenField,
-  VisibleWatermarkConfig,
-} from "../../lib/types";
-import { Check, ChevronDown, Plus } from "lucide-react";
-
-type PreviewState =
-  | { kind: "loading" }
-  | { kind: "ready"; path: string }
-  | { kind: "error"; message: string };
+import type { WatermarkPreset, TokenField } from "../../lib/types";
+import { PresetSample } from "./PresetSample";
+import { Check, ChevronDown, Plus, Trash2 } from "lucide-react";
 
 export const PresetList: React.FC = () => {
-  const presets = useLumarkStore((s) => s.presets);
+  const customPresets = useLumarkStore((s) => s.customPresets);
+  const language = useLumarkStore((s) => s.settings.language);
+  const presets = useMemo(
+    () => [...builtInPresets(language), ...customPresets],
+    [language, customPresets]
+  );
   const tokenValues = useLumarkStore((s) => s.tokenValues);
   const setTokenValues = useLumarkStore((s) => s.setTokenValues);
   const visibleConfig = useLumarkStore((s) => s.visibleConfig);
@@ -28,13 +24,13 @@ export const PresetList: React.FC = () => {
   const setVisibleConfig = useLumarkStore((s) => s.setVisibleConfig);
   const setInvisibleConfig = useLumarkStore((s) => s.setInvisibleConfig);
   const addCustomPreset = useLumarkStore((s) => s.addCustomPreset);
+  const removeCustomPreset = useLumarkStore((s) => s.removeCustomPreset);
   const setSidebarPanel = useLumarkStore((s) => s.setSidebarPanel);
   const pushToast = useLumarkStore((s) => s.pushToast);
   const t = useT();
 
   const [appliedPreset, setAppliedPreset] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [previews, setPreviews] = useState<Record<string, PreviewState>>({});
   const [savePresetName, setSavePresetName] = useState("");
 
   const grouped = useMemo(() => {
@@ -46,74 +42,29 @@ export const PresetList: React.FC = () => {
     return groups;
   }, [presets]);
 
-  // Render preview thumbnails for every preset whenever the token
-  // values change. Debounced so quick edits don't fire N renders per
-  // keystroke; the Rust cache makes repeat renders cheap, but we
-  // still avoid the round-trip storm.
-  useEffect(() => {
-    const handle = window.setTimeout(() => {
-      let cancelled = false;
-      presets.forEach(async (preset) => {
-        const visibleText = replaceTokens(preset.visibleTemplate, tokenValues);
-        if (!visibleText.trim()) {
-          if (!cancelled) {
-            setPreviews((p) => ({
-              ...p,
-              [preset.id]: {
-                kind: "error",
-                message: "empty-text",
-              },
-            }));
-          }
-          return;
-        }
-        const config: VisibleWatermarkConfig = {
-          ...defaultVisibleConfig,
-          ...(preset.configOverrides ?? {}),
-          visibleMarkText: visibleText,
-        };
-        if (!cancelled) {
-          setPreviews((p) => ({ ...p, [preset.id]: { kind: "loading" } }));
-        }
-        try {
-          const path = await renderPresetPreview({
-            presetId: preset.id,
-            visibleText,
-            config,
-          });
-          if (!cancelled) {
-            setPreviews((p) => ({
-              ...p,
-              [preset.id]: { kind: "ready", path },
-            }));
-          }
-        } catch (e) {
-          if (!cancelled) {
-            const message = e instanceof Error ? e.message : String(e);
-            setPreviews((p) => ({
-              ...p,
-              [preset.id]: { kind: "error", message },
-            }));
-          }
-        }
-      });
-      return () => {
-        cancelled = true;
-      };
-    }, 300);
-    return () => window.clearTimeout(handle);
-  }, [presets, tokenValues]);
+  /** What the user typed, with an example word where nothing is yet. */
+  const sampleValues = useMemo(() => {
+    const filled = { ...tokenValues };
+    for (const field of TOKEN_FIELDS)
+      if (!filled[field].trim()) filled[field] = t(`token.${field}.example`);
+    return filled;
+  }, [tokenValues, t]);
+
+  /** Token values the visible text of a preset still needs. */
+  const missingTokens = (preset: WatermarkPreset): TokenField[] =>
+    tokensIn(preset.visibleTemplate).filter((field) => !tokenValues[field].trim());
 
   const handleApply = useCallback(
     (preset: WatermarkPreset) => {
-      const visibleText = replaceTokens(preset.visibleTemplate, tokenValues);
-      const hiddenText = replaceTokens(preset.hiddenTemplate, tokenValues);
-
+      // Take over the complete style, so nothing of the previous one
+      // (repeat, outline, automatic ink) stays behind.
       setVisibleConfig({
-        visibleMarkText: visibleText,
-        ...(preset.configOverrides ?? {}),
+        ...presetStyle(preset),
+        visibleMarkText: replaceTokens(preset.visibleTemplate, tokenValues),
       });
-      setInvisibleConfig({ hiddenMarkText: hiddenText });
+      setInvisibleConfig({
+        hiddenMarkText: replaceTokens(preset.hiddenTemplate, tokenValues, ""),
+      });
 
       setAppliedPreset(preset.id);
       setTimeout(() => setAppliedPreset(null), 1800);
@@ -158,11 +109,12 @@ export const PresetList: React.FC = () => {
           {t("presets.tokensExplainer")}
         </p>
         <div className="grid grid-cols-2 gap-3 min-[760px]:grid-cols-3 min-[1280px]:grid-cols-5">
-          {(Object.keys(TOKEN_DEFINITIONS) as TokenField[]).map((field) => (
+          {TOKEN_FIELDS.map((field) => (
             <Input
               key={field}
+              id={`token-${field}`}
               label={t(`token.${field}`)}
-              placeholder={TOKEN_DEFINITIONS[field].placeholder}
+              placeholder={t("token.eg", { example: t(`token.${field}.example`) })}
               value={tokenValues[field]}
               onChange={(e) => setTokenValues({ [field]: e.target.value })}
             />
@@ -187,17 +139,18 @@ export const PresetList: React.FC = () => {
               {categoryPresets.map((preset) => {
                 const justApplied = appliedPreset === preset.id;
                 const isExpanded = expandedId === preset.id;
+                const missing = missingTokens(preset);
                 const previewVisible = replaceTokens(
                   preset.visibleTemplate,
                   tokenValues
                 );
                 const previewHidden = replaceTokens(
                   preset.hiddenTemplate,
-                  tokenValues
+                  tokenValues,
+                  ""
                 );
                 const firstLine =
                   previewVisible.split("\n")[0] || "—";
-                const previewState = previews[preset.id];
 
                 return (
                   <li key={preset.id} className="group">
@@ -207,7 +160,8 @@ export const PresetList: React.FC = () => {
                         onClick={() =>
                           setExpandedId(isExpanded ? null : preset.id)
                         }
-                        className="flex min-w-0 flex-1 items-center gap-4 text-left"
+                        aria-expanded={isExpanded}
+                        className="flex min-w-0 flex-1 items-center gap-4 rounded-[var(--r-2)] text-left focus-visible:outline-none focus-visible:[box-shadow:var(--ring-focus)]"
                       >
                         <ChevronDown
                           size={13}
@@ -224,21 +178,39 @@ export const PresetList: React.FC = () => {
                         </span>
                       </button>
 
-                      <PresetPreviewChip
-                        state={previewState}
-                        altLabel={t("presets.previewAlt")}
-                        loadingLabel={t("presets.previewLoading")}
-                        errorLabel={t("presets.previewUnavailable")}
-                      />
+                      <PresetSample preset={preset} tokenValues={sampleValues} />
 
+                      {!preset.isBuiltIn && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (window.confirm(t("presets.deleteConfirm", { name: preset.name })))
+                              removeCustomPreset(preset.id);
+                          }}
+                          title={t("presets.delete")}
+                          aria-label={`${t("presets.delete")}: ${preset.name}`}
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--r-2)] text-[hsl(var(--color-text-3))] transition-colors hover:bg-[hsl(var(--color-surface-2))] hover:text-[hsl(var(--color-danger))]"
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      )}
+
+                      {/* A preset that still needs words leads to the field
+                          instead of stamping "{name}" on a picture. */}
                       <button
                         type="button"
-                        onClick={() => handleApply(preset)}
+                        onClick={() =>
+                          missing.length > 0
+                            ? document.getElementById(`token-${missing[0]}`)?.focus()
+                            : handleApply(preset)
+                        }
                         className={cn(
-                          "flex h-8 shrink-0 items-center gap-1 rounded-[var(--r-2)] px-3 text-[11.5px] font-medium transition-colors",
+                          "flex h-8 w-[156px] shrink-0 items-center justify-center gap-1 rounded-[var(--r-2)] border px-3 text-[11.5px] font-medium transition-colors",
                           justApplied
-                            ? "text-[hsl(var(--color-positive))]"
-                            : "text-[hsl(var(--color-text-3))] opacity-0 hover:bg-[hsl(var(--color-surface-2))] hover:text-[hsl(var(--color-text))] group-hover:opacity-100 focus-visible:opacity-100"
+                            ? "border-transparent text-[hsl(var(--color-positive))]"
+                            : missing.length > 0
+                              ? "border-dashed border-[hsl(var(--color-hairline-strong))] text-[hsl(var(--color-text-3))] hover:text-[hsl(var(--color-text))]"
+                              : "border-[hsl(var(--color-hairline))] text-[hsl(var(--color-text))] hover:bg-[hsl(var(--color-surface-2))]"
                         )}
                       >
                         {justApplied ? (
@@ -246,6 +218,8 @@ export const PresetList: React.FC = () => {
                             <Check size={11} strokeWidth={2.4} />
                             {t("presets.applied")}
                           </>
+                        ) : missing.length > 0 ? (
+                          t("presets.fillIn", { field: t(`token.${missing[0]}`) })
                         ) : (
                           t("presets.apply")
                         )}
@@ -269,12 +243,6 @@ export const PresetList: React.FC = () => {
                           <p className="t-mono whitespace-pre-line text-[11.5px] leading-[1.55] text-[hsl(var(--color-text-2))]">
                             {previewHidden || "—"}
                           </p>
-                        </div>
-                        <div className="text-[11px] text-[hsl(var(--color-text-4))] min-[760px]:col-span-2">
-                          {t("presets.tokens")}:{" "}
-                          {preset.requiredTokens
-                            .map((f) => `{${f}}`)
-                            .join("  ")}
                         </div>
                       </div>
                     )}
@@ -304,7 +272,7 @@ export const PresetList: React.FC = () => {
             variant="secondary"
             size="sm"
             disabled={!savePresetName.trim() || !visibleConfig.visibleMarkText.trim()}
-            onClick={async () => {
+            onClick={() => {
               const name = savePresetName.trim();
               if (!name) return;
               const id = `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -315,12 +283,10 @@ export const PresetList: React.FC = () => {
                 category: "custom",
                 visibleTemplate: visibleMarkText,
                 hiddenTemplate: invisibleConfig.hiddenMarkText,
-                requiredTokens: [],
                 isBuiltIn: false,
                 configOverrides: styleOverrides,
               };
               addCustomPreset(preset);
-              await savePreset(preset).catch(() => {});
               setSavePresetName("");
               pushToast({ kind: "success", message: t("presets.saveSuccess") });
             }}
@@ -335,56 +301,5 @@ export const PresetList: React.FC = () => {
         {t("presets.footer")}
       </p>
     </div>
-  );
-};
-
-interface PresetPreviewChipProps {
-  state: PreviewState | undefined;
-  altLabel: string;
-  loadingLabel: string;
-  errorLabel: string;
-}
-
-const PresetPreviewChip: React.FC<PresetPreviewChipProps> = ({
-  state,
-  altLabel,
-  loadingLabel,
-  errorLabel,
-}) => {
-  const baseClasses =
-    "relative h-12 w-[88px] shrink-0 overflow-hidden rounded-[var(--r-1)] border border-[hsl(var(--color-hairline-soft))] bg-[hsl(var(--color-surface-2))]";
-
-  if (state?.kind === "ready") {
-    return (
-      <div className={baseClasses}>
-        <img
-          src={convertFileSrc(state.path)}
-          alt={altLabel}
-          className="h-full w-full object-cover"
-          draggable={false}
-        />
-      </div>
-    );
-  }
-
-  if (state?.kind === "error") {
-    return (
-      <div
-        className={cn(
-          baseClasses,
-          "flex items-center justify-center text-center text-[9.5px] leading-tight text-[hsl(var(--color-text-4))]"
-        )}
-        title={errorLabel}
-      >
-        {errorLabel}
-      </div>
-    );
-  }
-
-  return (
-    <div
-      className={cn(baseClasses, "animate-pulse")}
-      aria-label={loadingLabel}
-    />
   );
 };

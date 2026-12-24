@@ -27,7 +27,8 @@ const SHORTCUTS: { keys: string[]; labelKey: string }[] = [
   { keys: [PRIMARY_MOD, "4"], labelKey: "settings.shortcutSettings" },
 ];
 
-const OFL_LICENSE = `Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Noto Sans'.
+const OFL_LICENSE = `Inter: Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter).
+Noto Sans TC, and Lumark Supplement JP and SC, which are modified versions made from Noto Sans: Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Noto Sans'.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 
