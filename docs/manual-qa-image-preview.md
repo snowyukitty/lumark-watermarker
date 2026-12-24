@@ -72,7 +72,7 @@ rotation) is to open the file with your eyes.
 
 If any of E1–E6 fail, the preview-and-export contract has regressed
 and the change should NOT be marked done. The contract lives in
-`src-tauri/src/engine/visible.rs` (top-of-file comment) and is
+`crates/engine/src/visible.rs` (top-of-file comment) and is
 mirrored in `src/components/editor/PreviewCanvas.tsx`.
 
 ## When the export "did nothing"
@@ -131,7 +131,7 @@ running inside the webview. There is no CSS overlay, no `<img>` swap,
 and no Tauri IPC round-trip for watermark preview renders. The source
 preview JPG is fetched through the asset protocol, decoded with
 `createImageBitmap`, copied into Canvas2D as RGBA, then rendered by
-`render_watermark` from `src/wasm-engine/`.
+`render_marks` from `src/wasm-engine/`.
 
 | # | Test | Expected | Pass? |
 |---|------|----------|-------|
@@ -142,24 +142,17 @@ preview JPG is fetched through the asset protocol, decoded with
 | L5 | Type a multi-line watermark: `LONG LINE`, press Enter, `SHORT`. Switch position to **bottom-right**. | Both lines have their **right edges aligned** (engine's per-line right-align for *Right anchors). Line spacing equals font height. | ☐ |
 | L6 | Switch the same multi-line text to **top-left**. | Both lines have their **left edges aligned**. | ☐ |
 | L7 | Switch to **center**. | Both lines centered relative to each other. | ☐ |
-| L8 | Type any CJK text (e.g. `僅供 測試 使用`). | Preview renders using the bundled Noto Sans TC. If the bundled font is missing, the canvas shows the "Preview unavailable" card with the engine's "needs CJK font" message — no tofu. | ☐ |
+| L8 | Type any CJK text (e.g. `僅供 測試 使用`). | Preview renders with Noto Sans. Type a Korean word: the text field names the characters that cannot be drawn and Export is disabled — no tofu. | ☐ |
 | L9 | Resize the Lumark window so the canvas grows or shrinks. | The canvas remains correctly framed. The watermark relationship to the image remains proportional; there is no disk live-preview cache created. | ☐ |
 | L10 | DevTools → Network tab while editing sliders/text. | Asset requests happen when the source preview image loads. Watermark edits do **not** create repeated `live-previews` JPG requests because rendering is in-process WASM. | ☐ |
 
-## Preset previews (B.6)
-
-The Presets page now renders a real watermark preview chip per
-preset onto a generic 1000×667 gradient sample. These need a quick
-manual check after any change to the engine, the preset list, the
-sample generator, or `commands/preset_previews.rs`.
+## Preset samples
 
 | # | Test | Expected | Pass? |
 |---|------|----------|-------|
-| P1 | Open the Presets page on a fresh app (no token values filled in) | Each row shows an 88×48 chip with the preset's watermark rendered on a warm-to-cool gradient. The text uses `{purpose}` / `{name}` literals where tokens are empty. | ☐ |
-| P2 | Type a value into a token field (e.g. Purpose) | Affected previews re-render within ~300 ms; chip flashes to the loading pulse, then updates. | ☐ |
-| P3 | Inspect `%LOCALAPPDATA%\com.lumark.desktop\preset-previews\` | One `<16-hex>.jpg` per (preset, token-substituted text, config) combo. Editing tokens adds entries; doesn't clobber old ones. | ☐ |
-| P4 | **Compile-time guard.** Temporarily rename `src-tauri/resources/fonts/NotoSansTC-Regular.otf` to `.otf.bak` and try to run `pnpm tauri dev` (or `cargo check` from `src-tauri/`). | The build fails with `resource path 'resources\fonts\NotoSansTC-Regular.otf' doesn't exist`. This is intentional — `bundle.resources` in `tauri.conf.json` validates resource paths at compile time so a packaged installer can never ship without the bundled font. Rename back to clear the failure. | ☐ |
-| P5 | **Runtime fallback (engine path).** Run `cargo test -p lumark cjk_without_font_errors_cleanly`. | Passes. This verifies the exact error message that bubbles up to the frontend chip when `Fonts::load()` would return `cjk: None` at runtime (which can only happen post-install — e.g. antivirus quarantine of the shipped font). The frontend chip then renders that string in its tooltip. There is no way to trigger this path from a dev tree without also removing the `bundle.resources` entry, because the compile-time guard fires first. | ☐ |
+| P1 | Open the Presets page on a fresh app (no token values filled in). | Each row shows its mark, readable, on a small landscape, with example words for the empty tokens. The button names the token to fill in. | ☐ |
+| P2 | Type a value into a token field (e.g. Purpose). | The samples follow every keystroke. | ☐ |
+| P3 | Temporarily rename `src-tauri/resources/fonts/NotoSansTC-Regular.otf` and run `cargo check`. | The build fails, so an installer can never ship without the font. Rename it back. | ☐ |
 
 ## What did **not** change
 

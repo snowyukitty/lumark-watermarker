@@ -211,6 +211,22 @@ backwards-compat deserialization).
 - All "Milestone C" / "Beta" strings replaced with real LSB
   descriptions across all 4 locales.
 
+### First-minute milestone — marks that read, and a first run that shows them
+
+- First screen: type the mark and see it on a bright, a dark and a busy
+  sample before any file is open.
+- Looks: five one-click styles, shown on the user's own picture.
+- Automatic light or dark ink per picture (`ToneMap`), Inter at weight
+  600, outlines from a distance field, evenly spaced brick pattern.
+- Japanese and Simplified Chinese characters that used to come out as
+  empty boxes now have glyphs. Undrawable characters block the export
+  and are named.
+- Photos follow their EXIF orientation and keep their ICC profile
+  (PNG, JPG, WebP).
+- Keyboard: arrow keys in the image strip, looks, position grid and
+  preview canvas.
+- New checks: `pnpm check:parity` and `pnpm test`.
+
 ## Verification baseline (as of 2026-05-20, after B.9 polish)
 
 - `pnpm install --frozen-lockfile` passes.

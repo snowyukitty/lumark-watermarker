@@ -24,11 +24,13 @@ debounce needed).
 | Path | Role |
 |---|---|
 | `crates/engine/` | Engine library. Pure compute, no Tauri/fs in render path. Builds for both targets. |
-| `crates/engine-wasm/` | Thin wasm-bindgen wrapper exporting `render_watermark(rgba, w, h, configJson) -> rgba`. Output goes to `src/wasm-engine/` via `pnpm wasm:build`. |
+| `crates/engine-wasm/` | Thin wasm-bindgen wrapper exporting `render_marks(rgba, w, h, visibleJson, logoJson, toneMap) -> rgba`. Output goes to `src/wasm-engine/` via `pnpm wasm:build`. |
 | `src/wasm-engine/` | wasm-pack output: `.wasm` + `.js` loader + `.d.ts`. Committed to the repo (≈ 6.5 MB) so cloning + `pnpm install` is enough to run the app. |
-| `src/lib/wasmEngine.ts` | Lazy bootstrap. `ensureEngineReady()` instantiates the WASM module once and warms the font cache. `renderWatermarkInWasm(...)` is the call site. |
+| `src/lib/wasmEngine.ts` | Lazy bootstrap. `ensureEngineReady()` instantiates the WASM module once and warms the font cache. `renderMarksInWasm(...)` is the call site. |
 | `src/components/editor/PreviewCanvas.tsx` | Canvas2D component. Decodes source preview JPG once to RGBA (clamped to ≤ 1000 px short edge), then calls WASM on every `visibleConfig` change. `putImageData` to the visible `<canvas>`. |
-| `src-tauri/src/commands/visible_watermark.rs`, `batch.rs` | Native export commands. Same `engine::visible::render` call as the WASM path, but at the source's full original resolution. |
+| `crates/engine/src/compose.rs` | `draw_marks`: text and logo in their fixed order. Preview, export and CLI all go through it. |
+| `crates/engine/src/batch.rs` | Native batch export, used by the app and the CLI, at the source's full original resolution. |
+| `scripts/check-parity.mjs` | `pnpm check:parity`: renders the same cases with the native engine and the committed WASM and compares every byte. |
 
 ## Architecture history
 
@@ -55,6 +57,11 @@ already settled on: run the engine in the webview itself.
 - **Pixel-level antialiasing** — also identical, because the
   same `ab_glyph` rasterizer runs in both targets (native and
   WASM produce bit-identical output for the same input).
+- **Automatic ink** — `ink: "auto"` chooses light or dark from a
+  `ToneMap`, a small brightness grid. Native code computes it once from
+  the original file and the preview receives the same grid. Computing it
+  from the preview JPG instead could flip the choice on a borderline
+  picture.
 - **Render resolution** — the only intentional difference.
   Preview clamps the source's short edge to ≤ 1000 px for
   speed (15-40 ms in WASM); export runs against the full
@@ -66,6 +73,14 @@ If the user zooms in on the export to inspect, they'll see
 sharper glyph edges than in the preview (because the export is
 higher-resolution), but the watermark's position, shape, and
 relationship to the image is exactly what the preview showed.
+
+## How the promise is checked
+
+`pnpm check:parity` fails on a single differing byte. It also fails when
+the engine changed but the committed WASM was not rebuilt. Two details
+keep it exact: rotation computes its sine and cosine in `f64` and rounds
+to `f32`, because `f32` trigonometry differs between platforms, and
+coverage is accumulated in one-channel masks before any colour is mixed.
 
 ## Build & dev setup
 

@@ -12,7 +12,7 @@ export (native code) — what you see is what you export.
 ![Lumark empty workbench](docs/screenshots/ui-v3-empty-1280x800.png)
 
 > **Status: v0.1 preview-alpha.** Windows-first. Feature-complete for
-> the v0.1 scope and validated by 90 automated Rust tests plus CI, but
+> the v0.1 scope and validated by automated Rust and frontend tests plus CI, but
 > installers are unsigned and macOS/Linux packaging is untested.
 > Maintained as a personal project — issues are welcome, response
 > times are best-effort.
@@ -26,7 +26,13 @@ export (native code) — what you see is what you export.
 - **Text watermark** — multi-line text, proportional font size,
   colour + opacity, rotation with snap, independent stroke/outline
   (width, colour, opacity), and a curated 16-swatch palette with
-  recent-colour history.
+  recent-colour history. English, Japanese, Traditional and Simplified
+  Chinese are built in.
+- **Light or dark, automatically** — each picture in a batch gets the
+  ink that reads best where the mark sits, with a soft edge only where
+  the background is busy.
+- **Looks** — Signature, Quiet, Centered, Pattern and Red stamp, shown
+  on your own picture and applied with one click.
 - **Image / logo overlay** — stamp a PNG or WebP logo or signature
   with its own scale, opacity, position, and margin.
 - **Tile mode** — repeat the text watermark across the whole image
@@ -82,9 +88,9 @@ lumark --hidden-text "ID:12345" --text DRAFT photo.png
   stripped (see the privacy note below; this is deliberate for now).
 - ❌ WebP lossy encoding — the `image` crate is lossless-only, so the
   quality slider is disabled for WebP.
-- ❌ True variable font weights — `ab_glyph` cannot drive the `wght`
-  axis; bold uses an optional `Inter-Bold.ttf` drop-in or an honest
-  synthetic fallback.
+- ❌ Korean and emoji — no bundled font has them. Lumark names the
+  characters it cannot draw and refuses to export empty boxes.
+- ❌ A choice of font or weight — Latin marks use Inter Semi Bold.
 - ❌ Signed / notarized builds — the Windows NSIS installer is
   automated but unsigned; macOS packaging is untested.
 - ❌ Auto-update — by design. Lumark never phones home; get new
@@ -150,7 +156,9 @@ gate in front of it.
 ```powershell
 pnpm wasm:build
 pnpm build
-cargo test --workspace            # 90 / 90
+cargo test --workspace
+pnpm check:parity                 # preview and export are byte-identical
+pnpm test                         # frontend
 pnpm qa:image                     # repeatable engine output QA
 pnpm check:ui-overflow            # headless layout check
 ```
@@ -162,15 +170,16 @@ asset protocol.
 
 ## Fonts
 
-- **Inter Variable** (Latin) is embedded at compile time from
-  `public/fonts/` — SIL OFL 1.1, license alongside the font file.
-- **Noto Sans TC** (Traditional-Chinese subset, ≈5.7 MB) is bundled
-  in `src-tauri/resources/fonts/` — SIL OFL 1.1, see `OFL.txt` there.
-  Swap in another CJK font by replacing the file (same filename);
-  if CJK text is requested and no CJK font is readable, Lumark
-  returns a clear error instead of tofu.
-- **`Inter-Bold.ttf`** is an optional drop-in for true bold; without
-  it both preview and export use the same synthetic-bold fallback.
+All fonts are embedded in the engine at compile time and licensed
+under the SIL OFL 1.1:
+
+- **Inter Variable** for Latin, from `public/fonts/`, drawn at weight 600.
+- **Noto Sans TC** (≈5.7 MB) for Chinese and Japanese, from
+  `src-tauri/resources/fonts/`.
+- **Lumark Supplement JP / SC** (≈0.6 MB), the Japanese and Simplified
+  Chinese characters that Noto Sans TC lacks, made from Noto Sans JP and
+  SC by `scripts/build-cjk-supplement.py`.
+- **`Inter-Bold.ttf`** is an optional drop-in for heavier Latin marks.
 
 Third-party license inventory: [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 

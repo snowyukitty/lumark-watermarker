@@ -43,8 +43,7 @@ your images to the app cache directory
 - `thumbnails/` — ≤320 px thumbnails;
 - `previews/` — ≤2000 px preview JPGs;
 - `live-previews/` — legacy rendered previews;
-- `preset-previews/` — preset chips rendered on a synthetic gradient
-  sample (no user image content).
+- `preset-previews/` — legacy preset samples without user image content.
 
 Cache files are keyed by path + size + modification time. They are
 derivatives of images you explicitly opened.

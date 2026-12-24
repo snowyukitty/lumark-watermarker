@@ -22,23 +22,14 @@ exclusion window past 2048, which is why the previous 1993 stopped
 working on some boxes). If 19993 is also reserved on yours, see
 README → dev setup for the workaround.
 
-**Fonts** — Inter Variable (Latin) is embedded at compile time. The
-TC subset of Noto Sans TC is **bundled** in
-`src-tauri/resources/fonts/NotoSansTC-Regular.otf` under the SIL
-Open Font License v1.1; the engine loads it at runtime and uses it
-for any watermark text containing non-ASCII characters. One optional
-runtime drop-in is also supported:
+**Fonts** are built in: Inter for Latin text, and Noto Sans with two
+supplements for Traditional Chinese, Simplified Chinese and Japanese.
+Korean and emoji are not covered. Lumark names any character it cannot
+draw and does not export until you replace it. For the optional heavier
+Inter Bold, see `src-tauri/resources/fonts/README.md`.
 
-| File | Where to put it | What you gain |
-|---|---|---|
-| `Inter-Bold.ttf` | `src-tauri/resources/fonts/` | Optional true bold for both native export and WASM preview. Without it, both paths use the same synthetic-bold approximation (2-pass +1-px offset over Inter Regular). |
-
-You can also replace `NotoSansTC-Regular.otf` with a different CJK
-font (same filename); the engine also looks for
-`NotoSansTC-Regular.ttf` and `NotoSansCJKtc-Regular.otf` as fallback
-filenames in that folder. Drop the file, restart `pnpm tauri dev` so
-the Rust side reloads, done. See
-`src-tauri/resources/fonts/README.md` for download links.
+**The first screen** asks for your mark and shows it on a bright, a dark
+and a busy sample as you type. Press Enter to choose your pictures.
 
 ---
 
@@ -65,19 +56,30 @@ during export.
 
 ## 3. Configure the visible watermark
 
-The right-hand inspector has three sections:
+The controls are in the right-hand inspector.
 
 ### Text
 Type the visible mark. Multi-line is supported (press Enter). The text
 you see here is what gets rendered on every image in the batch. Token
 substitution from presets fills this field automatically — see §5.
 
+### Look
+
+Five complete styles, shown on the selected picture: **Signature**,
+**Quiet**, **Centered**, **Pattern** and **Red stamp**. A look sets size,
+color, position and pattern together and keeps your text. Change any
+setting afterwards and it becomes your own style.
+
 ### Style
+
+**Light or dark, automatically** picks the ink that reads best where the
+mark sits, separately for each picture, and adds a soft edge only where
+the background is busy. Turn it off to choose a color and an outline.
 
 | Slider | What it controls |
 |---|---|
 | **Font size** | Logical size — interpreted as "px at a 1000-px-short-edge image" and scaled to your actual image. A 32 on a 1000-px image renders 32 px; on a 2000-px image it renders 64 px. Same logical size = same visual proportion on every photo. |
-| **Color** | Hex `#RRGGBB`. Click the swatch for a colour picker or type the hex. |
+| **Color** | Shown when automatic ink is off. Hex `#RRGGBB`. Click the swatch for a colour picker or type the hex. |
 | **Opacity** | 0–100 %. Applied exactly — no shadow pass, no double-draw, no compound alpha. |
 | **Rotation** | Degrees. Honoured in both the live preview and the export. |
 
@@ -85,15 +87,15 @@ substitution from presets fills this field automatically — see §5.
 
 | Control | What it controls |
 |---|---|
-| **Position** | 9-grid (top-left … bottom-right). Same proportional model as ImageMagick `-gravity` and Lightroom's anchor. |
+| **Position** | 9-grid (top-left … bottom-right), or drag the mark on the picture. Same proportional model as ImageMagick `-gravity` and Lightroom's anchor. |
+| **Tile / repeat** | Repeats the mark across the picture. Spacing is the clear gap between marks. |
 | **Margin** | Distance from the edge in the same scaled units as font size — 24 means "24 px at the 1000-px reference". |
 
-### Hidden mark (Beta)
+### Hidden mark
 
-Bottom of the inspector. Configuration-only in v0.1 — typing here
-stores `hiddenMarkText` separately from the visible text, but **no
-embed happens** until Milestone C ships. If you turn this on the
-Output page warns that the hidden text isn't embedded yet.
+Separate from the visible text. When it is on, Lumark writes the hidden
+text into the pixels and exports PNG, because lossy formats destroy it.
+The same panel reads a hidden mark back out of a file.
 
 ---
 
@@ -124,35 +126,28 @@ Open it from the sidebar.
 
 The fields at the top (Purpose / Platform / Name / Handle / Date) are
 your **local** token store. Type once, reuse across presets. The date
-field auto-fills to today.
+field always starts at today.
 
 ### Built-in presets
 
 Five categories ship:
 
-- **Verification** — ID Verification, Platform Only, Contract Review,
-  Bank Account Opening, Visa Application. These render large,
-  high-opacity, centre-positioned warnings. The built-in templates
-  ship with Traditional-Chinese defaults aimed at ID/verification
-  submissions — e.g. `僅供 {purpose} 使用` ("For {purpose} use only")
-  and `合約審閱用 — 禁止轉載` ("For contract review — no
-  redistribution"). Edit the template text for any language you need.
-- **Protection** — Portfolio Protection: `© {name} {date}`.
-- **Social** — Social Post: `{handle}`.
+- **Verification** — ID verification, one platform only, contract review,
+  bank account opening, visa application. Large, centered warnings.
+- **Protection** — Portfolio: `© {name}`.
+- **Social** — Social post: `{handle}`.
 
-Each preset row shows a small **rendered preview chip** of the
-watermark on a generic gradient sample, plus a chevron that expands
-to show the rendered Visible and Hidden previews using your current
-token values. Empty tokens appear as `{purpose}` literals so you can
-spot what's missing before applying. The preview chip uses the same
-Rust render path the real export uses, so what you see is what you
-get on a 1000-px-short-edge image. Preview JPGs are cached under
-`$APPCACHE/com.lumark.desktop/preset-previews/`; editing tokens
-re-renders affected presets after a short debounce.
+Their wording follows the interface language.
+
+Each row shows a sample of the mark, drawn enlarged by the same engine
+that exports, with an example word for every token you have not filled
+in. The chevron shows the full visible and hidden text, where empty
+tokens stay as `{purpose}`.
 
 ### Applying a preset
 
-Click **Apply** on the row. Lumark fills:
+Click **Apply** on the row. While a token in the visible text is empty,
+the button says which one and takes you to its field. Lumark fills:
 
 - `visibleMarkText` from the preset's `visibleTemplate`
 - `hiddenMarkText` from the preset's `hiddenTemplate`
@@ -164,9 +159,8 @@ to the Workspace sidebar item to see them applied to the preview.
 
 ### Custom presets
 
-There's a `savePreset` / `loadPresets` helper in `src/lib/tauri.ts`
-backed by `localStorage`. v0.1 doesn't expose a UI to create custom
-presets — they exist as a stub for a future "Save as preset" button.
+Save the current text and style as a preset at the bottom of the Presets
+page. Custom presets stay on this device until you delete them.
 
 ---
 
@@ -178,7 +172,7 @@ Sidebar → **Output**.
 |---|---|
 | **Destination** | Click **Choose** to pick a folder. After you've picked one, the **↗** button next to it reveals the folder in your OS file manager. |
 | **Format** | PNG (lossless), JPG (quality slider 1–100), WebP (lossless-only in v0.1 — the quality slider is disabled). |
-| **Filename** | Four rules: `{original}_lumark`, `{original}_{date}`, `{prefix}_{original}`, `{original}_{suffix}`. The Example chip shows what your selected rule produces for a sample file. Lumark never overwrites your source — if a filename collision would happen, an `_lumark` suffix is appended defensively. |
+| **Filename** | Four rules: `{original}_lumark`, `{original}_{date}`, `{prefix}_{original}`, `{original}_{suffix}`. The Example chip shows what your selected rule produces for a sample file. Lumark never overwrites your source, and two pictures with the same name in one batch get different file names. |
 | **Metadata** | EXIF preservation is disabled in v0.1; the toggle is honest about it. |
 
 The bottom card shows a live "Ready when…" summary with the queued
@@ -195,7 +189,7 @@ Three places to start an export:
 1. **Big Export button on the Output page** — when eligibility passes.
 2. **Export button in the bottom action bar** — only visible in the
    editor; reflects the same eligibility.
-3. (No CLI yet.)
+3. **The `lumark` command line tool** (`crates/cli`).
 
 While exporting:
 
@@ -217,10 +211,6 @@ success with the written path; ⚠ with the error message for failures)
 and an **Open folder** button that reveals the destination in the OS
 file manager.
 
-Hidden-mark text, if any, is **not** embedded — the export warns
-about this in a note above the summary card. Embedding lands with
-Milestone C.
-
 ---
 
 ## 8. Settings
@@ -233,7 +223,6 @@ Sidebar → **Settings**. Persisted across restarts in `localStorage`.
 | **Language** | English / 日本語 / 繁體中文 / 简体中文. Auto-detected from your OS on first launch. |
 | **Default output format** | What the Output page starts on for new sessions. |
 | **Local-first** | Read-only summary — Lumark never uploads, never logins, never adds telemetry. |
-| **Experimental** | Invisible watermark processing toggle — disabled until Milestone C. |
 | **Reset preferences** | Clears theme, language, output folder, watermark config, tokens, and recent files back to defaults. Asks for confirmation first. |
 
 ---
@@ -252,6 +241,12 @@ Sidebar → **Settings**. Persisted across restarts in `localStorage`.
 
 Shortcuts are ignored while typing in fields or changing form controls.
 
+| Where the focus is | Keys |
+|---|---|
+| Image strip | `Up` / `Down` / `Home` / `End` select, `Delete` removes from the list |
+| Looks, position grid | Arrow keys choose |
+| Picture | Arrow keys move the mark, with `Shift` for larger steps |
+
 ---
 
 ## 10. Troubleshooting
@@ -268,25 +263,9 @@ Look at the `pnpm tauri dev` terminal for `[lumark]` log lines.
 - **`OK: wrote …` but no file** → antivirus / shadowing. Try a
   different destination folder (Desktop usually works).
 
-### "Exported text weight looks different"
-By default both the WASM preview and native export use the same
-synthetic-bold fallback, so the weight should match. If you add the
-optional `Inter-Bold.ttf` drop-in and restart Lumark, native export
-loads it directly and the preview receives the same validated bytes
-during WASM startup. Both paths then use true Inter Bold together.
-
-### "Exported CJK text is missing / shows tofu"
-The bundled `NotoSansTC-Regular.otf` is missing from
-`src-tauri/resources/fonts/` (or has been replaced with an
-unreadable file). The engine should refuse to export with a clear
-error message in this case — if you're seeing tofu boxes instead,
-that's a bug worth reporting.
-
-### "Preset preview chip says 'Preview unavailable'"
-Either the substituted text is empty (fill in the required token
-above), or the engine couldn't render the preview — usually because
-the bundled CJK font is missing or unreadable. The error text in the
-chip tooltip (hover) carries the specific reason.
+### "Lumark has no letters for …"
+No built-in font can draw these characters. Replace or remove them. The
+exported file never contains empty boxes.
 
 ### "Lumark forgot my output folder after I quit"
 Possible causes:
@@ -312,13 +291,10 @@ delete that file from the cache directory and reload.
 
 Honest list — these are roadmap items, not features:
 
-- ❌ Real invisible watermark embed/extract (Milestone C).
-- ❌ EXIF preservation (planned post-B).
-- ❌ Image / logo watermark (text only).
-- ❌ Tile / diagonal repeat mode (single-position only).
-- ❌ Drag-to-position in the canvas (use the 9-grid + margin).
-- ❌ Save / load custom watermark profiles as JSON files.
-- ❌ Command-line interface.
+- ❌ EXIF preservation. Exports carry no EXIF data. The colour profile is
+  kept in PNG, JPG and WebP.
+- ❌ Korean text and emoji in marks.
+- ❌ A choice of font.
 - ❌ Signed builds / notarized releases.
 
 See `docs/ux-review-and-roadmap.md` for the prioritized list and
@@ -330,7 +306,7 @@ rough effort estimates.
 
 | What | Path |
 |---|---|
-| App cache (thumbnails, previews, preset-previews) | Windows `%LOCALAPPDATA%\com.lumark.desktop\` / macOS `~/Library/Caches/com.lumark.desktop/` / Linux `~/.cache/com.lumark.desktop/` |
+| App cache (thumbnails, previews) | Windows `%LOCALAPPDATA%\com.lumark.desktop\` / macOS `~/Library/Caches/com.lumark.desktop/` / Linux `~/.cache/com.lumark.desktop/` |
 | Persisted settings + recent files | The Tauri webview's `localStorage` (per-app, per-user) |
 | Optional fonts | `src-tauri/resources/fonts/` |
 | Engineering docs | `docs/` |

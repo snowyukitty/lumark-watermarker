@@ -7,6 +7,33 @@ versions may change behaviour without deprecation cycles.
 
 ## Unreleased (since v0.1.0-rc3)
 
+Marks that read, and a first run that shows them:
+
+- **First screen** asks for your mark and shows it on a bright, a dark
+  and a busy picture as you type.
+- **Looks**: Signature, Quiet, Centered, Pattern and Red stamp, shown on
+  your own picture. New installs start with Signature.
+- **Automatic ink** picks light or dark for each picture in a batch.
+  Saved settings and profiles keep the colour they had.
+- **Better lettering**: real semi-bold Inter, clean outlines at any
+  width, no dark fringe on rotated text, and patterns whose spacing is
+  the visible gap between marks. Existing marks look slightly different.
+- **Fixed**: Japanese and Simplified Chinese characters drawn as empty
+  boxes; portrait photos marked and exported sideways; two pictures with
+  the same name overwriting each other's export; ICC colour profiles
+  dropped; custom presets and logo position lost on restart; the date
+  token staying on an earlier day; unfilled `{tokens}` exported as text.
+- **Changed**: text with a character no bundled font can draw (Korean,
+  emoji) is refused, and the characters are named.
+- **Presets** follow the interface language, show a readable sample and
+  lead to the token that still needs a value.
+- **Keyboard**: arrow keys move through the image strip, looks, position
+  grid and the mark on the canvas; Delete removes an image.
+- **Faster**: batches and imports use several cores.
+- **Checks**: `pnpm check:parity` proves that preview and export draw
+  identical bytes; `pnpm test` covers the main flow.
+
+
 The v0.1 closing series, on branch `ui-v3-product-flow`:
 
 - **Image / logo overlay watermark** with scale, opacity, position,

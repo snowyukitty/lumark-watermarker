@@ -58,8 +58,14 @@ Read `docs/wysiwyg-contract.md` before you touch `PreviewCanvas.tsx` or `crates/
   `$APPDATA/**` and `$APPLOCALDATA/**`. Never pass an arbitrary user path to
   `convertFileSrc`.
 - `export.rs` uses `std::fs` and stays out of the WASM build.
-- Inter Variable is embedded and Noto Sans TC is bundled. Inter Bold is an optional file the
-  user can add; without it, bold is synthesized.
+- Marks draw from fonts embedded in the engine: Inter Variable at weight 600, Noto Sans TC, and
+  two supplements with the Japanese and Simplified Chinese characters that Noto Sans TC lacks
+  (`scripts/build-cjk-supplement.py`). Inter Bold is an optional file the user can add.
+- `ink: "auto"` picks light or dark per picture from a `ToneMap`. Native code computes the map
+  from the original file and the preview receives it, so both make the same choice. Do not
+  compute it again in the webview.
+- Settings saved before a field existed must keep their look: `ink` defaults to `fixed` when it
+  is missing, while new installs start with `auto`.
 - The dev port, 19993, is set in both `vite.config.ts` and `src-tauri/tauri.conf.json`. Keep
   them equal.
 
@@ -79,7 +85,9 @@ The first WASM build needs `rustup target add wasm32-unknown-unknown` and
 Before merging:
 
 ```powershell
-pnpm wasm:build
+pnpm wasm:build              # commit the result if the engine changed
+pnpm check:parity            # preview and export draw identical bytes
+pnpm test                    # frontend
 pnpm build
 cargo test --workspace
 pnpm check:ui-overflow
