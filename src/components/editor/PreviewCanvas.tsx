@@ -13,6 +13,7 @@ import type { WatermarkBbox } from "../../lib/wasmEngine";
 import { loadPixels, paintMarks } from "../../lib/pixels";
 import type { Pixels } from "../../lib/pixels";
 import { formatFileSize } from "../../lib/utils";
+import { describeError } from "../../lib/errors";
 import { useT } from "../../lib/i18n";
 import { ImageOff, ImageIcon, TriangleAlert } from "lucide-react";
 
@@ -89,6 +90,9 @@ const NUDGE_LARGE = 0.03;
 
 const UNDO_MAX = 8;
 
+/** The mark's center stays on the picture, so it cannot get lost. */
+const inside = (value: number) => Math.min(1, Math.max(0, value));
+
 export const PreviewCanvas: React.FC = () => {
   const selectedPath = useLumarkStore((s) => s.selectedImagePath);
   const images = useLumarkStore((s) => s.images);
@@ -116,6 +120,7 @@ export const PreviewCanvas: React.FC = () => {
     [hasOverride, selectedPath, setGlobalConfig, setImageOverride]
   );
   const t = useT();
+  const language = useLumarkStore((s) => s.settings.language);
 
   const canvasPipetteTarget = useLumarkStore((s) => s.canvasPipetteTarget);
   const setCanvasPipetteTarget = useLumarkStore((s) => s.setCanvasPipetteTarget);
@@ -253,8 +258,9 @@ export const PreviewCanvas: React.FC = () => {
       if (!canvas) return;
       const rect = canvas.getBoundingClientRect();
       if (rect.width === 0 || rect.height === 0) return;
-      const rawX = (clientX - rect.left) / rect.width;
-      const rawY = (clientY - rect.top) / rect.height;
+      // The pointer may leave the picture, the mark's center may not.
+      const rawX = inside((clientX - rect.left) / rect.width);
+      const rawY = inside((clientY - rect.top) / rect.height);
       const sx = snapToGuides(rawX);
       const sy = snapToGuides(rawY);
       activeGuidesRef.current = {
@@ -387,8 +393,6 @@ export const PreviewCanvas: React.FC = () => {
             y: (box!.y + box!.h / 2) / renderBuffer!.height,
           };
       pushUndo();
-      // Its center stays on the picture, so it cannot get lost outside.
-      const inside = (value: number) => Math.min(1, Math.max(0, value));
       setConfig({
         position: { custom: { x: inside(from.x + move[0]), y: inside(from.y + move[1]) } },
       });
@@ -565,34 +569,41 @@ export const PreviewCanvas: React.FC = () => {
     );
   }
 
-  const errorDetail = renderError ?? loadError;
-  const showError = errorDetail !== null;
+  const showError = renderError !== null || loadError !== null;
 
   return (
     <div className="region-canvas relative flex min-w-0 flex-1 flex-col overflow-hidden">
       <div className="flex min-h-0 flex-1 flex-col px-8 pt-8 pb-4">
       <div className="flex min-h-0 flex-1 items-center justify-center [container-type:size]">
-        {showError ? (
-          <div className="flex max-w-[420px] flex-col items-center gap-3 rounded-[var(--r-5)] border border-[hsl(var(--color-hairline))] bg-[hsl(var(--color-surface))] px-6 py-7 text-center shadow-[var(--depth-2)]">
+        {showError && (
+          <div role="alert" className="flex max-w-[420px] flex-col items-center gap-3 rounded-[var(--r-5)] border border-[hsl(var(--color-hairline))] bg-[hsl(var(--color-surface))] px-6 py-7 text-center shadow-[var(--depth-2)]">
             <div className="flex h-10 w-10 items-center justify-center rounded-[var(--r-4)] bg-[hsl(var(--color-surface-2))] text-[hsl(var(--color-text-3))]">
               <ImageOff size={18} strokeWidth={1.6} />
             </div>
             <div className="flex flex-col gap-1">
               <p className="t-h3">{t("preview.unavailableTitle")}</p>
               <p className="t-meta text-[12px] leading-[1.55]">
-                {t("preview.unavailableBody")}
+                {/* A render error comes from the settings and stops the
+                    export as well; a load error does not. */}
+                {renderError === null
+                  ? t("preview.unavailableBody")
+                  : describeError(language, renderError)}
               </p>
-              {errorDetail && (
+              {renderError === null && (
                 <p className="t-mono mt-1 text-[10.5px] leading-[1.5] text-[hsl(var(--color-text-3))]">
-                  {errorDetail}
+                  {loadError}
                 </p>
               )}
             </div>
           </div>
-        ) : renderBuffer ? (
+        )}
+        {renderBuffer ? (
           // The box has exactly the picture's proportions, so pointer
-          // positions map to picture positions with no empty bands.
+          // positions map to picture positions with no empty bands. It
+          // stays mounted during a render error, so that the next change
+          // can be painted and clears the error.
           <div
+            hidden={showError}
             className="checkerboard relative overflow-hidden rounded-[var(--r-4)] shadow-[0_8px_30px_hsl(0_0%_0%/0.12),0_2px_8px_hsl(0_0%_0%/0.08)] anim-canvas-fade focus-within:[box-shadow:var(--ring-focus)]"
             style={{
               aspectRatio: `${renderBuffer.width} / ${renderBuffer.height}`,
@@ -625,7 +636,7 @@ export const PreviewCanvas: React.FC = () => {
               className="pointer-events-none absolute inset-0 block h-full w-full"
             />
           </div>
-        ) : (
+        ) : showError ? null : (
           // First-time setup: WASM engine still booting and/or
           // the source preview is decoding. Subtle skeleton so
           // the canvas area doesn't look empty; the user sees

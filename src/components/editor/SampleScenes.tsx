@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef } from "react";
 import { useT } from "../../lib/i18n";
-import { legibleSample, paintMarks } from "../../lib/pixels";
+import { paintSample } from "../../lib/paintSample";
 import { SCENE_IDS, paintScene } from "../../lib/sampleScenes";
 import type { VisibleWatermarkConfig } from "../../lib/types";
 import { useEngineReady } from "../../lib/wasmEngine";
@@ -23,7 +23,7 @@ export const SampleScenes: React.FC<{ config: VisibleWatermarkConfig }> = ({ con
       const canvases = listRef.current?.querySelectorAll("canvas") ?? [];
       const shown = { ...config, visibleMarkText: text };
       scenes.forEach((pixels, i) =>
-        paintMarks(canvases[i], pixels, legibleSample(shown, pixels, SAMPLE_SCALE), null)
+        paintSample(canvases[i], pixels, shown, SAMPLE_SCALE)
       );
     });
     return () => cancelAnimationFrame(frame);

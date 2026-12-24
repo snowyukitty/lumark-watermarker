@@ -50,6 +50,7 @@ export const WatermarkedThumb: React.FC<Props> = ({ image, iconSize = 14 }) => {
         const config = { ...globalConfig, ...override };
         paintMarks(canvasRef.current, pixels, config, imageWmConfig, toneMap);
         setPainted(true);
+        setFailed(false);
       } catch {
         if (!cancelled) setFailed(true);
       }
@@ -60,17 +61,15 @@ export const WatermarkedThumb: React.FC<Props> = ({ image, iconSize = 14 }) => {
     };
   }, [thumbnailPath, toneMap, globalConfig, override, imageWmConfig, logoRevision, engineReady]);
 
-  if (!thumbnailPath || failed) {
-    return (
-      <div className="flex h-full w-full items-center justify-center bg-[hsl(var(--color-surface-3))] text-[hsl(var(--color-text-4))]">
-        <ImageOff size={iconSize} strokeWidth={1.6} />
-      </div>
-    );
-  }
-
+  // The canvas stays, so that the next change can paint it again.
   return (
     <>
-      {!painted && (
+      {(!thumbnailPath || failed) && (
+        <div className="flex h-full w-full items-center justify-center bg-[hsl(var(--color-surface-3))] text-[hsl(var(--color-text-4))]">
+          <ImageOff size={iconSize} strokeWidth={1.6} />
+        </div>
+      )}
+      {thumbnailPath && !painted && !failed && (
         <img
           src={convertFileSrc(thumbnailPath)}
           alt=""
@@ -80,7 +79,12 @@ export const WatermarkedThumb: React.FC<Props> = ({ image, iconSize = 14 }) => {
           onError={() => setFailed(true)}
         />
       )}
-      <canvas ref={canvasRef} className="block h-full w-full object-contain" aria-hidden />
+      <canvas
+        ref={canvasRef}
+        hidden={failed}
+        className="block h-full w-full object-contain"
+        aria-hidden
+      />
     </>
   );
 };

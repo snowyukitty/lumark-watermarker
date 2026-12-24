@@ -12,6 +12,12 @@ function basename(p: string): string {
   return idx >= 0 ? p.slice(idx + 1) : p;
 }
 
+/** Imports can overlap, and a large one may finish after a later small
+ *  one. For each picture this remembers the latest import that was
+ *  used, so an earlier one cannot bring back an outdated preview. */
+const usedImports = new Map<string, number>();
+let importCount = 0;
+
 export function useImageImport(enableDrop = false) {
   const addImages = useLumarkStore((s) => s.addImages);
   const setDragging = useLumarkStore((s) => s.setDragging);
@@ -25,10 +31,13 @@ export function useImageImport(enableDrop = false) {
   const importPaths = useCallback(
     async (paths: string[]): Promise<string[]> => {
       if (paths.length === 0) return [];
+      const number = ++importCount;
       setImportProgress({ current: 0, total: paths.length });
       try {
         const { items, skipped } = await loadImages(paths, setImportProgress);
-        addImages(items);
+        const current = items.filter((item) => number > (usedImports.get(item.path) ?? 0));
+        for (const item of current) usedImports.set(item.path, number);
+        addImages(current);
         if (skipped.length > 0) {
           const name = basename(skipped[0].path);
           pushToast({

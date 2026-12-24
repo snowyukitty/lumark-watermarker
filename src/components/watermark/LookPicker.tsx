@@ -3,7 +3,7 @@ import { cn } from "../../lib/utils";
 import { useT } from "../../lib/i18n";
 import { LOOKS, matchingLook } from "../../lib/looks";
 import type { MarkStyle } from "../../lib/looks";
-import { legibleSample, paintMarks } from "../../lib/pixels";
+import { paintSample } from "../../lib/paintSample";
 import type { Pixels } from "../../lib/pixels";
 import { rovingIndex } from "../../lib/roving";
 import { useEngineReady } from "../../lib/wasmEngine";
@@ -50,8 +50,8 @@ export const LookPicker: React.FC<Props> = ({ image, config, onChoose }) => {
     const timer = setTimeout(() => {
       const canvases = groupRef.current?.querySelectorAll("canvas") ?? [];
       LOOKS.forEach((look, i) => {
-        const sample = legibleSample({ ...look.style, visibleMarkText: text }, pixels, SAMPLE_SCALE);
-        paintMarks(canvases[i], pixels, sample, null, toneMap);
+        const config = { ...look.style, visibleMarkText: text };
+        paintSample(canvases[i], pixels, config, SAMPLE_SCALE, toneMap);
       });
     }, DEBOUNCE_MS);
     return () => clearTimeout(timer);

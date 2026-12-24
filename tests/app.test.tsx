@@ -1,9 +1,10 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 
 const files = ["snow.jpg", "night.jpg", "forest.jpg"].map((name) => `C:\\Pictures\\${name}`);
 const invoke = vi.hoisted(() => vi.fn());
+const drop = vi.hoisted(() => ({ listener: (_: { payload: unknown }) => {} }));
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke,
@@ -13,7 +14,12 @@ vi.mock("@tauri-apps/api/core", () => ({
   },
 }));
 vi.mock("@tauri-apps/api/webview", () => ({
-  getCurrentWebview: () => ({ onDragDropEvent: async () => () => {} }),
+  getCurrentWebview: () => ({
+    onDragDropEvent: async (listener: typeof drop.listener) => {
+      drop.listener = listener;
+      return () => {};
+    },
+  }),
 }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({
   open: async ({ directory }: { directory?: boolean }) => (directory ? "C:\\Out" : files),
@@ -135,6 +141,75 @@ it("previews each image with its own style and tone map", async () => {
   await user.click(screen.getByTitle("forest.jpg"));
   await waitFor(() => expect([...last()[4]!]).toEqual(toneMap(2)));
   expect(last()[2]).toMatchObject({ ink: "auto" });
+});
+
+it("recovers when a text that was too large gets shorter", async () => {
+  const user = await open();
+  const { paintMarks } = await import("../src/lib/pixels");
+  vi.mocked(paintMarks).mockImplementation((_canvas, _pixels, config) => {
+    if (config.visibleMarkText.length > 5) throw "The text is too long for this size.";
+  });
+  try {
+    await user.type(screen.getByLabelText("Your mark"), "Too long{Enter}");
+    expect((await screen.findByRole("alert")).textContent).toContain("Shorten it");
+    expect(screen.queryByRole("application")).toBeNull();
+    await waitFor(() =>
+      expect(screen.getByTitle("snow.jpg").querySelector("canvas")!.hidden).toBe(true)
+    );
+
+    const text = screen.getByRole("textbox", { name: "Text" });
+    await user.clear(text);
+    await user.type(text, "Mine");
+    expect(await screen.findByRole("application")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    // The thumbnails come back too.
+    const thumb = screen.getByTitle("snow.jpg").querySelector("canvas")!;
+    await waitFor(() => expect(thumb.hidden).toBe(false));
+  } finally {
+    vi.mocked(paintMarks).mockReset();
+  }
+});
+
+it("ignores an earlier import that finishes after a later one", async () => {
+  const user = await open();
+  const { useLumarkStore } = await import("../src/lib/store");
+  await user.type(screen.getByLabelText("Your mark"), "Mine{Enter}");
+  await screen.findByTitle("night.jpg");
+
+  const finish: ((preview: string) => void)[] = [];
+  invoke.mockImplementation(
+    (_command: string, args: { paths: string[] }) =>
+      new Promise((resolve) => {
+        const [path] = args.paths;
+        finish.push((previewPath) =>
+          resolve({ items: [{ path, name: "night.jpg", previewPath, toneMap: [] }], skipped: [] })
+        );
+      })
+  );
+  const again = { payload: { type: "drop", paths: [files[1]] } };
+  act(() => {
+    drop.listener(again);
+    drop.listener(again);
+  });
+  await waitFor(() => expect(finish).toHaveLength(2));
+  await act(async () => finish[1]("new"));
+  await act(async () => finish[0]("old"));
+  const night = useLumarkStore.getState().images.find((image) => image.path === files[1]);
+  expect(night?.previewPath).toBe("new");
+});
+
+it("keeps the center of a dragged mark on the picture", async () => {
+  const user = await open();
+  const { useLumarkStore } = await import("../src/lib/store");
+  await user.type(screen.getByLabelText("Your mark"), "Mine{Enter}");
+  const canvas = await screen.findByRole("application");
+  canvas.getBoundingClientRect = () => new DOMRect(0, 0, 300, 200);
+  canvas.setPointerCapture = () => {};
+  canvas.hasPointerCapture = () => false;
+  fireEvent.pointerDown(canvas, { button: 0, clientX: 150, clientY: 100 });
+  fireEvent.pointerMove(canvas, { clientX: 900, clientY: -500 });
+  fireEvent.pointerUp(canvas);
+  expect(useLumarkStore.getState().visibleConfig.position).toEqual({ custom: { x: 1, y: 0 } });
 });
 
 it("says why a text cannot be exported", async () => {

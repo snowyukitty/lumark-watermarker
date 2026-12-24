@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef } from "react";
 import { useT } from "../../lib/i18n";
-import { legibleSample, paintMarks } from "../../lib/pixels";
+import { paintSample } from "../../lib/paintSample";
 import type { Pixels } from "../../lib/pixels";
 import { presetStyle } from "../../lib/presets";
 import { paintScene } from "../../lib/sampleScenes";
@@ -35,7 +35,7 @@ export const PresetSample: React.FC<{ preset: WatermarkPreset; tokenValues: Toke
       const canvas = canvasRef.current;
       if (!canvas) return;
       scene ??= paintScene("bright");
-      paintMarks(canvas, scene, legibleSample(config, scene, SAMPLE_SCALE), null);
+      paintSample(canvas, scene, config, SAMPLE_SCALE);
     });
     return () => cancelAnimationFrame(frame);
   }, [engineReady, config]);
