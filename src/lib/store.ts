@@ -33,7 +33,7 @@ import type {
 } from "./types";
 import type { BatchProgress, LoadProgress } from "./tauri";
 import { loadCustomPresets, saveCustomPresets } from "./tauri";
-import { LOOKS } from "./looks";
+import { LOOKS, legacyTileGap } from "./looks";
 import { getDefaultTokenValues } from "./tokens";
 
 /** localStorage key. Bump when the persisted shape changes incompatibly.
@@ -141,6 +141,8 @@ function asPosition(value: unknown, fallback: WatermarkPosition): WatermarkPosit
 export function sanitizeVisibleConfig(value: unknown): VisibleWatermarkConfig {
   const raw = isRecord(value) ? value : {};
   const rawTile = isRecord(raw.tile) ? raw.tile : {};
+  const spacing = asNumber(rawTile.spacing, defaultVisibleConfig.tile.spacing);
+  const legacy = isRecord(value) && !("ink" in raw);
   return {
     visibleMarkText: asString(raw.visibleMarkText, defaultVisibleConfig.visibleMarkText),
     fontSize: asNumber(raw.fontSize, defaultVisibleConfig.fontSize),
@@ -156,7 +158,7 @@ export function sanitizeVisibleConfig(value: unknown): VisibleWatermarkConfig {
     strokeOpacity: asNumber(raw.strokeOpacity, defaultVisibleConfig.strokeOpacity),
     tile: {
       enabled: asBoolean(rawTile.enabled, defaultVisibleConfig.tile.enabled),
-      spacing: asNumber(rawTile.spacing, defaultVisibleConfig.tile.spacing),
+      spacing: legacy && "spacing" in rawTile ? legacyTileGap(spacing) : spacing,
     },
   };
 }
@@ -433,9 +435,14 @@ export const useLumarkStore = create<LumarkStore>()(
 
       addImages: (items) =>
         set((state) => {
+          // A picture opened again may have been edited since. Take its
+          // new preview and tone map, or the preview would show the old
+          // picture while export reads the new one.
+          const loaded = new Map(items.map((item) => [item.path, item]));
+          const known = state.images.map((img) => loaded.get(img.path) ?? img);
           const existingPaths = new Set(state.images.map((img) => img.path));
           const newItems = items.filter((item) => !existingPaths.has(item.path));
-          const merged = [...state.images, ...newItems];
+          const merged = [...known, ...newItems];
 
           // Bump newly-added paths to the head of the recent list (most
           // recent first), capped at MAX_RECENT.

@@ -4,7 +4,7 @@
    preset reads naturally in the language the user works in.
    ============================================================ */
 import { translate } from "./i18n";
-import { LOOKS } from "./looks";
+import { LOOKS, legacyTileGap } from "./looks";
 import type { LookId, MarkStyle } from "./looks";
 import type { LanguageCode, PresetCategory, WatermarkPreset } from "./types";
 
@@ -90,5 +90,9 @@ export function builtInPresets(language: LanguageCode): WatermarkPreset[] {
 /** The complete style of a preset. A preset saved before automatic ink
  *  existed keeps the fixed colour it was saved with. */
 export function presetStyle(preset: WatermarkPreset): MarkStyle {
-  return { ...look("signature"), ink: "fixed", ...preset.configOverrides };
+  const saved = preset.configOverrides ?? {};
+  const style = { ...look("signature"), ink: "fixed" as const, ...saved };
+  if (saved.tile && !("ink" in saved))
+    style.tile = { ...saved.tile, spacing: legacyTileGap(saved.tile.spacing) };
+  return style;
 }

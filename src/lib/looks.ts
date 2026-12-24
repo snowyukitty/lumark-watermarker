@@ -78,3 +78,19 @@ export function matchingLook(config: VisibleWatermarkConfig): LookId | null {
   const { visibleMarkText: _, ...style } = config;
   return LOOKS.find((look) => sameValue(look.style, style))?.id ?? null;
 }
+
+/** Whether these settings can leave anything visible on a picture. */
+export function leavesMark(config: VisibleWatermarkConfig): boolean {
+  const outline = config.ink === "fixed" && config.strokeWidth > 0 && config.strokeOpacity > 0;
+  return config.visibleMarkText.trim() !== "" && (config.opacity > 0 || outline);
+}
+
+/**
+ * Tile spacing from before automatic ink existed. It used to be the
+ * distance from one mark to the next; now it is the gap between them.
+ * Taken over unchanged it would spread a saved pattern thinner. About
+ * half keeps the marks at least as dense as they were.
+ */
+export function legacyTileGap(spacing: number): number {
+  return Math.round(spacing * 0.55);
+}

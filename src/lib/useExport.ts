@@ -6,21 +6,23 @@ import { useCallback, useMemo } from "react";
 import { useLumarkStore } from "./store";
 import { processBatch, revealInOs } from "./tauri";
 import { translate } from "./i18n";
+import { describeError } from "./errors";
+import { leavesMark } from "./looks";
 import { tokensIn } from "./tokens";
 import { undrawableCharacters, useEngineReady } from "./wasmEngine";
-import type { VisibleWatermarkConfig } from "./types";
+import type { ExportConfig, VisibleWatermarkConfig } from "./types";
 
 export type ExportEligibility =
   | { ok: true }
   | { ok: false; reasonKey: string; reasonVars?: Record<string, string> };
 
 export interface ExportPlan {
-  imageCount: number;
-  /** The visible text of every image about to be exported. */
-  markTexts: string[];
+  /** Every image about to be exported, with the visible text it gets.
+   *  The text is empty when the settings would draw nothing. */
+  images: { name: string; markText: string }[];
   logoActive: boolean;
   hiddenMarkActive: boolean;
-  outputDir: string;
+  output: Pick<ExportConfig, "outputDir" | "filenameRule" | "filenameCustom">;
   /** Characters of a text the engine cannot draw. */
   undrawable: (text: string) => string;
 }
@@ -28,10 +30,21 @@ export interface ExportPlan {
 /** Pure check: can the user start an export right now, and if not, what
  *  is the first thing to fix? */
 export function checkEligibility(plan: ExportPlan): ExportEligibility {
-  if (plan.imageCount === 0) return { ok: false, reasonKey: "export.needImages" };
-  const texts = [...new Set(plan.markTexts)];
-  if (texts.every((text) => !text.trim()) && !plan.logoActive && !plan.hiddenMarkActive)
-    return { ok: false, reasonKey: "export.needWatermark" };
+  if (plan.images.length === 0) return { ok: false, reasonKey: "export.needImages" };
+  const texts = [...new Set(plan.images.map((image) => image.markText))];
+  if (!plan.logoActive && !plan.hiddenMarkActive) {
+    // One picture without a mark is as bad as all of them: it would go
+    // out unprotected in a batch that looks complete.
+    const unmarked = plan.images.filter((image) => !image.markText.trim());
+    if (unmarked.length === plan.images.length)
+      return { ok: false, reasonKey: "export.needWatermark" };
+    if (unmarked.length > 0)
+      return {
+        ok: false,
+        reasonKey: "export.unmarkedImage",
+        reasonVars: { name: unmarked[0].name },
+      };
+  }
   // Never bake "{name}" or an empty box into somebody's pictures.
   const token = texts.flatMap(tokensIn)[0];
   if (token)
@@ -39,7 +52,11 @@ export function checkEligibility(plan: ExportPlan): ExportEligibility {
   const characters = texts.map(plan.undrawable).find(Boolean);
   if (characters)
     return { ok: false, reasonKey: "export.cannotDraw", reasonVars: { characters } };
-  if (!plan.outputDir.trim())
+  const { outputDir, filenameRule, filenameCustom } = plan.output;
+  const usesCustomName = filenameRule === "prefix_original" || filenameRule === "original_suffix";
+  if (usesCustomName && /[/\\:*?"<>|\p{Cc}]/u.test(filenameCustom.trim()))
+    return { ok: false, reasonKey: "export.badFilename" };
+  if (!outputDir.trim())
     return { ok: false, reasonKey: "export.needFolder" };
   return { ok: true };
 }
@@ -83,21 +100,24 @@ export function useExport() {
     [allImages, selectedPaths]
   );
 
-  const activeLogo = imageWatermarkConfig.enabled && logoPath ? logoPath : null;
+  const activeLogo =
+    imageWatermarkConfig.enabled && imageWatermarkConfig.opacity > 0 && logoPath
+      ? logoPath
+      : null;
 
   const eligibility = useMemo(
     () =>
       checkEligibility({
-        imageCount: images.length,
-        markTexts: images.map(
-          (img) => imageOverrides[img.path]?.visibleMarkText ?? visibleConfig.visibleMarkText
-        ),
+        images: images.map((img) => {
+          const config = { ...visibleConfig, ...imageOverrides[img.path] };
+          return { name: img.name, markText: leavesMark(config) ? config.visibleMarkText : "" };
+        }),
         logoActive: activeLogo !== null,
         hiddenMarkActive:
           invisibleConfig.enabled &&
           invisibleConfig.mode === "embed" &&
           !!invisibleConfig.hiddenMarkText.trim(),
-        outputDir: exportConfig.outputDir,
+        output: exportConfig,
         undrawable: undrawableCharacters,
       }),
     // `engineReady` is a real input: undrawableCharacters() needs the engine.
@@ -172,7 +192,7 @@ export function useExport() {
         });
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = describeError(language, err);
       finishExportRun([], msg);
       pushToast({
         kind: "error",

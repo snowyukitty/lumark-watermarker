@@ -37,6 +37,26 @@ it("keeps the color of settings saved before automatic ink existed", async () =>
   });
 });
 
+it("translates the tile spacing of older settings once", async () => {
+  persist({ visibleConfig: { tile: { enabled: true, spacing: 200 } } });
+  const store = await restart();
+  expect(store.getState().visibleConfig.tile).toEqual({ enabled: true, spacing: 110 });
+  store.getState().setVisibleConfig({ opacity: 50 });
+  expect((await restart()).getState().visibleConfig.tile.spacing).toBe(110);
+});
+
+it("takes the new preview of a picture that is opened again", async () => {
+  const store = await restart();
+  const { addImages, setImageOverride } = store.getState();
+  addImages([image("a"), image("b")]);
+  setImageOverride("a", { opacity: 10 });
+  addImages([{ ...image("a"), previewPath: "new.jpg", toneMap: new Uint8Array([9]) }]);
+  const state = store.getState();
+  expect(state.images.map((i) => i.path)).toEqual(["a", "b"]);
+  expect(state.images[0]).toMatchObject({ previewPath: "new.jpg", toneMap: new Uint8Array([9]) });
+  expect(state.imageOverrides.a).toEqual({ opacity: 10 });
+});
+
 it("restores positions and repairs broken ones", async () => {
   persist({
     visibleConfig: { position: { custom: { x: "a", y: 1 } } },

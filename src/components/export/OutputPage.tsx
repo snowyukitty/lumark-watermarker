@@ -7,6 +7,7 @@ import { Slider } from "../ui/Slider";
 import { Input } from "../ui/Input";
 import { Switch } from "../ui/Switch";
 import { Button } from "../ui/Button";
+import { describeError } from "../../lib/errors";
 import { useT } from "../../lib/i18n";
 import { cn, formatFileSize } from "../../lib/utils";
 import type { OutputFormat, FilenameRule } from "../../lib/types";
@@ -59,6 +60,7 @@ export const OutputPage: React.FC = () => {
   const images = useLumarkStore((s) => s.images);
   const clearExportRun = useLumarkStore((s) => s.clearExportRun);
   const t = useT();
+  const language = useLumarkStore((s) => s.settings.language);
 
   const { eligibility, startExport, exportRun } = useExport();
 
@@ -396,8 +398,11 @@ export const OutputPage: React.FC = () => {
                     {r.success ? r.outputPath : r.sourcePath}
                   </span>
                   {!r.success && r.error && (
-                    <span className="shrink-0 text-[hsl(var(--color-danger))]">
-                      · {r.error}
+                    <span
+                      className="shrink-0 text-[hsl(var(--color-danger))]"
+                      title={r.error}
+                    >
+                      · {describeError(language, r.error)}
                     </span>
                   )}
                 </li>

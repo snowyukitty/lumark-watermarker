@@ -31,6 +31,9 @@ vi.mock("../src/lib/pixels", async (importOriginal) => ({
 }));
 HTMLCanvasElement.prototype.getContext = () => null;
 
+/** A different brightness for every picture. */
+const toneMap = (i: number) => [1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 20 + i, 0];
+
 let skipped: { path: string; reason: string }[] = [];
 
 beforeEach(() => {
@@ -39,7 +42,7 @@ beforeEach(() => {
   invoke.mockImplementation(async (command: string, args: Record<string, never>) => {
     if (command === "load_images") {
       const paths = args.paths as string[];
-      const items = paths.map((path) => ({
+      const items = paths.map((path, i) => ({
         path,
         name: path.split("\\").pop(),
         size: 1000,
@@ -48,7 +51,7 @@ beforeEach(() => {
         status: "pending",
         thumbnailPath: `${path}.thumb`,
         previewPath: `${path}.preview`,
-        toneMap: [1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 20, 0],
+        toneMap: toneMap(i),
       }));
       return { items, skipped };
     }
@@ -115,6 +118,25 @@ it("sends images with their own mark in the same batch", async () => {
   });
 });
 
+it("previews each image with its own style and tone map", async () => {
+  const user = await open();
+  const { paintMarks } = await import("../src/lib/pixels");
+  await user.type(screen.getByLabelText("Your mark"), "Mine{Enter}");
+  await user.click(await screen.findByTitle("night.jpg"));
+  await user.click(screen.getByRole("button", { name: "Global" }));
+  await user.click(screen.getByRole("radio", { name: "Red stamp" }));
+
+  const preview = screen.getByRole("application");
+  const last = () =>
+    vi.mocked(paintMarks).mock.calls.filter(([canvas]) => canvas === preview).at(-1)!;
+  await waitFor(() => expect(last()[2]).toMatchObject({ color: "#D92D20", ink: "fixed" }));
+  expect([...last()[4]!]).toEqual(toneMap(1));
+
+  await user.click(screen.getByTitle("forest.jpg"));
+  await waitFor(() => expect([...last()[4]!]).toEqual(toneMap(2)));
+  expect(last()[2]).toMatchObject({ ink: "auto" });
+});
+
 it("says why a text cannot be exported", async () => {
   const user = await open();
   await user.type(screen.getByLabelText("Your mark"), "Mine{Enter}");
@@ -166,8 +188,8 @@ it("never applies a preset with an unfilled token", async () => {
 });
 
 it("reports files that could not be opened", async () => {
-  skipped = [{ path: "C:\\Pictures\\broken.jpg", reason: "Not a supported image" }];
+  skipped = [{ path: "C:\\Pictures\\broken.jpg", reason: "Not a supported image: bad header" }];
   const user = await open();
   await user.click(screen.getByRole("button", { name: "Browse files" }));
-  expect(await screen.findByText(/Could not open broken\.jpg/)).toBeTruthy();
+  expect(await screen.findByText(/Could not open broken\.jpg — Lumark cannot read this/)).toBeTruthy();
 });

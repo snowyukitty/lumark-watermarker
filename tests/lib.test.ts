@@ -1,8 +1,9 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
+import { describeError, NATIVE_ERRORS } from "../src/lib/errors";
 import { dictionaries } from "../src/lib/i18n";
-import { LOOKS, matchingLook } from "../src/lib/looks";
+import { leavesMark, LOOKS, matchingLook } from "../src/lib/looks";
 import { legibleSample } from "../src/lib/pixels";
 import { builtInPresets, presetStyle } from "../src/lib/presets";
 import { rovingIndex } from "../src/lib/roving";
@@ -89,6 +90,13 @@ describe("presets", () => {
       tile: { enabled: false },
     });
   });
+
+  it("saved by an older version keep their pattern dense", () => {
+    const [preset] = builtInPresets("en");
+    const tile = { enabled: true, spacing: 200 };
+    expect(presetStyle({ ...preset, configOverrides: { tile } }).tile.spacing).toBe(110);
+    expect(presetStyle({ ...preset, configOverrides: { ink: "fixed", tile } }).tile).toEqual(tile);
+  });
 });
 
 describe("looks", () => {
@@ -99,6 +107,14 @@ describe("looks", () => {
       expect(matchingLook({ ...config, opacity: 1 })).toBeNull();
       expect(matchingLook({ ...config, tile: { ...config.tile, spacing: 1 } })).toBeNull();
     }
+  });
+
+  it("know when nothing would be drawn", () => {
+    const config = { ...LOOKS[0].style, visibleMarkText: "x" };
+    expect(leavesMark(config)).toBe(true);
+    expect(leavesMark({ ...config, visibleMarkText: " \n" })).toBe(false);
+    expect(leavesMark({ ...config, opacity: 0 })).toBe(false);
+    expect(leavesMark({ ...config, opacity: 0, ink: "fixed", strokeWidth: 2 })).toBe(true);
   });
 
   it("fit a long mark into a small sample", () => {
@@ -120,12 +136,18 @@ describe("arrow keys", () => {
 });
 
 describe("export eligibility", () => {
+  const images = (...texts: string[]) =>
+    texts.map((markText, i) => ({ name: `${i + 1}.jpg`, markText }));
+  const output = {
+    outputDir: "out",
+    filenameRule: "original_lumark" as const,
+    filenameCustom: "",
+  };
   const plan: ExportPlan = {
-    imageCount: 2,
-    markTexts: ["© Snow", "© Snow"],
+    images: images("© Snow", "© Snow"),
     logoActive: false,
     hiddenMarkActive: false,
-    outputDir: "out",
+    output,
     undrawable: undrawableCharacters,
   };
   const reason = (change: Partial<ExportPlan>) => {
@@ -135,25 +157,66 @@ describe("export eligibility", () => {
 
   it("names the first thing to fix", () => {
     expect(reason({})).toBe("ok");
-    expect(reason({ imageCount: 0 })).toEqual(["export.needImages", undefined]);
-    expect(reason({ markTexts: ["", " "] })).toEqual(["export.needWatermark", undefined]);
-    expect(reason({ outputDir: "" })).toEqual(["export.needFolder", undefined]);
+    expect(reason({ images: [] })).toEqual(["export.needImages", undefined]);
+    expect(reason({ images: images("", " ") })).toEqual(["export.needWatermark", undefined]);
+    expect(reason({ output: { ...output, outputDir: "" } })).toEqual([
+      "export.needFolder",
+      undefined,
+    ]);
+  });
+
+  it("never lets a single picture through without a mark", () => {
+    expect(reason({ images: images("© Snow", " ") })).toEqual([
+      "export.unmarkedImage",
+      { name: "2.jpg" },
+    ]);
   });
 
   it("refuses unfilled tokens and characters without a glyph, in any image", () => {
-    expect(reason({ markTexts: ["© Snow", "© {name}"] })).toEqual([
+    expect(reason({ images: images("© Snow", "© {name}") })).toEqual([
       "export.fillToken",
       { token: "{name}" },
     ]);
-    expect(reason({ markTexts: ["© Snow", "한글"] })).toEqual([
+    expect(reason({ images: images("© Snow", "한글") })).toEqual([
       "export.cannotDraw",
       { characters: "한글" },
     ]);
-    expect(reason({ markTexts: ["無断転載禁止", "仅供验证"] })).toBe("ok");
+    expect(reason({ images: images("無断転載禁止", "仅供验证") })).toBe("ok");
   });
 
   it("accepts a logo or a hidden mark without text", () => {
-    expect(reason({ markTexts: [""], logoActive: true })).toBe("ok");
-    expect(reason({ markTexts: [""], hiddenMarkActive: true })).toBe("ok");
+    expect(reason({ images: images(""), logoActive: true })).toBe("ok");
+    expect(reason({ images: images(""), hiddenMarkActive: true })).toBe("ok");
+  });
+
+  it("keeps a custom file name inside the output folder", () => {
+    const named = (filenameCustom: string) =>
+      reason({ output: { ...output, filenameRule: "prefix_original", filenameCustom } });
+    expect(named("../draft")).toEqual(["export.badFilename", undefined]);
+    expect(named("C:\\x")).toEqual(["export.badFilename", undefined]);
+    expect(named("無断転載禁止 v1.2")).toBe("ok");
+    // Another rule ignores the field.
+    expect(reason({ output: { ...output, filenameCustom: "../draft" } })).toBe("ok");
+  });
+});
+
+describe("native errors", () => {
+  it("are explained in every language", () => {
+    const native = ["crates/engine/src", "src-tauri/src"]
+      .flatMap((root) =>
+        readdirSync(root, { recursive: true, encoding: "utf8" }).map((file) => join(root, file))
+      )
+      .filter((file) => file.endsWith(".rs"))
+      .map((file) => readFileSync(file, "utf8"))
+      .join("\n");
+    for (const [start, key] of NATIVE_ERRORS) {
+      expect(native, start).toContain(`"${start}`);
+      for (const language of LANGUAGES) expect(dictionaries[language], key).toHaveProperty([key]);
+    }
+    expect(describeError("ja", "Failed to write 'x': disk full")).toBe(
+      dictionaries.ja["error.write"]
+    );
+    expect(describeError("en", "No bundled font can draw these characters: 한")).toContain("한");
+    expect(describeError("en", new Error("Something new"))).toBe("Something new");
   });
 });

@@ -2,6 +2,7 @@ import { useCallback, useEffect } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { useLumarkStore } from "../../lib/store";
 import { loadImages, openImageDialog } from "../../lib/tauri";
+import { describeError } from "../../lib/errors";
 import { translate } from "../../lib/i18n";
 
 /** Render the trailing filename of an absolute path. Cross-platform
@@ -36,7 +37,7 @@ export function useImageImport(enableDrop = false) {
               skipped.length === 1
                 ? translate(language, "toast.loadSkippedOne", {
                     name,
-                    reason: skipped[0].reason,
+                    reason: describeError(language, skipped[0].reason),
                   })
                 : translate(language, "toast.loadSkippedMany", {
                     count: skipped.length,
@@ -51,7 +52,7 @@ export function useImageImport(enableDrop = false) {
         pushToast({
           kind: "error",
           message: translate(language, "toast.loadFailed", {
-            error: err instanceof Error ? err.message : String(err),
+            error: describeError(language, err),
           }),
         });
         return [];
