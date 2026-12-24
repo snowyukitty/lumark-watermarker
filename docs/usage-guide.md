@@ -172,7 +172,7 @@ Sidebar → **Output**.
 |---|---|
 | **Destination** | Click **Choose** to pick a folder. After you've picked one, the **↗** button next to it reveals the folder in your OS file manager. |
 | **Format** | PNG (lossless), JPG (quality slider 1–100), WebP (lossless-only in v0.1 — the quality slider is disabled). |
-| **Filename** | Four rules: `{original}_lumark`, `{original}_{date}`, `{prefix}_{original}`, `{original}_{suffix}`. The Example chip shows what your selected rule produces for a sample file. Lumark never overwrites your source, and two pictures with the same name in one batch get different file names. |
+| **Filename** | Four rules: `{original}_lumark`, `{original}_{date}`, `{prefix}_{original}`, `{original}_{suffix}`. The Example chip shows what your selected rule produces for a sample file. Lumark never overwrites a file: a name that is taken gets a number, such as `photo_lumark (2).png`. |
 | **Metadata** | EXIF preservation is disabled in v0.1; the toggle is honest about it. |
 
 The bottom card shows a live "Ready when…" summary with the queued

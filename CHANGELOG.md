@@ -17,12 +17,18 @@ Marks that read, and a first run that shows them:
   Saved settings and profiles keep the colour they had.
 - **Better lettering**: real semi-bold Inter, clean outlines at any
   width, no dark fringe on rotated text, and patterns whose spacing is
-  the visible gap between marks. Existing marks look slightly different.
+  the visible gap between marks. Existing marks look slightly different,
+  and saved pattern spacing is translated to the new meaning. For the CLI,
+  `--tile-spacing` now means the gap.
 - **Fixed**: Japanese and Simplified Chinese characters drawn as empty
   boxes; portrait photos marked and exported sideways; two pictures with
   the same name overwriting each other's export; ICC colour profiles
-  dropped; custom presets and logo position lost on restart; the date
+  dropped; an edited picture keeping its old preview when opened again; custom presets and logo position lost on restart; the date
   token staying on an earlier day; unfilled `{tokens}` exported as text.
+- **Export never replaces a file**: a name that is taken gets a number,
+  whether it belongs to a source, an earlier export or something else.
+  Every picture must have a mark, or the export says which one lacks it.
+  Custom file names cannot lead out of the output folder.
 - **Changed**: text with a character no bundled font can draw (Korean,
   emoji) is refused, and the characters are named.
 - **Presets** follow the interface language, show a readable sample and

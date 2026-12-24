@@ -54,8 +54,8 @@ export (native code) — what you see is what you export.
 - **Batch export** — PNG (lossless), JPG (quality slider),
   WebP (lossless), or single-page **PDF** per image. Per-image
   progress and per-image results, plus a file-size estimate before
-  you run. Output filenames are timestamped and the exporter
-  **never overwrites your source file**.
+  you run. The exporter **never overwrites a file**: a name that is
+  taken gets a number.
 - **Presets + tokens** — seven built-in templates (Verification /
   Protection / Social) parameterised by `{purpose}` `{platform}`
   `{name}` `{handle}` `{date}`, live preview chips, and

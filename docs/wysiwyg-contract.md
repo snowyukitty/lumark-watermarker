@@ -62,7 +62,12 @@ already settled on: run the engine in the webview itself.
   the original file and the preview receives the same grid. Computing it
   from the preview JPG instead could flip the choice on a borderline
   picture.
-- **Render resolution** — the only intentional difference.
+- **Colour** — settings are sRGB, like the preview canvas. A photo with
+  another RGB profile keeps it in the export, and the colours of the text
+  and the logo are translated into that profile (`crates/engine/src/color.rs`).
+  Partly transparent marks blend in the photo's own colour space there,
+  so they can differ from the preview by a few levels.
+- **Render resolution** — the only other intentional difference.
   Preview clamps the source's short edge to ≤ 1000 px for
   speed (15-40 ms in WASM); export runs against the full
   source. The watermark itself scales proportionally
@@ -81,6 +86,10 @@ the engine changed but the committed WASM was not rebuilt. Two details
 keep it exact: rotation computes its sine and cosine in `f64` and rounds
 to `f32`, because `f32` trigonometry differs between platforms, and
 coverage is accumulated in one-channel masks before any colour is mixed.
+
+The check compares engines, not the whole app. Opening a file again
+refreshes its preview, but a file edited on disk while it is open in
+Lumark is exported in its new state without a new preview.
 
 ## Build & dev setup
 

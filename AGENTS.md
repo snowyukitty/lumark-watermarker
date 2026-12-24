@@ -57,7 +57,8 @@ Read `docs/wysiwyg-contract.md` before you touch `PreviewCanvas.tsx` or `crates/
 - The webview loads files only through the asset protocol, scoped to `$APPCACHE/**`,
   `$APPDATA/**` and `$APPLOCALDATA/**`. Never pass an arbitrary user path to
   `convertFileSrc`.
-- `export.rs` uses `std::fs` and stays out of the WASM build.
+- `export.rs` uses `std::fs` and stays out of the WASM build. It creates files and never
+  replaces one.
 - Marks draw from fonts embedded in the engine: Inter Variable at weight 600, Noto Sans TC, and
   two supplements with the Japanese and Simplified Chinese characters that Noto Sans TC lacks
   (`scripts/build-cjk-supplement.py`). Inter Bold is an optional file the user can add.
