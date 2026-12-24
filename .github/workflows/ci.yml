@@ -58,6 +58,13 @@ jobs:
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
 
+      # Before the WASM build, so this tests the committed engine.
+      - name: Check that preview and export are identical
+        run: pnpm check:parity
+
+      - name: Run frontend tests
+        run: pnpm test
+
       - name: Build WASM engine
         run: pnpm wasm:build
 

@@ -20,20 +20,20 @@ const viewports = [
 ];
 
 const screens = [
-  { name: "workspace-visible", action: "document.querySelector('button[title=\"Workspace\"]')?.click();" },
+  { name: "workspace-visible", action: "document.querySelector('button[data-panel=workspace]')?.click();" },
   {
     name: "workspace-hidden",
     action:
-      "document.querySelector('button[title=\"Workspace\"]')?.click(); Array.from(document.querySelectorAll('button')).find((button) => button.textContent?.includes('Hidden'))?.click();",
+      "document.querySelector('button[data-panel=workspace]')?.click(); Array.from(document.querySelectorAll('button')).find((button) => button.textContent?.includes('Hidden'))?.click();",
   },
   {
     name: "workspace-export",
     action:
-      "document.querySelector('button[title=\"Workspace\"]')?.click(); Array.from(document.querySelectorAll('button')).find((button) => button.textContent?.includes('Export'))?.click();",
+      "document.querySelector('button[data-panel=workspace]')?.click(); Array.from(document.querySelectorAll('button')).find((button) => button.textContent?.includes('Export'))?.click();",
   },
-  { name: "presets", action: "document.querySelector('button[title=\"Presets\"]')?.click();" },
-  { name: "output", action: "document.querySelector('button[title=\"Output\"]')?.click();" },
-  { name: "settings", action: "document.querySelector('button[title=\"Settings\"]')?.click();" },
+  { name: "presets", action: "document.querySelector('button[data-panel=presets]')?.click();" },
+  { name: "output", action: "document.querySelector('button[data-panel=output]')?.click();" },
+  { name: "settings", action: "document.querySelector('button[data-panel=settings]')?.click();" },
 ];
 
 async function getFreeTcpPort() {
