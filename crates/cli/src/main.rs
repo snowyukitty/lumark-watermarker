@@ -78,7 +78,7 @@ struct Cli {
     text_opacity: u32,
 
     /// Text rotation in degrees (default: -25)
-    #[arg(long, default_value_t = -25.0)]
+    #[arg(long, default_value_t = -25.0, allow_negative_numbers = true)]
     rotation: f32,
 
     /// Text position (same values as overlay_position, default: center)
@@ -133,8 +133,8 @@ fn main() {
     let cli = Cli::parse();
 
     let has_overlay = cli.overlay.is_some();
-    let has_text = cli.text.as_ref().map_or(false, |t| !t.trim().is_empty());
-    let has_hidden = cli.hidden_text.as_ref().map_or(false, |t| !t.trim().is_empty());
+    let has_text = cli.text.as_ref().is_some_and(|t| !t.trim().is_empty());
+    let has_hidden = cli.hidden_text.as_ref().is_some_and(|t| !t.trim().is_empty());
 
     if !has_overlay && !has_text && !has_hidden {
         eprintln!("error: provide --overlay, --text, and/or --hidden-text");
@@ -255,5 +255,16 @@ fn main() {
     eprintln!("\nDone: {ok}/{total} succeeded");
     if ok < total {
         process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_negative_rotation_parses_as_in_the_help_examples() {
+        let cli = Cli::try_parse_from(["lumark", "--text", "A", "--rotation", "-30", "a.png"]);
+        assert_eq!(cli.unwrap().rotation, -30.0);
     }
 }
