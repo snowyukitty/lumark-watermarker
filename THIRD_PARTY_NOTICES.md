@@ -13,10 +13,11 @@ respective upstream licenses.
 |---|---|---|---|
 | **Inter Variable** | `public/fonts/Inter-VariableFont_opsz,wght.ttf` | SIL Open Font License 1.1 — `public/fonts/OFL.txt` | © The Inter Project Authors, <https://github.com/rsms/inter> |
 | **Noto Sans TC** (Traditional-Chinese subset) | `src-tauri/resources/fonts/NotoSansTC-Regular.otf` | SIL Open Font License 1.1 — `src-tauri/resources/fonts/OFL.txt` | © Adobe, Reserved Font Name "Noto Sans"; distributed by Google, <https://github.com/notofonts/noto-cjk> (`Sans/SubsetOTF/TC/`) |
+| **Lumark Supplement JP / SC** (Modified Versions of Noto Sans JP and Noto Sans SC, reduced to the characters Noto Sans TC lacks) | `src-tauri/resources/fonts/LumarkSupplementJP-Regular.otf`, `LumarkSupplementSC-Regular.otf` | SIL Open Font License 1.1 — `src-tauri/resources/fonts/OFL.txt` | © Adobe; made from <https://github.com/notofonts/noto-cjk> by `scripts/build-cjk-supplement.py` |
 
-Packaged builds bundle `NotoSansTC-Regular.otf` together with its
-`OFL.txt` (see `bundle.resources` in `src-tauri/tauri.conf.json`),
-and embed Inter Variable in the binary at compile time. The OFL
+All of these fonts are embedded in the binary and in the WASM engine at
+compile time. Packaged builds also carry `NotoSansTC-Regular.otf` and
+`OFL.txt` as files (see `bundle.resources` in `src-tauri/tauri.conf.json`). The OFL
 permits both forms of redistribution provided the license text
 accompanies the font; keep both `OFL.txt` files when forking.
 

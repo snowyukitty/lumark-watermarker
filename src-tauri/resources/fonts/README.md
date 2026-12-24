@@ -1,81 +1,41 @@
 # Lumark — bundled fonts
 
-This folder is where Lumark looks for two runtime-loaded fonts:
+The engine embeds these fonts at compile time, for the native export and
+the WASM preview alike. After replacing one, run `pnpm wasm:build` and
+rebuild the app.
 
-- **`NotoSansTC-Regular.otf`** — CJK rendering (中文 / 日本語 / 한국어).
-  **Bundled in this repository** under the SIL Open Font License v1.1
-  (see `OFL.txt`). The engine loads it at startup and uses it for any
-  watermark text containing non-ASCII characters. If the file is
-  missing or unreadable, the engine returns a clear error for CJK
-  text and Latin watermarks continue to work.
+| File | Draws | Source |
+|---|---|---|
+| `NotoSansTC-Regular.otf` | Traditional Chinese, and most Japanese and Simplified Chinese | [noto-cjk](https://github.com/notofonts/noto-cjk), `Sans/SubsetOTF/TC/` |
+| `LumarkSupplementJP-Regular.otf` | The JIS X 0208 characters missing above | Noto Sans JP, reduced by `scripts/build-cjk-supplement.py` |
+| `LumarkSupplementSC-Regular.otf` | The GB 2312 characters missing above | Noto Sans SC, reduced by the same script |
 
-  Source: Google `notofonts/noto-cjk` repo,
-  `Sans/SubsetOTF/TC/NotoSansTC-Regular.otf` — the
-  Traditional-Chinese subset (≈ 5.7 MB), much smaller than the
-  17 MB pan-CJK `NotoSansCJKtc-Regular.otf`.
+Latin text uses **Inter Variable** at weight 600, from
+`public/fonts/Inter-VariableFont_opsz,wght.ttf`.
 
-  You can swap in a different font by replacing the file. The engine
-  also tries `NotoSansTC-Regular.ttf` and `NotoSansCJKtc-Regular.otf`
-  as fallback filenames in the same folder.
+CJK marks are thickened by 3 % of the font size so that they match the
+weight of Inter beside them.
 
-- **`Inter-Bold.ttf`** *(optional)* — true Latin bold outlines for both
-  exported files and the live preview. Native export reads the file
-  directly; the WASM preview receives the same validated bytes once at
-  startup. Without this file, both paths use the same synthetic-bold
-  approximation (each glyph drawn twice with a 1-px horizontal offset).
-  The fallback is honest, but the *letterforms* are still Inter
-  Regular's; true bold has slightly different proportions, especially
-  on `a`, `g`, `e`.
+## Known limits
 
-  Download from <https://fonts.google.com/specimen/Inter> — pick the
-  static **Bold** file, rename to `Inter-Bold.ttf`, drop it here.
+- **Korean and emoji are not covered.** Lumark names the characters it
+  cannot draw and does not export. It never draws empty boxes.
+- The full-width comma and full stop come from the Traditional Chinese
+  font, which centres them. Japanese and Simplified Chinese usually set
+  them at the lower left.
 
-### Restart after dropping or replacing fonts
+## Optional: Inter Bold
 
-After dropping a new font, restart Lumark (or `pnpm tauri dev`)
-before trusting preview/export parity. The bytes are picked up as a
-**session snapshot**:
+Put `Inter-Bold.ttf` in this folder to draw Latin marks heavier than the
+built-in weight 600. Get the static **Bold** file from
+<https://fonts.google.com/specimen/Inter>.
 
-- The WASM live preview reads the optional `Inter-Bold.ttf` exactly
-  once during webview bootstrap and pins those bytes for the
-  session. A font added mid-session does **not** retroactively
-  appear in the live preview.
-- The native export path currently re-reads the resources folder per
-  operation, so a mid-session drop-in *would* take effect on the next
-  export — but the preview would still be showing the synthetic-bold
-  approximation. That asymmetry is the reason to restart: it keeps
-  WYSIWYG honest.
+Restart Lumark after adding, replacing or removing it. The preview reads
+the file once at startup while export reads it on each run, so without a
+restart the two can differ.
 
-If the file is missing or unreadable on startup, both paths fall
-back to synthetic bold. Same restart rule applies after replacing
-the file with a different bold static (e.g., switching between
-`Inter-Bold.ttf` and `Inter-Bold.otf`).
+## License
 
-## Latin / ASCII text
-
-Latin text always works out of the box — Lumark embeds the **Inter**
-variable font at compile time from
-`public/fonts/Inter-VariableFont_opsz,wght.ttf` (already part of this
-repo).
-
-## License notes
-
-`NotoSansTC-Regular.otf` is © Google, distributed under the SIL Open
-Font License v1.1 (see `OFL.txt`). The license permits
-redistribution including in bundled applications. If you fork
-Lumark, keep `OFL.txt` next to the font.
-
-If you replace `NotoSansTC-Regular.otf` with a different font, you
-are responsible for ensuring that font's license permits
-redistribution.
-
-## What happens when the font is missing
-
-The engine still loads and Latin watermarks still export. If the
-user tries to export a watermark whose text contains any non-ASCII
-character and no CJK font is found, the export command returns a
-clear error message instructing the user to place the font here.
-No fake success. The same applies to the preset preview pipeline:
-any preset whose substituted text contains CJK characters will
-show a "Preview unavailable — CJK font missing" chip on the
-Presets page instead of a tofu image.
+All fonts here are under the SIL Open Font License 1.1 (`OFL.txt`). Keep
+that file next to them when you redistribute Lumark. The supplements are
+Modified Versions, so they do not use the Reserved Font Name.
