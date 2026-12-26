@@ -31,6 +31,8 @@ Marks that read, and a first run that shows them:
   Custom file names cannot lead out of the output folder.
 - **Changed**: text with a character no bundled font can draw (Korean,
   emoji) is refused, and the characters are named.
+- **New icon**: a cat that signs a picture by walking over it, in the
+  window, the taskbar, the installer and the app itself.
 - **Presets** follow the interface language, show a readable sample and
   lead to the token that still needs a value.
 - **Keyboard**: arrow keys move through the image strip, looks, position

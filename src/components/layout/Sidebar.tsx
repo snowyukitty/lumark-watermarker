@@ -22,7 +22,7 @@ export const Sidebar: React.FC = () => {
       {/* Brand mark + nav */}
       <div className="flex w-full flex-col items-center gap-6">
         <div className="drag-handle flex h-9 w-full items-center justify-center">
-          <div className="brand-mark no-drag">L</div>
+          <img className="brand-mark no-drag" src="/favicon.svg" alt="" draggable={false} />
         </div>
 
         <nav className="no-drag flex flex-col items-center gap-0.5">

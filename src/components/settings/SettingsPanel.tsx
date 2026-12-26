@@ -418,12 +418,7 @@ export const SettingsPanel: React.FC = () => {
       {/* Footer about — small, quiet */}
       <footer className="mt-10 flex items-center justify-between gap-3 text-[11.5px] text-[hsl(var(--color-text-3))]">
         <div className="flex items-center gap-2.5">
-          <div
-            className="brand-mark"
-            style={{ width: 20, height: 20, fontSize: 10, borderRadius: 6 }}
-          >
-            L
-          </div>
+          <img className="brand-mark" src="/favicon.svg" alt="" style={{ width: 20, height: 20 }} />
           <span className="font-medium text-[hsl(var(--color-text-2))]">
             Lumark v0.1.0
           </span>
